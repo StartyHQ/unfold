@@ -52,11 +52,8 @@
   --color-sky-line: var(--sky-line);
   --color-signal: var(--signal);
   --color-landing-paper: var(--landing-paper);
-  --color-landing-band: var(--landing-band);
-  --color-landing-ink: var(--landing-ink);
-  --color-landing-copy: var(--landing-copy);
-  --color-landing-action: var(--landing-action);
   --color-landing-deep: var(--landing-deep);
+  --color-landing-petal: var(--landing-petal);
   --animate-sight-orbit: sight-orbit 4s cubic-bezier(0.45, 0, 0.55, 1) infinite; /* Recurring movement while a real design runs */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -92,16 +89,12 @@
   --sky-board: #e0f3ff; /* Canvas and sign-in background */
   --sky-line: #85caef; /* Drafting grid and orbit outlines */
   --signal: #ff4296; /* The active orbit and paper tabs */
-  --landing-paper: #f1f9fa; /* Public landing page surface and light button text */
-  --landing-band: #e3f2f7; /* Public workflow section */
-  --landing-ink: #102941; /* Public landing headlines and primary action */
-  --landing-copy: #3d566a; /* Public landing body and footer text */
-  --landing-action: #a2284c; /* Public workflow numbers and button hover */
-  --landing-deep: #082741; /* Deep end of the public prism illustration */
+  --landing-paper: #fff; /* Text and primary action over the landing artwork */
+  --landing-deep: #051d34; /* Deep end of the public prism and contrast behind text */
   --landing-ocean: #087ba7; /* Blue facets of the public prism illustration */
   --landing-cyan: #79e8fc; /* Cool edges and drafting grid in the public illustration */
   --landing-coral: #fe597c; /* Warm glass facets of the public illustration */
-  --landing-petal: #ffc1ab; /* Warm reflected light in the public illustration */
+  --landing-petal: #ffc1ab; /* Warm reflected light and primary action hover */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -137,6 +130,52 @@
   from {
     opacity: 0;
     transform: translateY(var(--reveal-distance));
+  }
+}
+
+@layer base {
+  .landing-atmosphere {
+    background:
+      repeating-linear-gradient(
+        90deg,
+        transparent 0 5px,
+        color-mix(in oklab, var(--landing-cyan) 8%, transparent) 6px,
+        color-mix(in oklab, var(--landing-deep) 21%, transparent) 9px
+      ),
+      radial-gradient(
+        ellipse at 78% 31%,
+        var(--landing-ocean),
+        transparent 72%
+      ),
+      var(--landing-deep);
+  }
+
+  .landing-veil {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--landing-deep) 64%, transparent),
+      transparent 20%,
+      color-mix(in oklab, var(--landing-deep) 82%, transparent) 56%,
+      var(--landing-deep) 94%
+    );
+  }
+
+  @media (width >= 64rem) {
+    .landing-veil {
+      background:
+        linear-gradient(
+          90deg,
+          var(--landing-deep),
+          color-mix(in oklab, var(--landing-deep) 80%, transparent) 40%,
+          transparent 78%
+        ),
+        linear-gradient(
+          0deg,
+          color-mix(in oklab, var(--landing-deep) 92%, transparent),
+          transparent 24% 76%,
+          color-mix(in oklab, var(--landing-deep) 65%, transparent)
+        );
+    }
   }
 }
 

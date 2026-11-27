@@ -2,18 +2,14 @@ export function LandingPrism() {
   return (
     <div
       aria-hidden="true"
-      className="relative aspect-4/3 min-w-0 overflow-hidden rounded-3xl bg-landing-deep sm:rounded-4xl"
+      className="landing-atmosphere pointer-events-none absolute inset-0 -z-10 overflow-hidden"
     >
       <svg
         viewBox="0 0 740 555"
         fill="none"
-        className="absolute inset-0 size-full"
+        className="absolute top-[9%] -left-[8%] h-auto w-[146%] max-w-none sm:top-0 sm:left-[4%] sm:w-[112%] lg:top-1/2 lg:-right-[6%] lg:left-auto lg:w-[91%] lg:-translate-y-1/2"
       >
         <defs>
-          <radialGradient id="prism-field" cx=".76" cy=".25" r=".86">
-            <stop stopColor="var(--landing-ocean)" />
-            <stop offset="1" stopColor="var(--landing-deep)" />
-          </radialGradient>
           <radialGradient id="prism-bloom">
             <stop stopColor="var(--landing-coral)" stopOpacity=".46" />
             <stop offset="1" stopColor="var(--landing-coral)" stopOpacity="0" />
@@ -89,8 +85,6 @@ export function LandingPrism() {
             />
           </pattern>
         </defs>
-        <path d="M0 0h740v555H0z" fill="url(#prism-field)" />
-        <path d="M0 0h740v555H0z" fill="url(#prism-grid)" opacity=".56" />
         <ellipse cx="320" cy="379" rx="370" ry="215" fill="url(#prism-bloom)" />
         <path
           d="M0 469 740 275M0 486 740 292M86 555 740 383"
@@ -206,14 +200,8 @@ export function LandingPrism() {
             strokeOpacity=".86"
           />
         </g>
-        <path
-          d="M33 63V33h30m614 0h30v30m0 429v30h-30m-614 0H33v-30"
-          stroke="var(--landing-cyan)"
-          strokeOpacity=".7"
-        />
-        <circle cx="44" cy="511" r="3" fill="var(--landing-petal)" />
-        <circle cx="696" cy="44" r="3" fill="var(--landing-cyan)" />
       </svg>
+      <div className="landing-veil absolute inset-0" />
     </div>
   );
 }
