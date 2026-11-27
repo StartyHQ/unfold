@@ -24,25 +24,25 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-background">
-      <header className="border-b border-sky-line/35 bg-landing-deep text-landing-paper">
+    <div className="studio-field flex min-h-svh flex-col bg-background">
+      <header>
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
           <Link
             to="/studio"
             aria-label="Sightline design studio"
-            className="inline-flex min-h-11 shrink-0 items-center outline-none focus-visible:ring-2 focus-visible:ring-landing-paper [&_svg]:text-current"
+            className="inline-flex min-h-11 shrink-0 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PendingIcon to="/studio">
               <Logo />
             </PendingIcon>
           </Link>
           <div className="max-w-48 min-w-0">
-            <AccountButton signInTo="/sign-in" tone="inverse" />
+            <AccountButton signInTo="/sign-in" />
           </div>
         </div>
       </header>
       <div
-        className="studio-field relative isolate flex flex-1 flex-col"
+        className="relative isolate flex flex-1 flex-col"
         onPointerMove={moveLight}
         onPointerLeave={() => {
           if (light.current) light.current.dataset.active = 'false';

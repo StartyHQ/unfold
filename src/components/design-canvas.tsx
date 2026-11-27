@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { ExternalLink } from 'lucide-react';
 import { DesignWait } from '@/components/design-wait';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -52,12 +51,9 @@ export function DesignCanvas({
     });
   return (
     <div className="flex min-w-0 flex-col">
-      <section
-        aria-labelledby="canvas-title"
-        className="flex flex-1 flex-col overflow-hidden rounded-3xl border bg-card shadow-sight-surface"
-      >
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-sky-line/40 bg-landing-deep px-4 text-landing-paper sm:px-5">
-          <h2 id="canvas-title" className="font-heading font-medium">
+      <section aria-labelledby="canvas-title" className="flex flex-1 flex-col">
+        <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 id="canvas-title" className="font-heading text-lg font-medium">
             Design canvas
           </h2>
           {image ? (
@@ -65,27 +61,26 @@ export function DesignCanvas({
               href={image.url}
               target="_blank"
               rel="noreferrer"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                'text-foreground focus-visible:ring-landing-paper'
-              )}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Open PNG <ExternalLink aria-hidden="true" />
             </a>
           ) : (
-            <span className="text-xs text-sky-board">Visual mockup</span>
+            <span className="text-sm text-muted-foreground">Visual mockup</span>
           )}
         </div>
         {image ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-sky-board sight-grid p-3 shadow-sight-bezel sm:p-5">
-            <img
-              key={image.url}
-              src={image.url}
-              width={image.width}
-              height={image.height}
-              alt="Interface mockup generated from your design prompt"
-              className="h-auto max-h-[68svh] w-auto max-w-full rounded-lg border bg-card object-contain"
-            />
+          <div className="flex flex-1 flex-col gap-3">
+            <div className="flex flex-1 items-center justify-center rounded-3xl border bg-sky-board sight-grid p-3 shadow-sight-bezel sm:p-5">
+              <img
+                key={image.url}
+                src={image.url}
+                width={image.width}
+                height={image.height}
+                alt="Interface mockup generated from your design prompt"
+                className="h-auto max-h-[68svh] w-auto max-w-full rounded-lg border bg-card object-contain"
+              />
+            </div>
             <p
               role="status"
               className="text-center text-xs text-muted-foreground"
@@ -94,7 +89,7 @@ export function DesignCanvas({
             </p>
           </div>
         ) : (
-          <div className="grid min-h-64 flex-1 place-items-center bg-sky-board sight-grid px-4 py-8 text-center shadow-sight-bezel sm:min-h-76">
+          <div className="grid min-h-52 flex-1 place-items-center px-4 py-8 text-center sm:min-h-64">
             {running ? (
               <DesignWait key={currentId} />
             ) : problem ? (
@@ -125,11 +120,7 @@ export function DesignCanvas({
                 className="aspect-4/3 w-full max-w-96 border bg-card/65"
               />
             ) : (
-              <div className="w-full max-w-96 rounded-2xl border bg-card/90 px-4 py-8 shadow-sight-surface">
-                <div
-                  aria-hidden="true"
-                  className="mx-auto mb-4 h-1 w-8 rounded-full bg-signal"
-                />
+              <div>
                 <p className="font-heading text-2xl leading-tight font-light tracking-tight">
                   No mockup on the canvas
                 </p>
