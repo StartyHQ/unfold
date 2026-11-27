@@ -111,17 +111,25 @@
     0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent),
     0 12px 28px -18px
       color-mix(in oklab, var(--landing-sky-shadow) 40%, transparent); /* Elevation on the studio's white surfaces */
-  --studio-field-blue: color-mix(
+  --studio-dot-rest: color-mix(
     in oklab,
-    var(--sky-line) 58%,
+    var(--landing-sky-shadow) 31%,
     transparent
-  ); /* Sky-blue light beneath the studio */
-  --studio-field-pink: color-mix(
+  ); /* Quiet blue dots across the studio work surface */
+  --studio-dot-blue: color-mix(
     in oklab,
-    var(--signal) 25%,
+    var(--sky-line) 60%,
     transparent
-  ); /* Pink edge of the studio's moving light */
-  --studio-field-duration: 420ms; /* How long the studio light takes to catch up to the pointer */
+  ); /* Enlarged sky-blue dots near the pointer */
+  --studio-dot-pink: color-mix(
+    in oklab,
+    var(--signal) 40%,
+    transparent
+  ); /* The largest, hot-pink dots closest to the pointer */
+  --studio-dot-pitch: 16px; /* Spacing between drafting dots */
+  --studio-dot-lens-half: calc(
+    9 * var(--studio-dot-pitch)
+  ); /* Half the width of the clipped hover field */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -162,56 +170,93 @@
 
 @layer base {
   .studio-field {
-    background:
+    background-image:
       radial-gradient(
-        ellipse at 10% 0%,
-        var(--studio-field-blue),
-        transparent 48rem
+        circle at center,
+        var(--studio-dot-rest) 1px,
+        transparent 1.5px
       ),
-      radial-gradient(
-        ellipse at 86% 25rem,
-        var(--studio-field-pink),
-        transparent 34rem
-      ),
-      linear-gradient(180deg, var(--sky-board), var(--background) 46rem);
+      linear-gradient(180deg, var(--sky-board), var(--background) 38rem);
+    background-size:
+      var(--studio-dot-pitch) var(--studio-dot-pitch),
+      100% 100%;
   }
 
-  .studio-field-light {
+  .studio-dot-lens {
     display: none;
   }
 
   @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .studio-field-light {
-      position: absolute;
-      inset: 0 auto auto 0;
-      display: block;
-      width: clamp(22rem, 60vw, 72rem);
-      aspect-ratio: 1.4;
-      background:
-        radial-gradient(
-          ellipse at 52% 66%,
-          var(--studio-field-pink),
-          transparent 52%
-        ),
-        radial-gradient(
-          ellipse at 42% 44%,
-          var(--studio-field-blue),
-          transparent 62%
-        ),
-        radial-gradient(ellipse at center, var(--card), transparent 68%);
-      opacity: 0;
-      transform: translate3d(
-        calc(var(--beam-x, 50vw) - 50%),
-        calc(var(--beam-y, 16rem) - 50%),
-        0
-      );
-      transition:
-        transform var(--studio-field-duration) var(--ease-reveal),
-        opacity var(--studio-field-duration) var(--ease-reveal);
-    }
+    @supports (width: mod(20px, 16px)) {
+      .studio-dot-lens[data-active='true'] {
+        /* Snap the small overlay to the grid, but center its masks on the
+           exact pointer so the dots grow in place rather than sliding. */
+        position: absolute;
+        inset: 0 auto auto 0;
+        display: block;
+        width: calc(2 * var(--studio-dot-lens-half));
+        aspect-ratio: 1;
+        transform: translate(
+          calc(
+            var(--dot-x) - mod(var(--dot-x), var(--studio-dot-pitch)) -
+              var(--studio-dot-lens-half)
+          ),
+          calc(
+            var(--dot-y) - mod(var(--dot-y), var(--studio-dot-pitch)) -
+              var(--studio-dot-lens-half)
+          )
+        );
+      }
 
-    .studio-field-light[data-active='true'] {
-      opacity: 1;
+      .studio-dot-lens::before,
+      .studio-dot-lens::after {
+        position: absolute;
+        inset: 0;
+        background-size: var(--studio-dot-pitch) var(--studio-dot-pitch);
+        content: '';
+      }
+
+      .studio-dot-lens::before {
+        background-image: radial-gradient(
+          circle at center,
+          var(--studio-dot-blue) 1.9px,
+          transparent 2.5px
+        );
+        mask-image: radial-gradient(
+          circle at
+            calc(
+              var(--studio-dot-lens-half) +
+                mod(var(--dot-x), var(--studio-dot-pitch))
+            )
+            calc(
+              var(--studio-dot-lens-half) +
+                mod(var(--dot-y), var(--studio-dot-pitch))
+            ),
+          var(--foreground) 44px,
+          transparent 126px
+        );
+      }
+
+      .studio-dot-lens::after {
+        background-image: radial-gradient(
+          circle at center,
+          var(--studio-dot-pink) 2.8px,
+          transparent 3.4px
+        );
+        mask-image: radial-gradient(
+          circle at
+            calc(
+              var(--studio-dot-lens-half) +
+                mod(var(--dot-x), var(--studio-dot-pitch))
+            )
+            calc(
+              var(--studio-dot-lens-half) +
+                mod(var(--dot-y), var(--studio-dot-pitch))
+            ),
+          var(--foreground) 16px,
+          transparent 64px
+        );
+      }
     }
   }
 
