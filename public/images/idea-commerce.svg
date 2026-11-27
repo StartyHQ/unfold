@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs>
+    <linearGradient id="stage" x2="1" y2="1"><stop stop-color="#e4dbec"/><stop offset="1" stop-color="#b6a6ce"/></linearGradient>
+    <linearGradient id="steel"><stop stop-color="#5e5867"/><stop offset=".38" stop-color="#d5d0d8"/><stop offset=".67" stop-color="#f6f1f5"/><stop offset="1" stop-color="#797380"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="#cec0df"/><path d="M0 360 640 100v380H0" fill="#c2afd6"/>
+  <rect x="51" y="88" width="547" height="325" rx="13" fill="#665477" opacity=".2"/>
+  <rect x="43" y="76" width="550" height="326" rx="13" fill="#faf7fa"/>
+  <path d="M43 126h550" stroke="#ded4e4"/>
+  <g font-family="sans-serif">
+    <text x="64" y="107" font-size="15" font-weight="700" fill="#2e2438">FORM &amp; FIELD</text>
+    <text x="495" y="106" font-size="10" fill="#52435e">Objects</text><text x="548" y="106" font-size="10" fill="#52435e">Bag</text>
+    <rect x="62" y="144" width="274" height="239" rx="4" fill="url(#stage)"/>
+    <ellipse cx="198" cy="349" rx="68" ry="12" fill="#675773" opacity=".25"/>
+    <path d="M192 332V221q0-28 30-28h17" stroke="#665d70" stroke-width="10" fill="none"/><path d="M191 331V221q0-28 30-28h16" stroke="#d4cbdc" stroke-width="3" fill="none"/>
+    <ellipse cx="193" cy="341" rx="44" ry="10" fill="#6f6678"/><ellipse cx="193" cy="337" rx="44" ry="10" fill="url(#steel)"/>
+    <path d="M193 240q2-48 40-49 41 1 45 49Z" fill="url(#steel)" stroke="#a79bad"/><ellipse cx="235" cy="240" rx="42" ry="8" fill="#a096ae"/><ellipse cx="235" cy="241" rx="32" ry="4" fill="#f4e1c0"/>
+    <text x="361" y="178" font-size="10" fill="#665774">LIGHTING</text>
+    <text x="361" y="211" font-family="serif" font-size="27" fill="#302438">Arc Desk Lamp</text>
+    <text x="361" y="234" font-size="10" fill="#665774">A study in curves and brushed steel.</text>
+    <path d="M361 253h205" stroke="#ded4e4"/>
+    <text x="361" y="276" font-size="10" font-weight="700" fill="#302438">Finish</text>
+    <circle cx="371" cy="296" r="10" fill="#faf7fa" stroke="#62556e"/><circle cx="371" cy="296" r="7" fill="#a5a0ad"/><circle cx="397" cy="296" r="7" fill="#51455f"/><circle cx="420" cy="296" r="7" fill="#c6a078"/>
+    <rect x="361" y="322" width="205" height="32" rx="5" fill="#382643"/><text x="464" y="342" text-anchor="middle" fill="#fff" font-size="11">Add to bag</text>
+  </g>
+</svg>

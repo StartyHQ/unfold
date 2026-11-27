@@ -1,12 +1,24 @@
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
-import { LayoutDashboard, PanelsTopLeft, Smartphone } from 'lucide-react';
+import { cn } from 'cn';
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 
 import { DesignCanvas } from '@/components/design-canvas';
 import { Reveal } from '@/components/reveal';
+import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { PromptComposer } from '@/components/studio/prompt-composer';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { buttonVariants } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -17,7 +29,13 @@ import {
 import { WorkspaceFrame } from '@/components/workspace-frame';
 import { useCapabilityJob } from '@/hooks/use-capability-job';
 import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
-import { designRequest, formats, promptLimit, starters } from '@/lib/design';
+import type { DesignIdea } from '@/lib/design-ideas';
+import {
+  designRequest,
+  formats,
+  promptLimit,
+  templateSlots,
+} from '@/lib/design';
 import { generateDesign } from '@/lib/design.functions';
 import { errorMessage } from '@/lib/public-error';
 import {
@@ -36,18 +54,13 @@ export const Route = createFileRoute('/studio')({
       {
         name: 'description',
         content:
-          'Generate a desktop or mobile interface mockup in your Sightline studio, start with a prompt template, or revisit a recent design.',
+          'Generate a desktop or mobile interface mockup in your Sightline studio, browse visual prompt ideas, or revisit a recent design.',
       },
       { name: 'robots', content: 'noindex' },
     ],
   }),
   component: DesignStudio,
 });
-
-const starterIcons = [PanelsTopLeft, Smartphone, LayoutDashboard] as const;
-const templateSlots = starters.flatMap(
-  ({ prompt }) => prompt.match(/\[[^\]]+\]/g) ?? []
-);
 
 function DesignStudio() {
   const { viewer } = Route.useRouteContext();
@@ -59,8 +72,11 @@ function DesignStudio() {
 function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
   const navigate = useNavigate();
   const composer = useRef<HTMLDivElement>(null);
+  const confirmedIdea = useRef(false);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
   const [validation, setValidation] = useState('');
+  const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
+  const [usedIdea, setUsedIdea] = useState('');
   const [jobId, setJobId] = useState<string | null>(null);
   const history = useCapabilityJobs(signedIn ? 'text_to_image@2' : null);
   const live = useCapabilityJob(signedIn ? jobId : null);
@@ -80,6 +96,24 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
   });
 
   useEffect(restoreSignInDraft, []);
+
+  function applyIdea(idea: DesignIdea) {
+    setPrompt(idea.prompt);
+    setFormat(idea.format);
+    setValidation('');
+    if (start.isError) start.reset();
+    setUsedIdea(idea.title);
+  }
+
+  function useIdea(idea: DesignIdea) {
+    if (prompt.trim() && prompt !== idea.prompt) {
+      confirmedIdea.current = false;
+      setIdeaToUse(idea);
+      return;
+    }
+    applyIdea(idea);
+    composer.current?.querySelector('textarea')?.focus();
+  }
 
   function submit() {
     if (start.isPending || running || waiting) return;
@@ -107,24 +141,25 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
 
   return (
     <WorkspaceFrame>
-      <Reveal className="flex flex-1 flex-col">
+      <Reveal className="flex flex-col">
         <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
           Design studio
         </h1>
-        <div className="grid flex-1 items-stretch gap-7 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] xl:gap-9">
-          <div className="min-w-0">
+        <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
+          <div className="flex min-w-0 flex-col">
             <div ref={composer}>
               <PromptComposer
                 value={prompt}
                 onValueChange={(value) => {
                   setPrompt(value);
                   setValidation('');
+                  setUsedIdea('');
                 }}
                 label="Design prompt"
                 placeholder="What are you designing? Describe the audience, the main action, the elements to include, and the colors or style."
                 maxLength={promptLimit}
                 onSubmit={submit}
-                className="rounded-3xl border shadow-sight-surface ring-0 focus-within:border-ring [&_textarea]:min-h-32 sm:[&_textarea]:min-h-38"
+                className="rounded-3xl border shadow-sight-surface ring-0 focus-within:border-ring [&_textarea]:min-h-32 lg:[&_textarea]:min-h-48"
                 options={
                   <Select
                     items={formats.map(({ value, label }) => ({
@@ -163,50 +198,20 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
             >
               {validation || (start.isError && errorMessage(start.error)) || ''}
             </p>
-            <section aria-labelledby="starter-title" className="mt-7">
-              <h2 id="starter-title" className="text-base font-semibold">
-                Start with a template
-              </h2>
-              <p className="mt-1 mb-3 text-sm text-muted-foreground">
-                Choose a starter, then replace the bracketed details.
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <a
+                href="#inspiration"
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'lg' }),
+                  'bg-card'
+                )}
+              >
+                Browse inspiration
+              </a>
+              <p role="status" className="text-sm text-muted-foreground">
+                {usedIdea ? `Idea loaded: ${usedIdea}` : ''}
               </p>
-              <div className="overflow-hidden rounded-2xl border bg-card shadow-sight-surface">
-                {starters.map((starter, index) => {
-                  const Icon = starterIcons[index] ?? PanelsTopLeft;
-                  return (
-                    <button
-                      key={starter.label}
-                      type="button"
-                      onClick={() => {
-                        setPrompt(starter.prompt);
-                        setFormat(starter.format);
-                        setValidation('');
-                        composer.current?.querySelector('textarea')?.focus();
-                      }}
-                      className="flex min-h-16 w-full items-center gap-3 border-b px-3.5 py-2.5 text-left outline-none last:border-b-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold">
-                          {starter.label}
-                        </span>
-                        <span className="block text-sm text-muted-foreground">
-                          {starter.detail}
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto shrink-0 text-xs font-medium text-primary"
-                      >
-                        Use
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            </div>
           </div>
           <DesignCanvas
             current={current}
@@ -222,6 +227,45 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
           />
         </div>
       </Reveal>
+      <div className="mt-8 sm:mt-12">
+        <InspirationGallery onUse={useIdea} />
+      </div>
+      <AlertDialog
+        open={ideaToUse !== null}
+        onOpenChange={(open) => {
+          if (!open) setIdeaToUse(null);
+        }}
+      >
+        <AlertDialogContent
+          finalFocus={() => {
+            if (!confirmedIdea.current) return true;
+            composer.current?.scrollIntoView({ block: 'nearest' });
+            return composer.current?.querySelector('textarea') ?? true;
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace your current prompt?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {ideaToUse
+                ? `“${ideaToUse.title}” will replace the text in your prompt.`
+                : 'The selected idea will replace the text in your prompt.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep my draft</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!ideaToUse) return;
+                confirmedIdea.current = true;
+                applyIdea(ideaToUse);
+                setIdeaToUse(null);
+              }}
+            >
+              Use idea
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkspaceFrame>
   );
 }

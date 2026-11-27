@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs>
+    <linearGradient id="board" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#bde9ff"/><stop offset="1" stop-color="#75bdec"/></linearGradient>
+    <linearGradient id="area" x2="0" y2="1"><stop stop-color="#79bafa" stop-opacity=".58"/><stop offset="1" stop-color="#eaf6ff" stop-opacity=".1"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#board)"/>
+  <rect x="55" y="83" width="539" height="332" rx="16" fill="#2a719f" opacity=".23"/>
+  <rect x="48" y="72" width="544" height="331" rx="16" fill="#fbfdff" stroke="#94bdd9"/>
+  <path d="M48 88q0-16 16-16h109v331H64q-16 0-16-16Z" fill="#183b56"/>
+  <g font-family="sans-serif">
+    <path d="M68 104h15v15H68zm4-4h15v15" fill="none" stroke="#96e0ff" stroke-width="2"/>
+    <text x="95" y="116" fill="#f9fdff" font-size="14" font-weight="700">Scope</text>
+    <rect x="59" y="157" width="103" height="30" rx="6" fill="#315d7b"/>
+    <g fill="#c2dffa" font-size="9"><text x="74" y="146">WORKSPACE</text><text x="74" y="176" fill="#fff">Overview</text><text x="74" y="208">Funnels</text><text x="74" y="236">Segments</text><text x="74" y="264">Reports</text></g>
+    <text x="195" y="119" fill="#16364e" font-size="22" font-weight="700">Product analytics</text>
+    <text x="195" y="139" fill="#4e6a80" font-size="10">Track activation across your product.</text>
+    <rect x="491" y="102" width="76" height="25" rx="6" fill="#e6f3fd"/>
+    <text x="503" y="118" fill="#173c56" font-size="9">Last 30 days</text>
+    <g fill="#fff" stroke="#d6e6f3"><rect x="194" y="155" width="116" height="59" rx="8"/><rect x="321" y="155" width="116" height="59" rx="8"/><rect x="448" y="155" width="118" height="59" rx="8"/><rect x="194" y="227" width="372" height="153" rx="9"/></g>
+    <g fill="#587386" font-size="9"><text x="206" y="174">Active users</text><text x="333" y="174">Activation rate</text><text x="460" y="174">Returning users</text></g>
+    <g fill="#153b56" font-size="18" font-weight="700"><text x="206" y="199">12,480</text><text x="333" y="199">68.4%</text><text x="460" y="199">8,213</text></g>
+    <text x="207" y="249" fill="#153b56" font-size="11" font-weight="700">Activation over time</text>
+    <path d="M219 275h324m-324 21h324m-324 21h324m-324 21h324m-324 18h324" stroke="#d8e8f5"/>
+    <path d="M219 341q21 5 42-12t41-5 43-10 39-5 42-13 40-2 40-8 37-15v85H219Z" fill="url(#area)"/>
+    <path d="M219 341q21 5 42-12t41-5 43-10 39-5 42-13 40-2 40-8 37-15" fill="none" stroke="#3385d1" stroke-width="3"/>
+    <circle cx="543" cy="271" r="5" fill="#ff4296" stroke="#fff" stroke-width="2"/>
+  </g>
+</svg>

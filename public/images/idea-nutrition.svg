@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#b9654e" opacity=".27"/></pattern></defs>
+  <rect width="640" height="480" fill="#f1b39c"/><rect width="640" height="480" fill="url(#dots)"/>
+  <circle cx="323" cy="227" r="176" fill="#f8c7b0"/><circle cx="323" cy="227" r="194" fill="none" stroke="#ffd7c3"/>
+  <rect x="218" y="43" width="224" height="418" rx="28" fill="#a85443" opacity=".23"/>
+  <rect x="207" y="32" width="226" height="416" rx="28" fill="#fffcf3" stroke="#d28b74"/>
+  <g font-family="sans-serif">
+    <text x="226" y="59" fill="#43302c" font-size="9">9:41</text><path d="M386 55h25m-15-4v8" stroke="#43302c" stroke-width="1.5"/>
+    <text x="226" y="99" fill="#43302c" font-size="27" font-weight="700">Today</text>
+    <text x="226" y="117" fill="#795b50" font-size="10">Your food diary</text>
+    <rect x="224" y="135" width="192" height="105" rx="14" fill="#ffe9da"/>
+    <circle cx="266" cy="188" r="27" fill="none" stroke="#edc3af" stroke-width="5"/><circle cx="266" cy="188" r="27" fill="none" stroke="#b85238" stroke-width="5" stroke-linecap="round" stroke-dasharray="122 170" transform="rotate(-90 266 188)"/>
+    <text x="266" y="193" fill="#603323" font-size="13" text-anchor="middle" font-weight="700">72%</text>
+    <text x="309" y="169" fill="#603323" font-size="10" font-weight="700">Daily balance</text>
+    <g fill="#795b50" font-size="8"><text x="309" y="188">Protein</text><text x="309" y="202">Carbs</text><text x="309" y="216">Fats</text></g>
+    <path d="M347 185h44m-44 14h35m-35 14h24" stroke="#b85238" stroke-width="3" stroke-linecap="round"/>
+    <text x="226" y="269" fill="#43302c" font-size="14" font-weight="700">Meals</text>
+    <path d="M225 319h190m-190 51h190" stroke="#eddbd1"/>
+    <circle cx="243" cy="298" r="15" fill="#fde1ae"/><path d="M231 298q11-15 24 0-9 15-24 0Z" fill="#f3ba65"/><g fill="#9c4760"><circle cx="240" cy="298" r="3"/><circle cx="246" cy="294" r="3"/><circle cx="249" cy="301" r="3"/></g>
+    <circle cx="243" cy="346" r="15" fill="#dbe5bd"/><path d="M235 354q-7-13 0-17 15-9 17 2t-17 15Z" fill="#719b56"/><path d="M234 352l16-13m-11 9-3-7m8 4 7 2" stroke="#e6edcf"/>
+    <g fill="#43302c" font-size="10" font-weight="700"><text x="268" y="296">Berry oats</text><text x="268" y="344">Garden bowl</text></g><g fill="#795b50" font-size="8"><text x="268" y="309">Breakfast</text><text x="268" y="357">Lunch</text></g>
+    <rect x="225" y="382" width="190" height="37" rx="17" fill="#a7442c"/><text x="320" y="405" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Log a meal</text>
+  </g>
+</svg>

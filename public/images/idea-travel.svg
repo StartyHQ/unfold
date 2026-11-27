@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#457583"/><stop offset="1" stop-color="#0f3a48"/></linearGradient><clipPath id="page"><rect x="44" y="77" width="552" height="326" rx="13"/></clipPath></defs>
+  <rect width="640" height="480" fill="#afcfd7"/><path d="M0 366q320-94 640 0v114H0Z" fill="#92bac6"/>
+  <rect x="51" y="88" width="549" height="329" rx="13" fill="#3d6877" opacity=".23"/>
+  <g clip-path="url(#page)">
+    <rect x="44" y="77" width="552" height="326" fill="#f3f7f4"/>
+    <rect x="44" y="77" width="552" height="230" fill="#97bec7"/>
+    <path d="m44 194 91-75 45 42 32-28 81 79 61-80 48 30 84-74 110 99v80H44Z" fill="#567c8a"/>
+    <path d="m135 119 45 42-29-17-14 9-16-7-26 6Zm351-31 63 56-44-24-15 8-15-9-28 2Zm-132 44 48 30-31-7-14 12-16-13-12 9Z" fill="#d4e7e9"/>
+    <path d="M44 186 138 148l75 91 49 23 49-10-57 54H44Zm552-41-115 29-65 74-109 29h289Z" fill="#254f5d"/>
+    <path d="M44 255q100 14 179-8 65-19 111 5 71 26 126 0 67-27 136-9v64H44Z" fill="url(#water)"/>
+    <path d="M122 276h109m27 9h162m22-12h82m-216-7h98" stroke="#7ca9ad" opacity=".53"/>
+    <rect x="44" y="77" width="552" height="230" fill="#122b39" opacity=".21"/>
+    <g font-family="sans-serif">
+      <text x="68" y="106" fill="#fff" font-size="14" font-weight="700">Northbound</text><text x="469" y="105" fill="#fff" font-size="9">Discover</text><text x="525" y="105" fill="#fff" font-size="9">Trip guides</text>
+      <text x="320" y="182" text-anchor="middle" fill="#fff" font-family="serif" font-size="38">Go further north</text>
+      <text x="320" y="204" text-anchor="middle" fill="#fff" font-size="10">Find a quieter corner of the coast.</text>
+      <rect x="182" y="222" width="276" height="34" rx="7" fill="#f8fbfa"/><rect x="383" y="226" width="71" height="26" rx="5" fill="#184f5e"/>
+      <text x="197" y="243" fill="#365763" font-size="10">Search destinations</text><text x="418" y="243" fill="#fff" text-anchor="middle" font-size="10">Explore</text>
+      <text x="68" y="333" fill="#204652" font-size="14" font-weight="700">Coastal escapes</text>
+      <rect x="68" y="345" width="243" height="44" rx="5" fill="#b1cdd0"/><rect x="323" y="345" width="243" height="44" rx="5" fill="#ccd7c1"/>
+      <path d="m68 380 54-29 46 25 41-18 49 20 53-13v24H68Z" fill="#557e83"/><path d="m323 379 55-28 49 23 48-15 50 21 41-12v21H323Z" fill="#6b876f"/>
+      <text x="81" y="382" fill="#fff" font-size="9">Fjord country</text><text x="336" y="382" fill="#fff" font-size="9">Island trails</text>
+    </g>
+  </g>
+</svg>

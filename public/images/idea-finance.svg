@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <rect width="640" height="480" fill="#c5b5e5"/>
+  <path d="M0 326 640 75M0 367 640 116M0 408l640-251M0 449l640-251" stroke="#a491cc" stroke-width="1.5" opacity=".7"/>
+  <rect x="217" y="43" width="226" height="417" rx="29" fill="#54437b" opacity=".26"/>
+  <rect x="207" y="32" width="226" height="416" rx="28" fill="#231d3e" stroke="#776a9d"/>
+  <g font-family="sans-serif">
+    <text x="226" y="59" fill="#eae5fb" font-size="9">9:41</text>
+    <text x="226" y="99" fill="#faf7ff" font-size="25" font-weight="700">Spending</text>
+    <text x="226" y="119" fill="#c1b6dd" font-size="10">This month</text>
+    <text x="226" y="153" fill="#faf7ff" font-size="24" font-weight="700">$1,824.40</text>
+    <rect x="225" y="171" width="190" height="107" rx="12" fill="#33294f"/>
+    <path d="M241 193h158m-158 18h158m-158 18h158m-158 18h158" stroke="#4c406d"/>
+    <path d="M251 237v10m26-28v28m26-20v20m26-34v34m26-28v28m26-38v38" stroke="#ad94f1" stroke-width="12" stroke-linecap="round"/>
+    <path d="M251 222v11m26-26v8m26-17v25m26-30v16m26-15v21m26-28v18" stroke="#b3e7d2" stroke-width="12" stroke-linecap="round"/>
+    <g fill="#d6cceb" font-size="7"><text x="247" y="266">Mon</text><text x="292" y="266">Wed</text><text x="372" y="266">Sat</text></g>
+    <text x="226" y="301" fill="#f7f0ff" font-size="13" font-weight="700">Categories</text>
+    <g fill="#d6cceb" font-size="10"><text x="253" y="326">Groceries</text><text x="374" y="326">$420</text><text x="253" y="356">Transit</text><text x="374" y="356">$165</text><text x="253" y="386">Dining</text><text x="374" y="386">$240</text></g>
+    <circle cx="235" cy="323" r="6" fill="#b3e7d2"/><circle cx="235" cy="353" r="6" fill="#ad94f1"/><circle cx="235" cy="383" r="6" fill="#f3a9cd"/>
+    <path d="M225 339h189m-189 30h189m-189 34h189" stroke="#4c406d"/>
+    <path d="M257 422h10m46 0h14m44 0h11" stroke="#ad94f1" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

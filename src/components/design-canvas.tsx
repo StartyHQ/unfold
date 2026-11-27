@@ -94,7 +94,7 @@ export function DesignCanvas({
             </p>
           </div>
         ) : (
-          <div className="grid min-h-72 flex-1 place-items-center bg-sky-board sight-grid px-4 py-8 text-center shadow-sight-bezel sm:min-h-116">
+          <div className="grid min-h-64 flex-1 place-items-center bg-sky-board sight-grid px-4 py-8 text-center shadow-sight-bezel sm:min-h-76">
             {running ? (
               <DesignWait key={currentId} />
             ) : problem ? (

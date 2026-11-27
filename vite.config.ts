@@ -32,8 +32,17 @@ function compressDevFiles(): Plugin {
   };
 }
 
-// Unused by the template: found mid-session, they'd leave the preview on stale copies.
+// Prebundle dependencies that lazy routes could otherwise discover mid-session.
 const PREBUNDLED = [
+  '@base-ui/react/alert-dialog',
+  '@base-ui/react/avatar',
+  '@base-ui/react/input',
+  '@base-ui/react/menu',
+  '@base-ui/react/merge-props',
+  '@base-ui/react/select',
+  '@base-ui/react/toggle',
+  '@base-ui/react/toggle-group',
+  '@base-ui/react/use-render',
   '@tanstack/react-table',
   '@tanstack/react-form',
   'date-fns',

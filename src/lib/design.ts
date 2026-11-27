@@ -25,26 +25,17 @@ export const designRequest = z.object({
   format: z.enum(['desktop', 'mobile']),
 });
 
-export const starters = [
-  {
-    label: 'Landing page',
-    format: 'desktop',
-    detail: 'A clear offer and next action',
-    prompt:
-      'Design a landing page for [product] aimed at [audience]. The main action is [action]. Include a clear hero, a product feature section, and one primary call to action. Use [colors and style].',
-  },
-  {
-    label: 'Mobile onboarding',
-    format: 'mobile',
-    detail: 'A first step with a clear purpose',
-    prompt:
-      'Design the first onboarding screen for [app] used by [audience]. Explain [main benefit] and guide the user toward [first action]. Include a short title, one supporting visual, and one prominent button. Use [colors and style].',
-  },
-  {
-    label: 'Dashboard',
-    format: 'desktop',
-    detail: 'A workspace with a visible priority',
-    prompt:
-      'Design a dashboard for [team or audience] to manage [workflow]. Make [most important information] easy to spot and [key action] easy to find. Include concise navigation and a compact list or chart. Use [colors and style].',
-  },
+// A draft from the previous starters still asks for its bracketed details.
+export const templateSlots = [
+  '[product]',
+  '[audience]',
+  '[action]',
+  '[colors and style]',
+  '[app]',
+  '[main benefit]',
+  '[first action]',
+  '[team or audience]',
+  '[workflow]',
+  '[most important information]',
+  '[key action]',
 ] as const;
