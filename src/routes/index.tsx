@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ArrowUpRight, LogIn } from 'lucide-react';
 
@@ -7,16 +7,16 @@ import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { ScreenStudy } from '@/components/screen-study';
+import { AccountButton } from '@/components/studio/account-button';
 import { buttonVariants } from '@/components/ui/button';
 
 export const Route = createFileRoute('/')({
-  beforeLoad: ({ context }) => {
-    if (context.viewer) throw redirect({ to: '/studio', replace: true });
-  },
   component: LandingPage,
 });
 
 function LandingPage() {
+  const { viewer } = Route.useRouteContext();
+
   return (
     <div className="relative isolate flex min-h-svh flex-col bg-landing-deep text-landing-paper">
       <ScreenStudy />
@@ -28,19 +28,23 @@ function LandingPage() {
         >
           <Logo />
         </Link>
-        <nav aria-label="Main navigation">
-          <Link
-            to="/sign-in"
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'lg' }),
-              'border-landing-paper/45 bg-landing-deep/65 text-landing-paper hover:border-landing-paper hover:bg-landing-paper hover:text-landing-deep focus-visible:ring-landing-paper motion-reduce:transition-none'
-            )}
-          >
-            <PendingIcon to="/sign-in">
-              <LogIn data-icon="inline-start" aria-hidden="true" />
-            </PendingIcon>
-            Sign in
-          </Link>
+        <nav aria-label="Main navigation" className="max-w-48 min-w-0">
+          {viewer ? (
+            <AccountButton tone="inverse" />
+          ) : (
+            <Link
+              to="/sign-in"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'lg' }),
+                'border-landing-paper/45 bg-landing-deep/65 text-landing-paper hover:border-landing-paper hover:bg-landing-paper hover:text-landing-deep focus-visible:ring-landing-paper motion-reduce:transition-none'
+              )}
+            >
+              <PendingIcon to="/sign-in">
+                <LogIn data-icon="inline-start" aria-hidden="true" />
+              </PendingIcon>
+              Sign in
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -55,14 +59,14 @@ function LandingPage() {
             can save as a PNG.
           </p>
           <Link
-            to="/sign-up"
+            to="/studio"
             className={cn(
               buttonVariants({ size: 'lg' }),
               'mt-6 hover:bg-landing-pink-edge focus-visible:ring-landing-paper motion-reduce:transition-none sm:mt-8'
             )}
           >
-            Create an account
-            <PendingIcon to="/sign-up">
+            Build your design
+            <PendingIcon to="/studio">
               <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
             </PendingIcon>
           </Link>
