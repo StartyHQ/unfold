@@ -48,6 +48,8 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-proof: var(--proof);
+  --color-proof-foreground: var(--proof-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -61,30 +63,32 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.168 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.168 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.168 0 0);
-  --primary: oklch(0.168 0 0);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.976 0 0);
-  --secondary-foreground: oklch(0.168 0 0);
-  --muted: oklch(0.976 0 0);
-  --muted-foreground: oklch(0.168 0 0 / 60%);
-  --accent: oklch(0.946 0 0);
-  --accent-foreground: oklch(0.168 0 0);
+  --background: #f5f4f0;
+  --foreground: #20253a;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #174cbf;
+  --primary-foreground: #fff;
+  --secondary: #edf0ff;
+  --secondary-foreground: #263d9f;
+  --muted: #f0f0f3;
+  --muted-foreground: #575c70;
+  --accent: #e7ebfc;
+  --accent-foreground: var(--secondary-foreground);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.946 0 0);
-  --input: oklch(0.907 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #dddee6;
+  --input: #bfc3d1;
+  --ring: var(--primary);
+  --proof: #e8ecfd; /* The drawing board behind the live brief */
+  --proof-foreground: #303d77; /* Notes and labels on the drawing board */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
+  --radius: 0.625rem;
   --button-radius: 9999px; /* Corners of buttons: 9999px for pills, or a step of --radius */
   --sidebar: oklch(0.976 0 0);
   --sidebar-foreground: oklch(0.168 0 0);
@@ -94,8 +98,8 @@
   --sidebar-accent-foreground: oklch(0.168 0 0);
   --sidebar-border: oklch(0.946 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  --reveal-duration: 0.7s; /* How long a section takes to arrive */
-  --reveal-distance: 1rem; /* How far a section rises as it arrives */
+  --reveal-duration: 0.46s; /* How long a section takes to arrive */
+  --reveal-distance: 0.625rem; /* How far a section rises as it arrives */
   --ease-reveal: cubic-bezier(
     0.22,
     1,

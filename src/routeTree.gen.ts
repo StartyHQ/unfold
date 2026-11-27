@@ -11,6 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as ConnectedRouteImport } from './routes/connected';
+import { Route as FieldGuideRouteImport } from './routes/field-guide';
+import { Route as ReviewRouteImport } from './routes/review';
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt';
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml';
 import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
 import { Route as ApiTryRouteImport } from './routes/api/try';
@@ -26,6 +30,26 @@ const IndexRoute = IndexRouteImport.update({
 const ConnectedRoute = ConnectedRouteImport.update({
   id: '/connected',
   path: '/connected',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const FieldGuideRoute = FieldGuideRouteImport.update({
+  id: '/field-guide',
+  path: '/field-guide',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ReviewRoute = ReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any);
 const ApiARoute = ApiARouteImport.update({
@@ -62,6 +86,10 @@ const ApiStartyContactsSyncRoute = ApiStartyContactsSyncRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/field-guide': typeof FieldGuideRoute;
+  '/review': typeof ReviewRoute;
+  '/robots.txt': typeof RobotsDottxtRoute;
+  '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -72,6 +100,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/field-guide': typeof FieldGuideRoute;
+  '/review': typeof ReviewRoute;
+  '/robots.txt': typeof RobotsDottxtRoute;
+  '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -83,6 +115,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/field-guide': typeof FieldGuideRoute;
+  '/review': typeof ReviewRoute;
+  '/robots.txt': typeof RobotsDottxtRoute;
+  '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -95,6 +131,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/connected'
+    | '/field-guide'
+    | '/review'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -105,6 +145,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/connected'
+    | '/field-guide'
+    | '/review'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -115,6 +159,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/connected'
+    | '/field-guide'
+    | '/review'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -126,6 +174,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   ConnectedRoute: typeof ConnectedRoute;
+  FieldGuideRoute: typeof FieldGuideRoute;
+  ReviewRoute: typeof ReviewRoute;
+  RobotsDottxtRoute: typeof RobotsDottxtRoute;
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute;
   ApiARoute: typeof ApiARoute;
   ApiAgentChatRoute: typeof ApiAgentChatRoute;
   ApiTryRoute: typeof ApiTryRoute;
@@ -148,6 +200,34 @@ declare module '@tanstack/react-router' {
       path: '/connected';
       fullPath: '/connected';
       preLoaderRoute: typeof ConnectedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/field-guide': {
+      id: '/field-guide';
+      path: '/field-guide';
+      fullPath: '/field-guide';
+      preLoaderRoute: typeof FieldGuideRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/review': {
+      id: '/review';
+      path: '/review';
+      fullPath: '/review';
+      preLoaderRoute: typeof ReviewRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/robots.txt': {
+      id: '/robots.txt';
+      path: '/robots.txt';
+      fullPath: '/robots.txt';
+      preLoaderRoute: typeof RobotsDottxtRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/sitemap.xml': {
+      id: '/sitemap.xml';
+      path: '/sitemap.xml';
+      fullPath: '/sitemap.xml';
+      preLoaderRoute: typeof SitemapDotxmlRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/api/a': {
@@ -198,6 +278,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnectedRoute: ConnectedRoute,
+  FieldGuideRoute: FieldGuideRoute,
+  ReviewRoute: ReviewRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiARoute: ApiARoute,
   ApiAgentChatRoute: ApiAgentChatRoute,
   ApiTryRoute: ApiTryRoute,
