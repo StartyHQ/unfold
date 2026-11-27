@@ -54,11 +54,11 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
         <header>
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
             <Link
-              to="/studio"
-              aria-label="Sightline design studio"
+              to="/"
+              aria-label="Sightline home"
               className="inline-flex min-h-11 shrink-0 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <PendingIcon to="/studio">
+              <PendingIcon to="/">
                 <Logo />
               </PendingIcon>
             </Link>
