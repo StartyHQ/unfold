@@ -90,11 +90,12 @@
   --sky-line: #85caef; /* Drafting grid and orbit outlines */
   --signal: #ff4296; /* The active orbit and paper tabs */
   --landing-paper: #fff; /* Text and primary action over the landing artwork */
-  --landing-deep: #051d34; /* Deep end of the public prism and contrast behind text */
-  --landing-ocean: #087ba7; /* Blue facets of the public prism illustration */
-  --landing-cyan: #79e8fc; /* Cool edges and drafting grid in the public illustration */
-  --landing-coral: #fe597c; /* Warm glass facets of the public illustration */
-  --landing-petal: #ffc1ab; /* Warm reflected light and primary action hover */
+  --landing-deep: #080f29; /* Midnight blue backdrop and illustration shadows */
+  --landing-ocean: #2349b9; /* Cobalt face and reflected studio light */
+  --landing-glint: #85a6ff; /* Machined edges and inlaid interface lines */
+  --landing-coral: #ff746f; /* Enamel on the raised control */
+  --landing-coral-edge: #9e3251; /* Reflected light on the underside of the control */
+  --landing-petal: #ffc5b5; /* Enamel highlight and primary action hover */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -136,16 +137,10 @@
 @layer base {
   .landing-atmosphere {
     background:
-      repeating-linear-gradient(
-        90deg,
-        transparent 0 5px,
-        color-mix(in oklab, var(--landing-cyan) 8%, transparent) 6px,
-        color-mix(in oklab, var(--landing-deep) 21%, transparent) 9px
-      ),
       radial-gradient(
-        ellipse at 78% 31%,
-        var(--landing-ocean),
-        transparent 72%
+        ellipse at 80% 40%,
+        color-mix(in oklab, var(--landing-ocean) 68%, transparent),
+        transparent 64%
       ),
       var(--landing-deep);
   }
@@ -153,10 +148,11 @@
   .landing-veil {
     background: linear-gradient(
       180deg,
-      color-mix(in oklab, var(--landing-deep) 64%, transparent),
-      transparent 20%,
-      color-mix(in oklab, var(--landing-deep) 82%, transparent) 56%,
-      var(--landing-deep) 94%
+      color-mix(in oklab, var(--landing-deep) 72%, transparent),
+      transparent 24%,
+      color-mix(in oklab, var(--landing-deep) 76%, transparent) 54%,
+      color-mix(in oklab, var(--landing-deep) 88%, transparent) 74%,
+      var(--landing-deep)
     );
   }
 
@@ -166,14 +162,15 @@
         linear-gradient(
           90deg,
           var(--landing-deep),
-          color-mix(in oklab, var(--landing-deep) 80%, transparent) 40%,
-          transparent 78%
+          color-mix(in oklab, var(--landing-deep) 96%, transparent) 29%,
+          color-mix(in oklab, var(--landing-deep) 68%, transparent) 52%,
+          transparent 82%
         ),
         linear-gradient(
           0deg,
-          color-mix(in oklab, var(--landing-deep) 92%, transparent),
-          transparent 24% 76%,
-          color-mix(in oklab, var(--landing-deep) 65%, transparent)
+          color-mix(in oklab, var(--landing-deep) 80%, transparent),
+          transparent 25% 80%,
+          color-mix(in oklab, var(--landing-deep) 55%, transparent)
         );
     }
   }
