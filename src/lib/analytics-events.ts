@@ -1,5 +1,11 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  design_coach_replied: {
+    from: 'server',
+    about:
+      'The design coach finished answering a message inside the design prompt',
+    props: {} as { message_length: number },
+  },
   design_generation_started: {
     from: 'server',
     about: 'A designer started a real mockup generation',

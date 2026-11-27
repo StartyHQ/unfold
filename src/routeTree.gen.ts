@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as ConnectedRouteImport } from './routes/connected';
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt';
+import { Route as SettingsRouteImport } from './routes/settings';
 import { Route as SignInRouteImport } from './routes/sign-in';
 import { Route as SignUpRouteImport } from './routes/sign-up';
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml';
@@ -36,6 +37,11 @@ const ConnectedRoute = ConnectedRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any);
 const SignInRoute = SignInRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connected'
     | '/robots.txt'
+    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connected'
     | '/robots.txt'
+    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/connected'
     | '/robots.txt'
+    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   ConnectedRoute: typeof ConnectedRoute;
   RobotsDottxtRoute: typeof RobotsDottxtRoute;
+  SettingsRoute: typeof SettingsRoute;
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute;
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt';
       fullPath: '/robots.txt';
       preLoaderRoute: typeof RobotsDottxtRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/settings': {
+      id: '/settings';
+      path: '/settings';
+      fullPath: '/settings';
+      preLoaderRoute: typeof SettingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/sign-in': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnectedRoute: ConnectedRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

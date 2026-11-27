@@ -1,4 +1,14 @@
 {
+  "conversational_agent@14": {
+    "uses": [
+      {
+        "where": "src/routes/studio.tsx#DesignWorkspace",
+        "for": "help designers clarify an app or interface brief inside the design prompt",
+        "call": "agent",
+        "session": "design_prompt"
+      }
+    ]
+  },
   "text_to_image@2": {
     "uses": [
       {

@@ -105,7 +105,7 @@ import { type SignInFlow, useSignInGate } from '@/hooks/use-sign-in-gate';
 // the thread of a wide full-page chat (`chats="side"`), else over it. `onOpenFile`: the page shows it itself.
 // A suggestion is its text, or `{ label, icon, prompt }` to show an icon and send a longer prompt.
 // Signed out, people still type: Send or a suggestion opens `signIn` in a dialog (the page's own look,
-// `(flow) => <AuthFlow {...flow} title=… entry=… />`), keeps the text and sends it once they're in, Google's return
+// (a function rendering the app's sign-in form), keeps the text and sends it once they're in, Google's return
 // included; the chat list shows `signInNote` and Sign in.
 // `aiNote` tells people under the composer that they talk to AI (the law asks it): reword it, never remove it.
 export type ChatStart =
@@ -116,6 +116,7 @@ export type AgentChatProps = {
   title?: string;
   suggestions?: ChatStart[];
   placeholder?: string;
+  promptDraft?: string;
   manage?: LinkProps['to'];
   layout?: 'box' | 'page';
   chats?: 'side' | 'menu';
@@ -404,6 +405,7 @@ function PageChat({
   greeting,
   suggestions = [],
   placeholder = 'Message…',
+  promptDraft,
   aiNote = AI_NOTE,
   manage,
   chats: chatsIn = 'side',
@@ -576,6 +578,20 @@ function PageChat({
       />
       <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-2.5">
         <AttachButton onPick={attach} disabled={chat.approval !== null} />
+        {promptDraft ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={blocked || Boolean(draft.trim())}
+            onClick={() => {
+              setDraft(`Help me refine this design brief:\n\n${promptDraft}`);
+              input.current?.focus();
+            }}
+          >
+            Include prompt
+          </Button>
+        ) : null}
         {accounts.length === 0 ? null : (
           <Popover>
             <PopoverTrigger
@@ -945,7 +961,7 @@ function useOpenFile(
             if (e.target === e.currentTarget && !current.open)
               setShown(undefined);
           }}
-          className="flex w-[min(46%,44rem)] shrink-0 justify-end overflow-hidden border-l border-border motion-safe:animate-dock motion-safe:data-closing:animate-undock"
+          className="flex w-[min(46%,44rem)] shrink-0 items-stretch justify-end overflow-hidden border-l border-border motion-safe:animate-dock motion-safe:data-closing:animate-undock"
         >
           <FilePanel
             key={current.file.url}

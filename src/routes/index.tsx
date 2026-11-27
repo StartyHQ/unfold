@@ -30,7 +30,7 @@ function LandingPage() {
         </Link>
         <nav aria-label="Main navigation" className="max-w-48 min-w-0">
           {viewer ? (
-            <AccountButton tone="inverse" />
+            <AccountButton tone="inverse" settingsTo="/settings" />
           ) : (
             <Link
               to="/sign-in"

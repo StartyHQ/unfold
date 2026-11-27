@@ -6,6 +6,8 @@ import {
   type AgnoTool,
   type ChatStep,
 } from '@/lib/agent-stream';
+import { trackServer } from '@/lib/analytics.server';
+import { designCoachUserMessage, guideDesignCoach } from '@/lib/design-coach';
 import { PublicError } from '@/lib/public-error';
 
 // Starty's capabilities: ready-made AI agents, pipelines and jobs, run by Starty's capabilities
@@ -673,6 +675,8 @@ export async function streamAgentTurn(
   options: AgentOptions
 ): Promise<ReadableStream<Uint8Array>> {
   const answering = 'request' in turn;
+  const coachMessage =
+    ref === 'conversational_agent@14' && !answering ? turn.message : null;
   const base = agentForm(
     ref,
     { ...options, files: answering ? undefined : turn.files },
@@ -691,7 +695,15 @@ export async function streamAgentTurn(
         }
       : // In the background: the turn goes on when the page closes or reloads, and the reopened
         // chat follows it again (resumeAgentTurn). Only Stop ends it (stopAgentTurn).
-        { ...base, message: turn.message, stream: 'true', background: 'true' }
+        {
+          ...base,
+          message:
+            coachMessage === null
+              ? turn.message
+              : guideDesignCoach(coachMessage),
+          stream: 'true',
+          background: 'true',
+        }
   );
   const path = answering
     ? `/agents/capability/runs/${encodeURIComponent(turn.request.runId)}/continue`
@@ -707,6 +719,13 @@ export async function streamAgentTurn(
     failed: FAILED,
     approvalOf: (event) => approvalOf(event as AgentRun),
     connectOf,
+    onCompleted:
+      coachMessage === null
+        ? undefined
+        : () =>
+            trackServer(options.userId, 'design_coach_replied', {
+              message_length: coachMessage.length,
+            }),
   });
 }
 
@@ -823,7 +842,12 @@ export async function openChat(
   const runId = found.running?.runId;
   return {
     messages: stored.flatMap((m) =>
-      m && typeof m === 'object' ? historyOf(m as StoredMessage) : []
+      m && typeof m === 'object'
+        ? historyOf(
+            m as StoredMessage,
+            chat.startsWith('conversational_agent:')
+          )
+        : []
     ),
     approval: found.approval ?? null,
     running: typeof runId === 'string' && runId ? { runId } : null,
@@ -831,9 +855,18 @@ export async function openChat(
 }
 
 // Built field by field, so nothing else the service stores with a turn reaches the page.
-function historyOf(stored: StoredMessage): ChatHistoryMessage[] {
+function historyOf(
+  stored: StoredMessage,
+  isDesignCoach: boolean
+): ChatHistoryMessage[] {
   const content = typeof stored.content === 'string' ? stored.content : '';
-  if (stored.role === 'user') return [{ role: 'user', content }];
+  if (stored.role === 'user')
+    return [
+      {
+        role: 'user',
+        content: isDesignCoach ? designCoachUserMessage(content) : content,
+      },
+    ];
   if (stored.role !== 'assistant') return [];
   const tools = (Array.isArray(stored.tools) ? stored.tools : []).filter(
     (t): t is AgnoTool => Boolean(t) && typeof t === 'object'

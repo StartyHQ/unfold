@@ -37,6 +37,7 @@ export type RelayOptions = {
   failed: string; // what the person reads when the turn fails
   approvalOf: (event: AgnoEvent & { status: string }) => unknown; // a paused run → what to approve
   connectOf: (tool: unknown) => unknown; // a finished tool call → an account to connect, if it asked
+  onCompleted?: () => Promise<void>;
 };
 
 export const SSE_HEADERS = {
@@ -76,6 +77,7 @@ export function relayAgentStream(
         emit({ type: 'run', runId });
       };
       announce(options.runId);
+      let completion: Promise<void> | undefined;
       const handle = (block: string) => {
         const name = /^event: *(.+)$/m.exec(block)?.[1]?.trim();
         const data = /^data: *(.+)$/m.exec(block)?.[1];
@@ -114,6 +116,7 @@ export function relayAgentStream(
           const full = typeof event.content === 'string' ? event.content : '';
           emit({ type: 'done', reply: full || reply });
           ended = true;
+          completion = options.onCompleted?.();
         } else if (name === 'RunCancelled') {
           // Stopped (here or in another tab): what it wrote stays, like a reply that ended.
           emit({ type: 'done', reply });
@@ -139,6 +142,7 @@ export function relayAgentStream(
         console.error('agent stream failed', error);
         emit({ type: 'error', message: options.failed });
       } finally {
+        await completion?.catch(() => undefined);
         if (open) controller.close();
       }
     },

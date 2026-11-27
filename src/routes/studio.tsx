@@ -1,9 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 
+import { AgentChat } from '@/components/agent-chat';
+import { AuthFlow } from '@/components/auth-flow';
 import { DesignCanvas } from '@/components/design-canvas';
 import { Reveal } from '@/components/reveal';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
@@ -18,7 +21,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
   Select,
   SelectContent,
@@ -74,6 +82,8 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
   const composer = useRef<HTMLDivElement>(null);
   const confirmedIdea = useRef(false);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [coachOpened, setCoachOpened] = useState(false);
   const [validation, setValidation] = useState('');
   const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
   const [usedIdea, setUsedIdea] = useState('');
@@ -147,7 +157,10 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
         </h1>
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
           <div className="flex min-w-0 flex-col">
-            <div ref={composer}>
+            <div
+              ref={composer}
+              className="rounded-3xl border bg-card shadow-sight-surface focus-within:border-ring"
+            >
               <PromptComposer
                 value={prompt}
                 onValueChange={(value) => {
@@ -159,7 +172,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 placeholder="What are you designing? Describe the audience, the main action, the elements to include, and the colors or style."
                 maxLength={promptLimit}
                 onSubmit={submit}
-                className="rounded-3xl border shadow-sight-surface ring-0 focus-within:border-ring [&_textarea]:min-h-32 lg:[&_textarea]:min-h-48"
+                className="rounded-3xl ring-0 focus-within:ring-0 [&_textarea]:min-h-32 lg:[&_textarea]:min-h-48"
                 options={
                   <Select
                     items={formats.map(({ value, label }) => ({
@@ -191,6 +204,63 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                   disabled: running || waiting,
                 }}
               />
+              <Collapsible
+                className="border-t"
+                open={coachOpen}
+                onOpenChange={(open) => {
+                  setCoachOpen(open);
+                  if (open) setCoachOpened(true);
+                }}
+              >
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="xl"
+                      className="group w-full justify-between hover:bg-transparent hover:text-primary"
+                    />
+                  }
+                >
+                  Refine with AI
+                  <ChevronDown
+                    data-icon="inline-end"
+                    className="transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none"
+                  />
+                </CollapsibleTrigger>
+                <CollapsibleContent keepMounted>
+                  {coachOpened ? (
+                    <div className="h-[28rem] min-w-0 border-t bg-muted/35">
+                      <AgentChat
+                        agent="conversational_agent@14"
+                        layout="page"
+                        chats="menu"
+                        title="Sightline design coach"
+                        manage="/settings"
+                        greeting="What should this screen help someone do?"
+                        placeholder="Ask about your interface or design brief…"
+                        promptDraft={prompt.trim()}
+                        signIn={(flow) => (
+                          <AuthFlow
+                            {...flow}
+                            align="center"
+                            entry="full"
+                            google="first"
+                            labels="hidden"
+                            title="Sign in to Sightline"
+                            signUpTitle="Join Sightline"
+                            description="Refine your design brief and keep your conversations."
+                          />
+                        )}
+                        suggestions={[
+                          'Help me narrow my idea to one screen',
+                          'What should my design brief include?',
+                        ]}
+                        aiNote="You’re chatting with AI. Review its suggestions before adding them to your prompt."
+                      />
+                    </div>
+                  ) : null}
+                </CollapsibleContent>
+              </Collapsible>
             </div>
             <p
               role="alert"
@@ -213,18 +283,20 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
               </p>
             </div>
           </div>
-          <DesignCanvas
-            current={current}
-            currentId={jobId ?? latest?.jobId}
-            runs={runs}
-            running={running}
-            checking={signedIn && statusQuery.isPending}
-            problem={signedIn && statusQuery.isError}
-            refreshing={statusQuery.isFetching}
-            refresh={() => {
-              void statusQuery.refetch();
-            }}
-          />
+          <div className={cn('grid min-w-0', { 'lg:self-start': coachOpen })}>
+            <DesignCanvas
+              current={current}
+              currentId={jobId ?? latest?.jobId}
+              runs={runs}
+              running={running}
+              checking={signedIn && statusQuery.isPending}
+              problem={signedIn && statusQuery.isError}
+              refreshing={statusQuery.isFetching}
+              refresh={() => {
+                void statusQuery.refetch();
+              }}
+            />
+          </div>
         </div>
       </Reveal>
       <div className="mt-8 sm:mt-12">

@@ -63,7 +63,7 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
               </PendingIcon>
             </Link>
             <div className="max-w-48 min-w-0">
-              <AccountButton signInTo="/sign-in" />
+              <AccountButton signInTo="/sign-in" settingsTo="/settings" />
             </div>
           </div>
         </header>
