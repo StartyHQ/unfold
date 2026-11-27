@@ -39,11 +39,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Audience brief | Sightline' },
+      { title: 'Design studio | Sightline' },
       {
         name: 'description',
         content:
-          'Sightline is a workspace for design teams to define their audience, turn research into design decisions, and share a focused brief before prototyping.',
+          'Create a visual interface mockup from one prompt in Sightline. Start with a landing page, mobile onboarding, or dashboard template, then open the resulting PNG.',
       },
       ...shareMeta(loaderData),
     ],

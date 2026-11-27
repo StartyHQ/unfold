@@ -3,7 +3,10 @@ import { z } from 'zod';
 
 import { requireUser } from '@/lib/auth.server';
 import { SSE_HEADERS } from '@/lib/agent-stream';
-import { resumeAgentTurn, streamAgentTurn } from '@/lib/capabilities.server';
+import {
+  resumeAgentTurn,
+  streamAgentTurn,
+} from '@/lib/agent-chat-relay.server';
 import { PublicError } from '@/lib/public-error';
 
 // The browser's end of an AI agent chat (<AgentChat>): one turn, relayed from Agno as server-sent events

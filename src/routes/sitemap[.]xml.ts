@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-const pages = ['/', '/field-guide', '/review'];
+const pages = ['/'];
 
 export const Route = createFileRoute('/sitemap.xml')({
   server: {

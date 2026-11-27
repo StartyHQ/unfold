@@ -1,390 +1,210 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { cn } from 'cn';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleHelp,
-  Copy,
-  Download,
-  FileText,
-} from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { LayoutDashboard, PanelsTopLeft, Smartphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { SightlineMark } from '@/components/logo';
+import type { z } from 'zod';
+
+import { DesignCanvas } from '@/components/design-canvas';
 import { Reveal } from '@/components/reveal';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { toast } from '@/components/ui/toast';
-import { WorkspaceFrame } from '@/components/workspace-frame';
+import { PromptComposer } from '@/components/studio/prompt-composer';
 import {
-  briefAsText,
-  briefFileName,
-  completedFields,
-  fieldLimit,
-  stages,
-  titleLimit,
-  totalFields,
-  type Brief,
-} from '@/lib/audience-brief';
-import { errorMessage, PublicError } from '@/lib/public-error';
-import { useBriefStore } from '@/stores/brief-store';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { WorkspaceFrame } from '@/components/workspace-frame';
+import { useCapabilityJob } from '@/hooks/use-capability-job';
+import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
+import { designRequest, formats, promptLimit, starters } from '@/lib/design';
+import { generateDesign } from '@/lib/design.functions';
+import { errorMessage } from '@/lib/public-error';
+import {
+  keepDraftForSignIn,
+  restoreSignInDraft,
+  useDesignDraft,
+} from '@/stores/design-draft';
 
-export const Route = createFileRoute('/')({ component: Workspace });
+export const Route = createFileRoute('/')({ component: DesignStudio });
 
-function Workspace() {
-  const { brief, stageIndex, setStage, setField } = useBriefStore();
-  const stage = stages[stageIndex] ?? stages[0];
-  const completed = completedFields(brief);
-  const canExport = completed > 0 || Boolean(brief.title.trim());
-  const [copying, setCopying] = useState(false);
-  const stageTitle = useRef<HTMLHeadingElement>(null);
-  const focusNextStage = useRef(false);
+const starterIcons = [PanelsTopLeft, Smartphone, LayoutDashboard] as const;
+const templateSlots = starters.flatMap(
+  ({ prompt }) => prompt.match(/\[[^\]]+\]/g) ?? []
+);
 
-  useEffect(() => {
-    if (!focusNextStage.current) return;
-    focusNextStage.current = false;
-    stageTitle.current?.focus();
-  }, [stageIndex]);
+function DesignStudio() {
+  const { viewer } = Route.useRouteContext();
+  return (
+    <DesignWorkspace key={viewer?.id ?? 'guest'} signedIn={Boolean(viewer)} />
+  );
+}
 
-  function moveStage(index: number, focusHeading = false) {
-    if (index === stageIndex) return;
-    focusNextStage.current = focusHeading;
-    setStage(index);
-  }
+function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
+  const navigate = useNavigate();
+  const composer = useRef<HTMLDivElement>(null);
+  const { prompt, format, setPrompt, setFormat } = useDesignDraft();
+  const [validation, setValidation] = useState('');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const history = useCapabilityJobs(signedIn ? 'text_to_image@2' : null);
+  const live = useCapabilityJob(signedIn ? jobId : null);
+  const runs = history.data ?? [];
+  const latest = runs[0];
+  const current = jobId ? live.data : latest;
+  const statusQuery = jobId ? live : history;
+  const running = current?.status === 'pending' && !statusQuery.isError;
+  const waiting = Boolean(jobId && live.isPending);
+  const start = useMutation({
+    mutationFn: (data: z.infer<typeof designRequest>) =>
+      generateDesign({ data }),
+    onSuccess: ({ jobId }) => {
+      setJobId(jobId);
+      void history.refetch();
+    },
+  });
 
-  async function copyBrief() {
-    setCopying(true);
-    try {
-      await navigator.clipboard.writeText(briefAsText(brief));
-      toast.add({
-        title: 'Brief copied',
-        description: 'Paste it into Figma, a document, or a message.',
-        type: 'success',
-      });
-    } catch {
-      toast.add({
-        title: 'Couldn’t copy the brief',
-        description: errorMessage(
-          new PublicError('Download the text file instead.')
-        ),
-        type: 'error',
-      });
-    } finally {
-      setCopying(false);
+  useEffect(restoreSignInDraft, []);
+
+  function submit() {
+    if (start.isPending || running || waiting) return;
+    const parsed = designRequest.safeParse({ prompt, format });
+    if (!parsed.success) {
+      setValidation(
+        parsed.error.issues[0]?.message ?? 'Check your design prompt.'
+      );
+      return;
     }
-  }
-
-  function downloadBrief() {
-    try {
-      const blob = new Blob([briefAsText(brief)], {
-        type: 'text/plain;charset=utf-8',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = briefFileName(brief.title);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.add({ title: 'Brief download started', type: 'success' });
-    } catch (error) {
-      toast.add({
-        title: 'Couldn’t download the brief',
-        description: errorMessage(error),
-        type: 'error',
-      });
+    if (templateSlots.some((slot) => parsed.data.prompt.includes(slot))) {
+      setValidation(
+        'Replace the words in brackets with details for your project.'
+      );
+      return;
     }
+    setValidation('');
+    if (!signedIn) {
+      keepDraftForSignIn(parsed.data);
+      void navigate({ to: '/sign-in' });
+      return;
+    }
+    start.mutate(parsed.data);
   }
 
   return (
     <WorkspaceFrame>
-      <Reveal className="mb-8 flex flex-col gap-5 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-heading text-4xl leading-none font-semibold tracking-tight sm:text-6xl">
-            Audience brief
-          </h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground">
-            Define who you’re designing for, what gets in their way, and what
-            your design should do about it.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:items-end">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="lg"
-              variant="outline"
-              disabled={!canExport}
-              loading={copying}
-              onClick={() => void copyBrief()}
+      <Reveal>
+        <div className="grid items-stretch gap-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] xl:gap-11">
+          <div className="min-w-0">
+            <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+              Design studio
+            </h1>
+            <div ref={composer} className="mt-5">
+              <PromptComposer
+                value={prompt}
+                onValueChange={(value) => {
+                  setPrompt(value);
+                  setValidation('');
+                }}
+                label="Design prompt"
+                placeholder="What are you designing? Describe the audience, the main action, the elements to include, and the colors or style."
+                maxLength={promptLimit}
+                onSubmit={submit}
+                className="border ring-0 [&_textarea]:min-h-38"
+                options={
+                  <Select
+                    items={formats.map(({ value, label }) => ({
+                      value,
+                      label,
+                    }))}
+                    value={format}
+                    onValueChange={(value) => {
+                      if (value) setFormat(value);
+                    }}
+                  >
+                    <SelectTrigger aria-label="Mockup format">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {formats.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                }
+                submit={{
+                  label: signedIn ? 'Generate mockup' : 'Sign in to generate',
+                  size: 'bar',
+                  busy: start.isPending,
+                  disabled: running || waiting,
+                }}
+              />
+            </div>
+            <p
+              role="alert"
+              className="mt-2 text-sm text-destructive empty:hidden"
             >
-              <Copy aria-hidden="true" data-icon="inline-start" /> Copy brief
-            </Button>
-            <Button size="lg" disabled={!canExport} onClick={downloadBrief}>
-              <Download aria-hidden="true" data-icon="inline-start" /> Export
-              text
-            </Button>
+              {validation || (start.isError && errorMessage(start.error)) || ''}
+            </p>
+            <section aria-labelledby="starter-title" className="mt-7">
+              <h2 id="starter-title" className="text-base font-semibold">
+                Start with a template
+              </h2>
+              <p className="mt-1 mb-3 text-sm text-muted-foreground">
+                Choose a starter, then replace the bracketed details.
+              </p>
+              <div className="overflow-hidden rounded-xl border bg-card">
+                {starters.map((starter, index) => {
+                  const Icon = starterIcons[index] ?? PanelsTopLeft;
+                  return (
+                    <button
+                      key={starter.label}
+                      type="button"
+                      onClick={() => {
+                        setPrompt(starter.prompt);
+                        setFormat(starter.format);
+                        setValidation('');
+                        composer.current?.querySelector('textarea')?.focus();
+                      }}
+                      className="flex min-h-16 w-full items-center gap-3 border-b px-3.5 py-2.5 text-left outline-none last:border-b-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
+                        <Icon className="size-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">
+                          {starter.label}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          {starter.detail}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="ml-auto shrink-0 text-xs font-medium text-primary"
+                      >
+                        Use
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Drafts aren’t kept when you refresh. Copy or export to keep a
-            version.
-          </p>
+          <DesignCanvas
+            current={current}
+            currentId={jobId ?? latest?.jobId}
+            runs={runs}
+            running={running}
+            checking={signedIn && statusQuery.isPending}
+            problem={signedIn && statusQuery.isError}
+            refreshing={statusQuery.isFetching}
+            refresh={() => {
+              void statusQuery.refetch();
+            }}
+          />
         </div>
       </Reveal>
-
-      <div className="grid items-stretch gap-5 lg:grid-cols-[1.04fr_1fr]">
-        <section
-          aria-label="Brief editor"
-          className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card"
-        >
-          <nav
-            aria-label="Brief steps"
-            className="grid grid-cols-3 items-stretch border-b bg-card px-2 sm:px-5"
-          >
-            {stages.map(({ label, fields }, index) => {
-              const active = index === stageIndex;
-              const done = fields.every(({ id }) => brief[id].trim());
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-current={active ? 'step' : undefined}
-                  onClick={() => moveStage(index)}
-                  className={cn(
-                    'relative flex min-h-13 min-w-0 items-center justify-center gap-1.5 border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:bg-secondary sm:gap-2.5',
-                    {
-                      'border-primary text-primary hover:text-primary': active,
-                    }
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs tabular-nums',
-                      {
-                        'bg-primary text-primary-foreground': active,
-                        'bg-secondary text-secondary-foreground':
-                          !active && done,
-                      }
-                    )}
-                  >
-                    {done ? (
-                      <Check aria-hidden="true" className="size-3.5" />
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  {label}
-                  {done && <span className="sr-only">, complete</span>}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="flex-1 px-5 py-6 sm:px-8 sm:py-7">
-            <h2
-              ref={stageTitle}
-              tabIndex={-1}
-              className="font-heading text-2xl font-semibold tracking-tight focus:outline-none sm:text-3xl"
-            >
-              {stage.title}
-            </h2>
-            <div
-              key={stageIndex}
-              className={
-                stageIndex !== 0 ? 'motion-safe:animate-change' : undefined
-              }
-            >
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {stage.description}
-              </p>
-              <div className="mt-5 space-y-4">
-                {stageIndex === 0 && (
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="brief-title"
-                      className="block text-sm font-semibold"
-                    >
-                      Brief title{' '}
-                      <span className="ml-1 font-normal text-muted-foreground">
-                        (optional)
-                      </span>
-                    </label>
-                    <Input
-                      id="brief-title"
-                      className="h-10 bg-card px-3"
-                      maxLength={titleLimit}
-                      value={brief.title}
-                      placeholder="Name this project or initiative"
-                      onChange={(event) =>
-                        setField('title', event.target.value)
-                      }
-                    />
-                  </div>
-                )}
-                {stage.fields.map(({ id, label, hint, placeholder }) => (
-                  <div key={id}>
-                    <label
-                      htmlFor={`brief-${id}`}
-                      className="block text-sm font-semibold"
-                    >
-                      {label}
-                    </label>
-                    <p
-                      id={`hint-${id}`}
-                      className="mt-1 text-sm leading-snug text-muted-foreground"
-                    >
-                      {hint}
-                    </p>
-                    <Textarea
-                      id={`brief-${id}`}
-                      aria-describedby={`hint-${id}`}
-                      className="mt-2 min-h-19 resize-y bg-card px-3"
-                      rows={2}
-                      maxLength={fieldLimit}
-                      value={brief[id]}
-                      placeholder={placeholder}
-                      onChange={(event) => setField(id, event.target.value)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3.5 sm:px-8">
-            {stageIndex > 0 ? (
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => moveStage(stageIndex - 1, true)}
-              >
-                <ArrowLeft aria-hidden="true" data-icon="inline-start" /> Back
-              </Button>
-            ) : (
-              <Link
-                to="/field-guide"
-                className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-              >
-                <CircleHelp aria-hidden="true" className="size-4" /> Writing
-                tips
-              </Link>
-            )}
-            {stageIndex < stages.length - 1 ? (
-              <Button size="lg" onClick={() => moveStage(stageIndex + 1, true)}>
-                Next: {stages[stageIndex + 1]?.label}{' '}
-                <ArrowRight aria-hidden="true" data-icon="inline-end" />
-              </Button>
-            ) : (
-              <Link to="/review" className={buttonVariants({ size: 'lg' })}>
-                Review brief{' '}
-                <ArrowRight aria-hidden="true" data-icon="inline-end" />
-              </Link>
-            )}
-          </div>
-        </section>
-
-        <BriefPreview brief={brief} completed={completed} />
-      </div>
     </WorkspaceFrame>
-  );
-}
-
-function BriefPreview({
-  brief,
-  completed,
-}: {
-  brief: Brief;
-  completed: number;
-}) {
-  return (
-    <section
-      aria-labelledby="preview-title"
-      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-proof"
-    >
-      <header className="flex min-h-13 items-center justify-between gap-2 border-b bg-card px-5 sm:px-6">
-        <h2
-          id="preview-title"
-          className="flex items-center gap-2 text-sm font-semibold"
-        >
-          <FileText aria-hidden="true" className="size-4 text-primary" /> Live
-          preview
-        </h2>
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <progress
-            className="sr-only"
-            aria-label="Brief fields filled"
-            value={completed}
-            max={totalFields}
-          />
-          <div aria-hidden="true" className="flex items-center gap-0.5">
-            {Array.from({ length: totalFields }, (_, index) => (
-              <span
-                key={index}
-                className={cn('h-1.5 w-2 rounded-full bg-input', {
-                  'bg-primary': index < completed,
-                })}
-              />
-            ))}
-          </div>
-          <span>
-            {completed}/{totalFields} filled
-          </span>
-        </div>
-      </header>
-
-      <div className="flex flex-1 flex-col justify-center p-4 sm:p-7">
-        <article
-          aria-label="Audience brief preview"
-          className="flex flex-1 flex-col rounded-lg border border-t-4 border-t-primary bg-card px-5 pt-5 pb-4 sm:px-7 sm:pt-6"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="min-w-0 font-heading text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl">
-              {brief.title.trim() || 'Untitled brief'}
-            </h3>
-            <SightlineMark className="mt-1 size-5 shrink-0 text-primary" />
-          </div>
-          <div className="mt-4">
-            {stages.map((stage, index) => (
-              <section
-                key={stage.label}
-                className="grid items-start gap-2 border-t py-3.5 sm:grid-cols-[7.4rem_1fr] sm:gap-3"
-              >
-                <h4 className="flex items-center gap-2 text-sm font-semibold">
-                  <span
-                    aria-hidden="true"
-                    className="text-xs font-medium text-primary tabular-nums"
-                  >
-                    0{index + 1}
-                  </span>
-                  {stage.label}
-                </h4>
-                <dl className="min-w-0 space-y-2 text-sm">
-                  {stage.fields.map(({ id, label }) => (
-                    <div key={id}>
-                      <dt className="inline font-medium">{label}: </dt>
-                      <dd
-                        className={cn(
-                          'inline wrap-anywhere whitespace-pre-wrap',
-                          { 'text-muted-foreground': !brief[id].trim() }
-                        )}
-                      >
-                        {brief[id].trim() || 'Not yet defined'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ))}
-          </div>
-          <div className="mt-auto border-t pt-3 text-xs text-muted-foreground">
-            Working draft
-          </div>
-        </article>
-        <p className="mt-3 text-center text-xs text-proof-foreground">
-          Your brief updates as you write.
-        </p>
-      </div>
-    </section>
   );
 }

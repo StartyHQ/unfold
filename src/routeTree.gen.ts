@@ -11,9 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as ConnectedRouteImport } from './routes/connected';
-import { Route as FieldGuideRouteImport } from './routes/field-guide';
-import { Route as ReviewRouteImport } from './routes/review';
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt';
+import { Route as SignInRouteImport } from './routes/sign-in';
+import { Route as SignUpRouteImport } from './routes/sign-up';
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml';
 import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
@@ -32,19 +32,19 @@ const ConnectedRoute = ConnectedRouteImport.update({
   path: '/connected',
   getParentRoute: () => rootRouteImport,
 } as any);
-const FieldGuideRoute = FieldGuideRouteImport.update({
-  id: '/field-guide',
-  path: '/field-guide',
-  getParentRoute: () => rootRouteImport,
-} as any);
-const ReviewRoute = ReviewRouteImport.update({
-  id: '/review',
-  path: '/review',
-  getParentRoute: () => rootRouteImport,
-} as any);
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SignUpRoute = SignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any);
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -86,9 +86,9 @@ const ApiStartyContactsSyncRoute = ApiStartyContactsSyncRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
-  '/field-guide': typeof FieldGuideRoute;
-  '/review': typeof ReviewRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/sign-in': typeof SignInRoute;
+  '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
@@ -100,9 +100,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
-  '/field-guide': typeof FieldGuideRoute;
-  '/review': typeof ReviewRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/sign-in': typeof SignInRoute;
+  '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
@@ -115,9 +115,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
-  '/field-guide': typeof FieldGuideRoute;
-  '/review': typeof ReviewRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
+  '/sign-in': typeof SignInRoute;
+  '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
@@ -131,9 +131,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/connected'
-    | '/field-guide'
-    | '/review'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
@@ -145,9 +145,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/connected'
-    | '/field-guide'
-    | '/review'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
@@ -159,9 +159,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/connected'
-    | '/field-guide'
-    | '/review'
     | '/robots.txt'
+    | '/sign-in'
+    | '/sign-up'
     | '/sitemap.xml'
     | '/api/a'
     | '/api/agent-chat'
@@ -174,9 +174,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   ConnectedRoute: typeof ConnectedRoute;
-  FieldGuideRoute: typeof FieldGuideRoute;
-  ReviewRoute: typeof ReviewRoute;
   RobotsDottxtRoute: typeof RobotsDottxtRoute;
+  SignInRoute: typeof SignInRoute;
+  SignUpRoute: typeof SignUpRoute;
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute;
   ApiARoute: typeof ApiARoute;
   ApiAgentChatRoute: typeof ApiAgentChatRoute;
@@ -202,25 +202,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConnectedRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    '/field-guide': {
-      id: '/field-guide';
-      path: '/field-guide';
-      fullPath: '/field-guide';
-      preLoaderRoute: typeof FieldGuideRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    '/review': {
-      id: '/review';
-      path: '/review';
-      fullPath: '/review';
-      preLoaderRoute: typeof ReviewRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     '/robots.txt': {
       id: '/robots.txt';
       path: '/robots.txt';
       fullPath: '/robots.txt';
       preLoaderRoute: typeof RobotsDottxtRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/sign-in': {
+      id: '/sign-in';
+      path: '/sign-in';
+      fullPath: '/sign-in';
+      preLoaderRoute: typeof SignInRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/sign-up': {
+      id: '/sign-up';
+      path: '/sign-up';
+      fullPath: '/sign-up';
+      preLoaderRoute: typeof SignUpRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/sitemap.xml': {
@@ -278,9 +278,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnectedRoute: ConnectedRoute,
-  FieldGuideRoute: FieldGuideRoute,
-  ReviewRoute: ReviewRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SignInRoute: SignInRoute,
+  SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiARoute: ApiARoute,
   ApiAgentChatRoute: ApiAgentChatRoute,

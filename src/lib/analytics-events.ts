@@ -1,5 +1,11 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
-export const appEvents = {} satisfies Record<string, AppEvent>;
+export const appEvents = {
+  design_generation_started: {
+    from: 'server',
+    about: 'A designer started a real mockup generation',
+    props: {} as { prompt_length: number; format: string },
+  },
+} satisfies Record<string, AppEvent>;
 
 export type PropValue = string | number | boolean | null;
 export type Props = Record<string, PropValue>;
