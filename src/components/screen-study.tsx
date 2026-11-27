@@ -6,40 +6,40 @@ export function ScreenStudy() {
         width="920"
         height="760"
         role="img"
-        aria-label="Illustration of a sculpted cobalt interface with a coral button lifted from its surface"
+        aria-label="Illustration of a sculpted sky-blue interface with a hot-pink button lifted from its surface"
         fill="none"
         className="absolute top-[clamp(3rem,14svh,8rem)] right-[-30%] h-auto w-[152%] max-w-none sm:top-[4svh] sm:right-[-16%] sm:w-[110%] lg:top-1/2 lg:right-[-4%] lg:w-[73%] lg:-translate-y-1/2"
       >
         <defs>
           <linearGradient id="study-metal" x1="0" y1="0" x2="1" y2="1">
             <stop stopColor="var(--landing-glint)" />
-            <stop offset=".16" stopColor="var(--landing-ocean)" />
+            <stop offset=".16" stopColor="var(--landing-sky)" />
             <stop offset=".66" stopColor="var(--landing-deep)" />
-            <stop offset="1" stopColor="var(--landing-ocean)" />
+            <stop offset="1" stopColor="var(--landing-sky)" />
           </linearGradient>
           <linearGradient id="study-face" x1="0" y1="0" x2="1" y2=".92">
-            <stop stopColor="var(--landing-ocean)" />
-            <stop offset=".56" stopColor="var(--landing-deep)" />
-            <stop offset="1" stopColor="var(--landing-ocean)" />
+            <stop stopColor="var(--landing-sky)" />
+            <stop offset=".56" stopColor="var(--landing-sky-shadow)" />
+            <stop offset="1" stopColor="var(--landing-sky)" />
           </linearGradient>
           <linearGradient id="study-screen" x1="0" y1=".1" x2="1" y2="1">
             <stop stopColor="var(--landing-deep)" />
-            <stop offset=".73" stopColor="var(--landing-ocean)" />
+            <stop offset=".73" stopColor="var(--landing-sky-shadow)" />
             <stop offset="1" stopColor="var(--landing-deep)" />
           </linearGradient>
           <linearGradient id="study-enamel" x1="0" y1="0" x2=".82" y2="1">
             <stop stopColor="var(--landing-petal)" />
-            <stop offset=".48" stopColor="var(--landing-coral)" />
-            <stop offset="1" stopColor="var(--landing-coral-edge)" />
+            <stop offset=".48" stopColor="var(--landing-pink)" />
+            <stop offset="1" stopColor="var(--primary)" />
           </linearGradient>
           <linearGradient id="study-enamel-edge" x1="0" y1="0" x2="1" y2=".65">
-            <stop stopColor="var(--landing-coral-edge)" />
+            <stop stopColor="var(--landing-pink-edge)" />
             <stop offset=".54" stopColor="var(--landing-deep)" />
-            <stop offset="1" stopColor="var(--landing-coral-edge)" />
+            <stop offset="1" stopColor="var(--landing-pink-edge)" />
           </linearGradient>
           <radialGradient id="study-bounce">
-            <stop stopColor="var(--landing-coral)" stopOpacity=".29" />
-            <stop offset="1" stopColor="var(--landing-coral)" stopOpacity="0" />
+            <stop stopColor="var(--landing-pink)" stopOpacity=".29" />
+            <stop offset="1" stopColor="var(--landing-pink)" stopOpacity="0" />
           </radialGradient>
           <pattern
             id="study-machining"
@@ -112,7 +112,7 @@ export function ScreenStudy() {
           />
           <path
             d="M52 447h481c20 0 36-15 36-37"
-            stroke="var(--landing-ocean)"
+            stroke="var(--landing-sky)"
             strokeWidth="2"
           />
           <rect
@@ -223,7 +223,7 @@ export function ScreenStudy() {
             width="304"
             height="72"
             rx="12"
-            stroke="var(--landing-coral)"
+            stroke="var(--landing-pink)"
             strokeOpacity=".58"
           />
           <rect
@@ -251,7 +251,7 @@ export function ScreenStudy() {
             height="84"
             rx="17"
             fill="url(#study-enamel-edge)"
-            stroke="var(--landing-coral)"
+            stroke="var(--landing-pink)"
           />
           <rect
             width="320"

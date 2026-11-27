@@ -53,7 +53,7 @@
   --color-signal: var(--signal);
   --color-landing-paper: var(--landing-paper);
   --color-landing-deep: var(--landing-deep);
-  --color-landing-petal: var(--landing-petal);
+  --color-landing-pink-edge: var(--landing-pink-edge);
   --animate-sight-orbit: sight-orbit 4s cubic-bezier(0.45, 0, 0.55, 1) infinite; /* Recurring movement while a real design runs */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -89,13 +89,18 @@
   --sky-board: #e0f3ff; /* Canvas and sign-in background */
   --sky-line: #85caef; /* Drafting grid and orbit outlines */
   --signal: #ff4296; /* The active orbit and paper tabs */
-  --landing-paper: #fff; /* Text and primary action over the landing artwork */
-  --landing-deep: #080f29; /* Midnight blue backdrop and illustration shadows */
-  --landing-ocean: #2349b9; /* Cobalt face and reflected studio light */
-  --landing-glint: #85a6ff; /* Machined edges and inlaid interface lines */
-  --landing-coral: #ff746f; /* Enamel on the raised control */
-  --landing-coral-edge: #9e3251; /* Reflected light on the underside of the control */
-  --landing-petal: #ffc5b5; /* Enamel highlight and primary action hover */
+  --landing-paper: var(
+    --card
+  ); /* White type and highlights on the landing artwork */
+  --landing-deep: var(
+    --foreground
+  ); /* Blue ink behind white type and in the deepest recesses */
+  --landing-sky: var(--sky-line); /* Sky-blue metal and reflected light */
+  --landing-sky-shadow: #397ba4; /* Shaded midtone on the sky-blue screen */
+  --landing-glint: var(--sky-board); /* Pale edges and inlaid interface lines */
+  --landing-pink: var(--signal); /* Hot-pink enamel on the raised control */
+  --landing-pink-edge: #8e0045; /* Shadow on the raised control and account button hover */
+  --landing-petal: #ffbbd8; /* Light catching the hot-pink enamel */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -138,9 +143,10 @@
   .landing-atmosphere {
     background:
       radial-gradient(
-        ellipse at 80% 40%,
-        color-mix(in oklab, var(--landing-ocean) 68%, transparent),
-        transparent 64%
+        ellipse at 80% 36%,
+        color-mix(in oklab, var(--landing-sky) 84%, var(--landing-glint)),
+        color-mix(in oklab, var(--landing-sky-shadow) 78%, transparent) 36%,
+        transparent 70%
       ),
       var(--landing-deep);
   }
@@ -168,7 +174,7 @@
         ),
         linear-gradient(
           0deg,
-          color-mix(in oklab, var(--landing-deep) 80%, transparent),
+          color-mix(in oklab, var(--landing-deep) 94%, transparent),
           transparent 25% 80%,
           color-mix(in oklab, var(--landing-deep) 55%, transparent)
         );
