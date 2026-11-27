@@ -9,14 +9,14 @@ export function SightlineAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
     <main className="flex min-h-svh items-center justify-center bg-sky-board sight-grid sm:p-8">
       <div className="w-full max-w-md self-start sm:self-auto sm:overflow-hidden sm:rounded-3xl sm:border sm:bg-card sm:shadow-sm">
         <div className="flex min-h-24 items-center justify-center sm:min-h-0 sm:pt-9">
-          <Link to="/" aria-label="Sightline design studio">
+          <Link to="/" aria-label="Sightline home">
             <Logo />
           </Link>
         </div>
         <div className="bg-card px-6 py-8 sm:px-10">
           <AuthFlow
             start={start}
-            next="/"
+            next="/studio"
             entry="full"
             google="first"
             labels="hidden"
@@ -26,7 +26,7 @@ export function SightlineAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
             description="Generate mockups and revisit your recent designs."
             aside={
               <Link to="/" className="font-medium text-primary hover:underline">
-                Design studio
+                About Sightline
               </Link>
             }
           />

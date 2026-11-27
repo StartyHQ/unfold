@@ -39,11 +39,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Design studio | Sightline' },
+      { title: 'Sightline | Interface mockups from one prompt' },
       {
         name: 'description',
         content:
-          'Create a visual interface mockup from one prompt in Sightline. Start with a landing page, mobile onboarding, or dashboard template, then open the resulting PNG.',
+          'Turn one prompt into a desktop or mobile interface mockup. Start from scratch or use a prompt template, then take your PNG into Figma.',
       },
       ...shareMeta(loaderData),
     ],

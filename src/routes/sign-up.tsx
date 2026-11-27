@@ -3,7 +3,7 @@ import { SightlineAuth } from '@/components/sightline-auth';
 
 export const Route = createFileRoute('/sign-up')({
   beforeLoad: ({ context }) => {
-    if (context.viewer) throw redirect({ to: '/' });
+    if (context.viewer) throw redirect({ to: '/studio', replace: true });
   },
   head: () => ({
     meta: [

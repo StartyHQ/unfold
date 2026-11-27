@@ -12,11 +12,11 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
       <header className="border-b bg-card">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
           <Link
-            to="/"
+            to="/studio"
             aria-label="Sightline design studio"
             className="inline-flex min-h-11 shrink-0 items-center"
           >
-            <PendingIcon to="/">
+            <PendingIcon to="/studio">
               <Logo />
             </PendingIcon>
           </Link>
