@@ -33,18 +33,23 @@ export function AccountButton({
   settingsTo,
   signInTo,
   accounts,
+  tone = 'default',
 }: {
   settingsTo?: LinkProps['to'];
   signInTo?: LinkProps['to'];
   accounts?: ReactElement;
+  tone?: 'default' | 'inverse';
 }) {
   const { viewer } = useRouteContext({ from: '__root__' });
   const signInChange = useSignInChange();
   const [signingOut, setSigningOut] = useState(false);
+  const inverse = tone === 'inverse';
+  const inverseRow =
+    'text-landing-paper hover:bg-landing-paper/15 hover:text-landing-paper focus-visible:ring-landing-paper';
 
   if (!viewer)
     return signInTo ? (
-      <Link to={signInTo} className={ROW}>
+      <Link to={signInTo} className={cn(ROW, { [inverseRow]: inverse })}>
         Sign in
       </Link>
     ) : null;
@@ -54,10 +59,14 @@ export function AccountButton({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={signingOut}
-        className={cn(ROW, 'text-foreground')}
+        className={cn(ROW, inverse ? inverseRow : 'text-foreground')}
       >
         <Avatar size="sm">
-          <AvatarFallback className="text-[11px]">
+          <AvatarFallback
+            className={cn('text-[11px]', {
+              'bg-sky-board text-landing-deep': inverse,
+            })}
+          >
             {initials(name)}
           </AvatarFallback>
         </Avatar>

@@ -54,6 +54,8 @@
   --color-landing-paper: var(--landing-paper);
   --color-landing-deep: var(--landing-deep);
   --color-landing-pink-edge: var(--landing-pink-edge);
+  --shadow-sight-bezel: var(--sight-bezel);
+  --shadow-sight-surface: var(--sight-surface);
   --animate-sight-orbit: sight-orbit 4s cubic-bezier(0.45, 0, 0.55, 1) infinite; /* Recurring movement while a real design runs */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -86,7 +88,7 @@
   --border: #cee3f1;
   --input: #a7c6da;
   --ring: var(--primary);
-  --sky-board: #e0f3ff; /* Canvas and sign-in background */
+  --sky-board: #e0f3ff; /* Sky-blue canvas and pale artwork highlights */
   --sky-line: #85caef; /* Drafting grid and orbit outlines */
   --signal: #ff4296; /* The active orbit and paper tabs */
   --landing-paper: var(
@@ -101,6 +103,14 @@
   --landing-pink: var(--signal); /* Hot-pink enamel on the raised control */
   --landing-pink-edge: #8e0045; /* Shadow on the raised control and account button hover */
   --landing-petal: #ffbbd8; /* Light catching the hot-pink enamel */
+  --sight-bezel:
+    inset 0 1px 0 var(--card),
+    inset 0 0 24px
+      color-mix(in oklab, var(--landing-sky-shadow) 19%, transparent); /* Machined edge on the drafting canvas */
+  --sight-surface:
+    0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 12px 28px -18px
+      color-mix(in oklab, var(--landing-sky-shadow) 40%, transparent); /* Elevation on the studio's white surfaces */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -203,8 +213,12 @@
       to bottom,
       color-mix(in oklab, var(--sky-line), transparent 65%) 1px,
       transparent 1px
-    );
-  background-size: 24px 24px;
+    ),
+    radial-gradient(ellipse at 48% 8%, var(--background), transparent 80%);
+  background-size:
+    24px 24px,
+    24px 24px,
+    100% 100%;
 }
 
 @keyframes app-starting {

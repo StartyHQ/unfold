@@ -107,13 +107,13 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
 
   return (
     <WorkspaceFrame>
-      <Reveal>
-        <div className="grid items-stretch gap-8 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] xl:gap-11">
+      <Reveal className="flex flex-1 flex-col">
+        <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
+          Design studio
+        </h1>
+        <div className="grid flex-1 items-stretch gap-7 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] xl:gap-9">
           <div className="min-w-0">
-            <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
-              Design studio
-            </h1>
-            <div ref={composer} className="mt-5">
+            <div ref={composer}>
               <PromptComposer
                 value={prompt}
                 onValueChange={(value) => {
@@ -124,7 +124,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 placeholder="What are you designing? Describe the audience, the main action, the elements to include, and the colors or style."
                 maxLength={promptLimit}
                 onSubmit={submit}
-                className="border ring-0 [&_textarea]:min-h-38"
+                className="rounded-3xl border shadow-sight-surface ring-0 focus-within:border-ring [&_textarea]:min-h-32 sm:[&_textarea]:min-h-38"
                 options={
                   <Select
                     items={formats.map(({ value, label }) => ({
@@ -151,6 +151,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 submit={{
                   label: signedIn ? 'Generate mockup' : 'Sign in to generate',
                   size: 'bar',
+                  className: 'hover:bg-landing-pink-edge',
                   busy: start.isPending,
                   disabled: running || waiting,
                 }}
@@ -169,7 +170,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
               <p className="mt-1 mb-3 text-sm text-muted-foreground">
                 Choose a starter, then replace the bracketed details.
               </p>
-              <div className="overflow-hidden rounded-xl border bg-card">
+              <div className="overflow-hidden rounded-2xl border bg-card shadow-sight-surface">
                 {starters.map((starter, index) => {
                   const Icon = starterIcons[index] ?? PanelsTopLeft;
                   return (

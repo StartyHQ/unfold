@@ -1,4 +1,8 @@
-export function ScreenStudy() {
+export function ScreenStudy({
+  fit = 'landing',
+}: {
+  fit?: 'landing' | 'panel';
+}) {
   return (
     <div className="landing-atmosphere pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <svg
@@ -8,7 +12,11 @@ export function ScreenStudy() {
         role="img"
         aria-label="Illustration of a sculpted sky-blue interface with a hot-pink button lifted from its surface"
         fill="none"
-        className="absolute top-[clamp(3rem,14svh,8rem)] right-[-30%] h-auto w-[152%] max-w-none sm:top-[4svh] sm:right-[-16%] sm:w-[110%] lg:top-1/2 lg:right-[-4%] lg:w-[73%] lg:-translate-y-1/2"
+        className={
+          fit === 'landing'
+            ? 'absolute top-[clamp(3rem,14svh,8rem)] right-[-30%] h-auto w-[152%] max-w-none sm:top-[4svh] sm:right-[-16%] sm:w-[110%] lg:top-1/2 lg:right-[-4%] lg:w-[73%] lg:-translate-y-1/2'
+            : 'absolute top-1/2 left-1/2 h-auto w-full max-w-none -translate-x-1/2 -translate-y-1/2 md:w-[112%]'
+        }
       >
         <defs>
           <linearGradient id="study-metal" x1="0" y1="0" x2="1" y2="1">
@@ -280,7 +288,9 @@ export function ScreenStudy() {
           />
         </g>
       </svg>
-      <div aria-hidden="true" className="landing-veil absolute inset-0" />
+      {fit === 'landing' && (
+        <div aria-hidden="true" className="landing-veil absolute inset-0" />
+      )}
     </div>
   );
 }
