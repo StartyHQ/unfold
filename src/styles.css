@@ -111,6 +111,11 @@
     0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent),
     0 12px 28px -18px
       color-mix(in oklab, var(--landing-sky-shadow) 40%, transparent); /* Elevation on the studio's white surfaces */
+  --studio-field-pink: color-mix(
+    in oklab,
+    var(--signal) 18%,
+    var(--card)
+  ); /* Soft pink at the right edge of the studio background */
   --studio-dot-rest: color-mix(
     in oklab,
     var(--landing-sky-shadow) 31%,
@@ -176,7 +181,7 @@
         var(--studio-dot-rest) 1px,
         transparent 1.5px
       ),
-      linear-gradient(180deg, var(--sky-board), var(--background) 38rem);
+      linear-gradient(to right, var(--sky-board), var(--studio-field-pink));
     background-size:
       var(--studio-dot-pitch) var(--studio-dot-pitch),
       100% 100%;
