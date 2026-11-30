@@ -231,7 +231,7 @@ export function HtmlDesignCanvas({
           fallback={<Skeleton className="h-80 w-full rounded-2xl bg-card/70" />}
         >
           <HtmlPreview
-            key={`${chosen.id}:${chosen.viewport}`}
+            key={`${chatId}:${chosen.id}:${chosen.viewport}`}
             source={chosen.html}
             initialViewport={chosen.viewport}
             images={chosen.images}
@@ -441,7 +441,7 @@ function HtmlPreview({
               aria-pressed={editActive}
               title={
                 editActive
-                  ? 'Return to canvas dragging'
+                  ? 'Return to moving the design sheet'
                   : 'Pick an HTML element for a revision'
               }
               onClick={() => {

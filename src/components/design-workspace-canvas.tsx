@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { Download, GripHorizontal, Images, Minus, Plus, X } from 'lucide-react';
@@ -21,20 +21,16 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
+import { useDesignArrangement } from '@/hooks/use-design-arrangement';
 import {
   boardLimit,
   canvasPosition,
   imageCanvasPoint,
-  saveBoardSchema,
   scaleStops,
   type CanvasPoint,
   type ImagePlacement,
   type SheetPlacement,
 } from '@/lib/design-board';
-import {
-  designBoardQuery,
-  saveDesignBoard,
-} from '@/lib/design-board.functions';
 import { downloadDesignFile } from '@/lib/design-export';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import { errorMessage } from '@/lib/public-error';
@@ -333,10 +329,14 @@ export function DesignWorkspaceCanvas({
   editing: boolean;
   waiting: boolean;
 }) {
-  const queryClient = useQueryClient();
   const { viewer } = useRouteContext({ from: '__root__' });
-  const options = designBoardQuery(viewer?.id, chatId);
-  const board = useQuery(options);
+  const {
+    query: board,
+    arrangement,
+    edit,
+    saving,
+    saved,
+  } = useDesignArrangement(viewer?.id, chatId);
   const anchor = useRef<HTMLDivElement>(null);
   const bindAnchor = useCallback(
     (node: HTMLDivElement | null) => {
@@ -350,41 +350,14 @@ export function DesignWorkspaceCanvas({
   const [imagesOpen, setImagesOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [libraryDrag, setLibraryDrag] = useState(false);
-  const [view, setView] = useState<{ fit: number; point: CanvasPoint } | null>(
-    null
-  );
-  const busyGuard = useRef(false);
-  const save = useMutation({
-    mutationFn: (data: Parameters<typeof saveDesignBoard>[0]['data']) =>
-      saveDesignBoard({ data }),
-    onSuccess: async ({ board: updated, conflict }) => {
-      await queryClient.cancelQueries({
-        queryKey: options.queryKey,
-        exact: true,
-      });
-      queryClient.setQueryData(options.queryKey, updated);
-      if (conflict) toast.add({ title: conflict, type: 'error' });
-    },
-    onError: (error) =>
-      toast.add({
-        title: 'Couldn’t save the canvas arrangement',
-        description: errorMessage(error),
-        type: 'error',
-      }),
-    onSettled: () => {
-      busyGuard.current = false;
-    },
-  });
-  const current = board.data;
-  const busy = save.isPending || !current;
-  const optimistic = save.isPending ? save.variables : undefined;
-  const items = optimistic?.placements ?? current?.placements ?? [];
+  const [view, setView] = useState({ fit: fitRequest, point: zero });
+  const busy = !arrangement;
+  const items = arrangement?.placements ?? [];
   const lastPage = Math.max(0, Math.ceil(assets.size / pageSize) - 1);
   const visiblePage = Math.min(page, lastPage);
   const active = items.find((item) => item.url === selected);
   const sheetSelected = selected === 'sheet';
-  const savedSheet: SheetPlacement = current?.sheet ?? zero;
-  const sheet = optimistic?.sheet ?? savedSheet;
+  const sheet: SheetPlacement = arrangement?.sheet ?? zero;
   const sheetScale = sheet.scale == null ? fitScale : sheet.scale / 100;
   const sheetWidth = viewportWidth * sheetScale;
   const percent = sheetSelected
@@ -392,50 +365,60 @@ export function DesignWorkspaceCanvas({
     : (active?.scale ?? 100);
   const zoomOut = scaleStops.findLast((value) => value < percent);
   const zoomIn = scaleStops.find((value) => value > percent);
+  // A save must never move the camera. Only an explicit view action can do that.
   const camera =
-    view?.fit === fitRequest
-      ? view.point
-      : { x: -savedSheet.x, y: -savedSheet.y };
+    view.fit === fitRequest ? view.point : { x: -sheet.x, y: -sheet.y };
   const setCamera = (point: CanvasPoint) => setView({ fit: fitRequest, point });
+  if (view.fit !== fitRequest) setCamera(camera);
   const pan = useDragPoint(camera, setCamera);
   const move = useDragPoint(
     sheet,
-    (point) => update(items, { ...sheet, ...point }),
+    (point) =>
+      edit((base) => ({
+        ...base,
+        sheet: { ...base.sheet, ...point },
+      })),
     busy,
-    () => {
-      setSelected('sheet');
-      setCamera(camera);
-    }
+    () => setSelected('sheet')
   );
 
-  function update(
-    placements: ImagePlacement[],
-    position: SheetPlacement = sheet
+  function editPhoto(
+    url: string,
+    change: (item: ImagePlacement) => ImagePlacement | null
   ) {
-    if (!current || busyGuard.current) return;
-    const parsed = saveBoardSchema.safeParse({
-      chatId,
-      revision: current.revision,
-      placements,
-      sheet: position,
+    edit((base) => {
+      if (!base.placements.some((item) => item.url === url)) return base;
+      return {
+        ...base,
+        placements: base.placements.flatMap((item) => {
+          const next = item.url === url ? change(item) : item;
+          return next ? [next] : [];
+        }),
+      };
     });
-    if (!parsed.success) return;
-    busyGuard.current = true;
-    save.mutate(parsed.data);
   }
 
   function scaleSelection(scale: number) {
-    if (sheetSelected) update(items, { ...sheet, scale });
-    else if (active)
-      update(
-        items.map((item) => (item === active ? { ...item, scale } : item))
-      );
+    if (sheetSelected)
+      edit((base) => ({
+        ...base,
+        sheet: { ...zero, ...base.sheet, scale },
+      }));
+    else if (active) editPhoto(active.url, (item) => ({ ...item, scale }));
   }
 
   function fitSheet() {
     setSelected('sheet');
     setCamera({ x: -sheet.x, y: -sheet.y });
-    if (sheet.scale != null) update(items, { ...sheet, scale: null });
+    if (sheet.scale != null)
+      edit((base) =>
+        base.sheet
+          ? {
+              ...base,
+              sheet: { ...base.sheet, scale: null },
+            }
+          : base
+      );
   }
 
   function place(url: string, point?: CanvasPoint) {
@@ -475,17 +458,24 @@ export function DesignWorkspaceCanvas({
         ) ??
         spots[0] ??
         zero;
-      const placement: ImagePlacement = {
-        ...existing,
-        url,
-        ...next,
-        space: 'canvas',
-      };
-      update(
-        existing
-          ? items.map((item) => (item === existing ? placement : item))
-          : [...items, placement]
-      );
+      edit((base) => {
+        const current = base.placements.find((item) => item.url === url);
+        if (!current && base.placements.length >= boardLimit) return base;
+        const placement: ImagePlacement = {
+          ...current,
+          url,
+          ...next,
+          space: 'canvas',
+        };
+        return {
+          ...base,
+          placements: current
+            ? base.placements.map((item) =>
+                item === current ? placement : item
+              )
+            : [...base.placements, placement],
+        };
+      });
     }
     setSelected(url);
     setImagesOpen(false);
@@ -570,14 +560,15 @@ export function DesignWorkspaceCanvas({
             {!editing && !libraryDrag ? (
               <button
                 type="button"
-                aria-label="Select design sheet or drag to pan canvas"
+                aria-label="Select or drag to move design sheet"
                 aria-pressed={sheetSelected}
-                title="Click to select the sheet. Drag to pan the canvas."
+                aria-disabled={busy}
+                title="Drag to move only the design sheet. Drag the background to pan."
                 className="pointer-events-auto absolute inset-0 cursor-grab touch-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring active:cursor-grabbing"
                 onClick={(event) =>
-                  pan.click(event, () => setSelected('sheet'))
+                  move.click(event, () => setSelected('sheet'))
                 }
-                {...pan.handlers}
+                {...move.handlers}
               />
             ) : null}
           </div>
@@ -590,13 +581,11 @@ export function DesignWorkspaceCanvas({
               busy={busy}
               select={() => setSelected(item.url)}
               move={(next) =>
-                update(
-                  items.map((other) =>
-                    other.url === item.url
-                      ? { ...other, ...next, space: 'canvas' }
-                      : other
-                  )
-                )
+                editPhoto(item.url, (photo) => ({
+                  ...photo,
+                  ...next,
+                  space: 'canvas',
+                }))
               }
             />
           ))}
@@ -609,13 +598,13 @@ export function DesignWorkspaceCanvas({
         >
           {board.isPending
             ? 'Opening arrangement…'
-            : save.isPending
+            : saving
               ? 'Saving arrangement…'
-              : save.isSuccess && !save.data.conflict
+              : saved
                 ? 'Arrangement saved'
                 : ''}
         </span>
-        {board.isError && !current ? (
+        {board.isError && !arrangement ? (
           <Button
             size="sm"
             variant="outline"
@@ -635,7 +624,7 @@ export function DesignWorkspaceCanvas({
             aria-label="Remove selected image from canvas"
             disabled={busy}
             onClick={() => {
-              update(items.filter((item) => item !== active));
+              editPhoto(active.url, () => null);
               setSelected(null);
               panHandle.current?.focus({ preventScroll: true });
             }}

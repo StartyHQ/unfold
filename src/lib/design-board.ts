@@ -66,6 +66,14 @@ export const saveBoardSchema = z.object({
 
 export type ImagePlacement = z.infer<typeof placementSchema>;
 
+export type DesignBoard = {
+  placements: ImagePlacement[];
+  sheet: SheetPlacement | null;
+  revision: number;
+};
+
+export type BoardEdit = (board: DesignBoard) => DesignBoard;
+
 export function boardImages(
   messages: readonly {
     role: string;

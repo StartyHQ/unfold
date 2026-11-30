@@ -2,7 +2,11 @@ import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 
 import { requireUser } from '@/lib/auth.server';
-import { boardChatSchema, saveBoardSchema } from '@/lib/design-board';
+import {
+  boardChatSchema,
+  saveBoardSchema,
+  type DesignBoard,
+} from '@/lib/design-board';
 import { readBoard, writeBoard } from '@/lib/design-board.server';
 
 export const getDesignBoard = createServerFn({ method: 'GET' })
@@ -31,6 +35,10 @@ export const designBoardQuery = (
 ) =>
   queryOptions({
     queryKey: ['design-board', viewerId, chatId],
-    queryFn: () => getDesignBoard({ data: chatId }),
+    queryFn: async ({ client, queryKey }): Promise<DesignBoard> => {
+      const board = await getDesignBoard({ data: chatId });
+      const cached = client.getQueryData<DesignBoard>(queryKey);
+      return cached && cached.revision > board.revision ? cached : board;
+    },
     enabled: Boolean(viewerId),
   });
