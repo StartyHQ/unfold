@@ -493,7 +493,7 @@ function HtmlPreview({
   const actionExport = () =>
     downloadDesignFile(
       new Blob([html], { type: 'text/html;charset=utf-8' }),
-      'sightline-design.html'
+      'unfold-design.html'
     );
 
   const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (

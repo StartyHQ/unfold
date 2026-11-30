@@ -72,7 +72,7 @@ export function WorkspaceFrame({
           >
             <Link
               to="/"
-              aria-label="Sightline home"
+              aria-label="Unfold home"
               className="inline-flex min-h-11 shrink-0 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PendingIcon to="/">
@@ -108,7 +108,7 @@ export function WorkspaceFrame({
               !workbench && 'max-w-7xl'
             )}
           >
-            <span>Sightline</span>
+            <span>Unfold</span>
             <PrivacyChoices className="underline-offset-4 hover:text-primary hover:underline" />
           </div>
         </footer>

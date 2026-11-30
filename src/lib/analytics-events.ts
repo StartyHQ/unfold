@@ -3,12 +3,12 @@ export const appEvents = {
   design_prompt_replied: {
     from: 'server',
     about:
-      'Sightline finished answering a prompt with a design or a design-related reply',
+      'Unfold finished answering a prompt with a design or a design-related reply',
     props: {} as { message_length: number },
   },
   design_image_generated: {
     from: 'server',
-    about: 'Sightline generated raster imagery in a design conversation',
+    about: 'Unfold generated raster imagery in a design conversation',
     props: {} as { image_count: number },
   },
 } satisfies Record<string, AppEvent>;

@@ -46,7 +46,7 @@ export function reactDesignSource(html: string) {
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 
-// Import SightlineDesign into a React app. Edit DesignContent below.
+// Import UnfoldDesign into a React app. Edit DesignContent below.
 // The frame keeps this design's original CSS separate from the rest of your app.
 const documentShell = ${js(shell)};
 
@@ -58,7 +58,7 @@ ${markup}
   );
 }
 
-export default function SightlineDesign() {
+export default function UnfoldDesign() {
   const [body, setBody] = useState(null);
   return (
     <>
@@ -81,7 +81,7 @@ export function snapshotSvg(png: string, width: number, height: number) {
   if (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(png))
     throw new Error('Invalid PNG');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <title>Sightline design snapshot</title>
+  <title>Unfold design snapshot</title>
   <image width="${width}" height="${height}" href="${png}"/>
 </svg>`;
 }

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
-import { SightlineMark } from '@/components/logo';
+import { UnfoldMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -33,7 +33,7 @@ const setupPrompt =
 const previewToggle =
   'hover:bg-sl-plum-light hover:text-sl-plum-text dark:hover:bg-sl-plum-light aria-pressed:bg-sl-plum-text aria-pressed:text-sl-plum aria-pressed:hover:bg-sl-plum-text aria-pressed:hover:text-sl-plum';
 
-export function CopySetupPrompt({ theme }: { theme: 'light' | 'dark' }) {
+function CopySetupPrompt({ theme }: { theme: 'light' | 'dark' }) {
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
   const [manual, setManual] = useState(false);
@@ -79,7 +79,7 @@ export function CopySetupPrompt({ theme }: { theme: 'light' | 'dark' }) {
           <DialogHeader>
             <DialogTitle>Copy the setup prompt</DialogTitle>
             <DialogDescription>
-              Select and copy this text, then paste it into Sightline.
+              Select and copy this text, then paste it into Unfold.
             </DialogDescription>
           </DialogHeader>
           <textarea
@@ -199,8 +199,8 @@ export function LandingPreview() {
       <div className="sl-workbench">
         <div className="sl-window-bar">
           <div className="sl-window-title">
-            <SightlineMark className="size-3.5" />
-            <span>Terrain</span>
+            <UnfoldMark className="size-3.5" />
+            <span>Unfold</span>
           </div>
           <div
             className="sl-segments"
@@ -235,7 +235,7 @@ export function LandingPreview() {
               illustration.
             </p>
             <span>
-              <SightlineMark className="size-3" />{' '}
+              <UnfoldMark className="size-3" />{' '}
               {version === 1 ? 'First design' : 'Map and layout revised'}
             </span>
           </div>
@@ -305,7 +305,7 @@ const chapters = [
   },
 ] as const;
 
-export function LandingChapters() {
+export function LandingChapters({ theme }: { theme: 'light' | 'dark' }) {
   return (
     <section
       className="sl-workflow"
@@ -328,7 +328,12 @@ export function LandingChapters() {
                   <span>0{i + 1}</span> {label}
                 </p>
                 <h3>{title}</h3>
-                <p>{copy}</p>
+                <p className="sl-chapter-description">{copy}</p>
+                {id === 'describe' ? (
+                  <div className="sl-setup-action">
+                    <CopySetupPrompt theme={theme} />
+                  </div>
+                ) : null}
               </div>
               <ChapterArt kind={id} />
             </article>
@@ -345,7 +350,7 @@ function ChapterArt({ kind }: { kind: (typeof chapters)[number]['id'] }) {
       <div className="sl-chapter-art sl-art-describe" aria-hidden="true">
         <div className="sl-brief-card">
           <span className="sl-art-title">
-            <SightlineMark className="size-4" /> New design
+            <UnfoldMark className="size-4" /> New design
           </span>
           <p>Design a web screen for a weekend trail guide.</p>
           <div>
@@ -419,7 +424,7 @@ const views = [
     key: 'images',
     label: 'Images',
     title: 'Put imagery where it belongs.',
-    copy: 'Ask Sightline to generate an image for an empty slot, or add a generated image to the canvas as a loose asset. Download the original separately.',
+    copy: 'Ask Unfold to generate an image for an empty slot, or add a generated image to the canvas as a loose asset. Download the original separately.',
     icon: Image,
   },
 ] as const;

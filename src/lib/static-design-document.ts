@@ -140,7 +140,7 @@ export function staticDesignDocument(
 ) {
   const output = document.createElement('div');
   const styles: string[] = [];
-  let title = 'Sightline design';
+  let title = 'Unfold design';
 
   function copy(node: Node, parent: Node) {
     if (node.nodeType === Node.TEXT_NODE) {

@@ -9,11 +9,11 @@ export const Route = createFileRoute('/studio/design/$designId')({
   },
   head: () => ({
     meta: [
-      { title: 'Design workspace | Sightline' },
+      { title: 'Design workspace | Unfold' },
       {
         name: 'description',
         content:
-          'Preview an HTML mockup, select elements for a prompt-based revision, compare versions, and export your design from the Sightline workspace.',
+          'Preview an HTML mockup, select elements for a prompt-based revision, compare versions, and export your design from the Unfold workspace.',
       },
       { name: 'robots', content: 'noindex' },
     ],

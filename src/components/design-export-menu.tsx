@@ -58,8 +58,8 @@ export function DesignExportMenu({
       const width = design.width <= 390 ? 'phone' : 'wide';
       const filename =
         format === 'jsx'
-          ? 'SightlineDesign.jsx'
-          : `sightline-design${format === 'html' ? '' : `-${width}`}.${format}`;
+          ? 'UnfoldDesign.jsx'
+          : `unfold-design${format === 'html' ? '' : `-${width}`}.${format}`;
       downloadDesignFile(file, filename);
       toast.add({ title: 'Download requested', description: filename });
     } catch (error) {

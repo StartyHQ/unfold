@@ -2,6 +2,12 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/google-sans-flex';
+@import '@fontsource/bricolage-grotesque/600.css';
+@import '@fontsource/bricolage-grotesque/700.css';
+@import '@fontsource/bricolage-grotesque/800.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
 @import 'streamdown/styles.css';
 @source '../node_modules/streamdown/dist/*.js';
 
@@ -99,7 +105,7 @@
   --sight-thread: 320px; /* Full size conversation panel */
   --sight-grid-pitch: 24px; /* Canvas draft grid spacing */
   --sight-google:
-    'Google Sans Flex Variable', sans-serif; /* Sightline's default typeface */
+    'Google Sans Flex Variable', sans-serif; /* Studio and account typeface */
   --background: #f2faff;
   --foreground: #172c40;
   --card: #fff;
@@ -195,19 +201,41 @@
 
 /* Public landing tokens. Studio and account surfaces keep their own appearance. */
 :root {
-  --sl-paper: light-dark(#fffafb, #151217); /* Public page background */
-  --sl-ink: light-dark(#251a26, #f9edf5); /* Public headings and body text */
-  --sl-muted: light-dark(#685564, #c5b2c1); /* Supporting public text */
+  --unfold-primary: #8a1b4b; /* Berry used on public buttons and the drafting field */
+  --unfold-pink: #f29bbb; /* Soft pink used on the mark fold, grid and dark actions */
+  --unfold-ink: #22121c; /* Headline and body ink in the public light appearance */
+  --unfold-muted: #4a3542; /* Supporting public text in light mode */
+  --unfold-paper: #fcf7f9; /* Public light background */
+  --unfold-heading: 'Bricolage Grotesque', sans-serif; /* Public headings */
+  --unfold-sans: 'Inter', sans-serif; /* Public body and controls */
+  --sl-paper: light-dark(
+    var(--unfold-paper),
+    #151217
+  ); /* Public page background */
+  --sl-ink: light-dark(
+    var(--unfold-ink),
+    #f9edf5
+  ); /* Public headings and body text */
+  --sl-muted: light-dark(
+    var(--unfold-muted),
+    #c5b2c1
+  ); /* Supporting public text */
   --sl-card: light-dark(#fff, #211b24); /* Menus and panel surfaces */
   --sl-soft: light-dark(#f8edf2, #2b202c); /* Workflow and controls */
   --sl-line: light-dark(#e8d8e1, #493847); /* Public hairlines */
   --sl-control-line: light-dark(#aa879a, #8a6e82); /* Outlined controls */
-  --sl-action: light-dark(#a80c55, #ff78b0); /* Main public action and focus */
-  --sl-action-ink: light-dark(#fff, #281221); /* Main public action text */
-  --sl-stage: #a91150; /* Pink drafting backdrop */
+  --sl-action: light-dark(
+    var(--unfold-primary),
+    var(--unfold-pink)
+  ); /* Main public action and focus */
+  --sl-action-ink: light-dark(
+    #fff,
+    var(--unfold-ink)
+  ); /* Main public action text */
+  --sl-stage: var(--unfold-primary); /* Pink drafting backdrop */
   --sl-stage-edge: #721032; /* Drafting backdrop depth */
   --sl-stage-ink: #fff4f8; /* Labels on the drafting backdrop */
-  --sl-stage-dot: #e86e9e; /* Grid on the drafting backdrop */
+  --sl-stage-dot: var(--unfold-pink); /* Grid on the drafting backdrop */
   --sl-plum: #231723; /* Dark editor frame and closing section */
   --sl-plum-light: #331f31; /* Raised editor surfaces */
   --sl-plum-text: #fcebf5; /* Editor text */
@@ -234,10 +262,28 @@
 }
 
 @layer base {
+  .unfold-wordmark img {
+    width: auto;
+    height: 34px;
+    max-width: none;
+  }
+  .unfold-logo-dark,
+  .unfold-rail-mark {
+    display: none;
+  }
+  :is(.sl-landing[data-appearance='dark'], .dark .sight-studio)
+    .unfold-logo-light {
+    display: none;
+  }
+  :is(.sl-landing[data-appearance='dark'], .dark .sight-studio)
+    .unfold-logo-dark,
+  .sight-dashboard[data-rail='collapsed'] .sight-sidebar .unfold-rail-mark {
+    display: block;
+  }
   .sl-landing,
   .sl-site-popup {
     color-scheme: light;
-    font-family: var(--sight-google);
+    font-family: var(--unfold-sans);
   }
   .sl-landing[data-appearance='dark'],
   .sl-site-popup[data-appearance='dark'] {
@@ -354,14 +400,19 @@
   .sl-hero h1,
   .sl-section-head h2,
   .sl-final h2 {
-    font-weight: 550;
+    font-family: var(--unfold-heading);
+    font-weight: 700;
     letter-spacing: -0.075em;
     line-height: 0.97;
     text-wrap: balance;
   }
   .sl-hero h1 {
     margin-block: 1.25rem 1.5rem;
-    font-size: clamp(3.5rem, 6.05vw, 6.6rem);
+    color: var(--sl-ink);
+    font-size: clamp(56px, 7.5vw, 112px);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
   }
   .sl-intro {
     max-width: 39ch;
@@ -370,18 +421,24 @@
     line-height: 1.55;
   }
   .sl-hero-actions {
-    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.625rem;
     margin-top: 1.85rem;
   }
+  .sl-setup-action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 1.15rem;
+  }
   .sl-copy-status {
-    position: absolute;
-    inset: calc(100% + 0.4rem) 0 auto;
     color: var(--sl-muted);
     font-size: 0.78rem;
+  }
+  .sl-copy-status:not(:empty) {
+    margin-top: 0.4rem;
   }
   .sl-text-link {
     display: inline-flex;
@@ -726,12 +783,13 @@
     max-width: 17ch;
     margin-bottom: 0.7rem;
     font-size: clamp(1.9rem, 3vw, 3.45rem);
-    font-weight: 550;
+    font-family: var(--unfold-heading);
+    font-weight: 600;
     letter-spacing: -0.058em;
     line-height: 1;
     text-wrap: pretty;
   }
-  .sl-chapter-copy > p:last-child,
+  .sl-chapter-description,
   .sl-explorer-copy p {
     max-width: 46ch;
     color: var(--sl-muted);
@@ -1093,9 +1151,6 @@
     .sl-nav-inner {
       min-height: 3.85rem;
     }
-    .sl-nav .sl-brand [data-slot='name'] {
-      font-size: 1.075rem;
-    }
     .sl-nav :is(.sl-nav-account [data-slot='account-name']) {
       display: none;
     }
@@ -1108,9 +1163,6 @@
     .sl-hero {
       gap: 1.55rem;
       padding-top: 2.75rem;
-    }
-    .sl-hero h1 {
-      font-size: clamp(3rem, 12.8vw, 4.6rem);
     }
     .sl-hero-jump {
       margin-top: 1.4rem;
@@ -1137,12 +1189,9 @@
       gap: 0.85rem;
     }
   }
-  @media (max-width: 22.75rem) {
+  @media (max-width: 26rem) {
     .sl-nav-build {
       display: none;
-    }
-    .sl-copy-status {
-      font-size: 0.72rem;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

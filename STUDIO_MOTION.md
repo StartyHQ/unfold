@@ -1,4 +1,4 @@
-# Sightline studio motion
+# Unfold studio motion
 
 The studio uses the shared CSS tokens in `src/styles.css`. Dark is the initial studio appearance. The sun or moon switches directly to the other palette and remembers the choice across Studio and the Design workspace. Google Sans Flex stays the default. Switching modes changes the studio interface, not the design or its exports.
 

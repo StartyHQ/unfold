@@ -13,11 +13,11 @@ export const Route = createFileRoute('/settings')({
   },
   head: () => ({
     meta: [
-      { title: 'Settings | Sightline' },
+      { title: 'Settings | Unfold' },
       {
         name: 'description',
         content:
-          'View your Sightline account and manage connected accounts before returning to your design studio.',
+          'View your Unfold account and manage connected accounts before returning to your design studio.',
       },
       { name: 'robots', content: 'noindex' },
     ],

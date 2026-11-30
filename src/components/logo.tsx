@@ -1,33 +1,40 @@
-function SightlineMark({ className }: { className?: string }) {
+function UnfoldMark({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
-      viewBox="5 5 22 22"
+      viewBox="0 0 48 48"
       className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="square"
-      strokeLinejoin="round"
+      fill="currentColor"
     >
-      <path d="M23 8h-8l-4 4 4 4h3l4 4-4 4h-9" />
-      <path d="M8 8v4m16 8v4" />
+      <path d="M10 4H30L44 18V38A6 6 0 0 1 38 44H10A6 6 0 0 1 4 38V10A6 6 0 0 1 10 4Z" />
+      <path d="M30 4L44 18H34A4 4 0 0 1 30 14Z" fill="var(--unfold-pink)" />
     </svg>
   );
 }
 
 function Logo() {
   return (
-    <span className="inline-flex items-center gap-2">
-      <SightlineMark className="size-5 text-primary" />
-      <span
-        data-slot="name"
-        className="font-heading text-xl font-bold tracking-tight"
-      >
-        Sightline
+    <span className="inline-flex items-center">
+      <UnfoldMark className="unfold-rail-mark size-6 text-primary" />
+      <span data-slot="name" className="unfold-wordmark">
+        <span className="sr-only">Unfold</span>
+        <img
+          className="unfold-logo-light"
+          src="/unfold-logo.svg"
+          width={538}
+          height={136}
+          alt=""
+        />
+        <img
+          className="unfold-logo-dark"
+          src="/unfold-logo-reversed.svg"
+          width={538}
+          height={136}
+          alt=""
+        />
       </span>
     </span>
   );
 }
 
-export { Logo, SightlineMark };
+export { Logo, UnfoldMark };

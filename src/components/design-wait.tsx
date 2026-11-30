@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { Circle, Diamond, Triangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { SightlineMark } from '@/components/logo';
+import { UnfoldMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 
 const shapes = [Circle, Diamond, Triangle] as const;
@@ -22,7 +22,7 @@ export function DesignWait({
       >
         <div className="absolute size-30 rotate-18 rounded-3xl border border-sky-line" />
         <div className="absolute size-25 -rotate-32 rounded-2xl border-2 border-signal motion-safe:animate-sight-orbit" />
-        <SightlineMark className="size-11 text-primary" />
+        <UnfoldMark className="size-11 text-primary" />
       </div>
       <p role="status" className="mt-4 text-xl font-semibold">
         {title}

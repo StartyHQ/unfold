@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { SightlineAuth } from '@/components/sightline-auth';
+import { UnfoldAuth } from '@/components/unfold-auth';
 
 export const Route = createFileRoute('/sign-up')({
   beforeLoad: ({ context }) => {
@@ -7,14 +7,14 @@ export const Route = createFileRoute('/sign-up')({
   },
   head: () => ({
     meta: [
-      { title: 'Join | Sightline' },
+      { title: 'Join | Unfold' },
       {
         name: 'description',
         content:
-          'Join Sightline to design a desktop or mobile interface from one prompt and download it as HTML.',
+          'Join Unfold to design a desktop or mobile interface from one prompt and download it as HTML.',
       },
       { name: 'robots', content: 'noindex' },
     ],
   }),
-  component: () => <SightlineAuth start="sign-up" />,
+  component: () => <UnfoldAuth start="sign-up" />,
 });

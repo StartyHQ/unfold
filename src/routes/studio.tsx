@@ -85,11 +85,10 @@ export const Route = createFileRoute('/studio')({
   },
   head: () => ({
     meta: [
-      { title: 'Design studio | Sightline' },
+      { title: 'Design studio | Unfold' },
       {
         name: 'description',
-        content:
-          'Create, revise and export HTML interface designs in Sightline.',
+        content: 'Create, revise and export HTML interface designs in Unfold.',
       },
       { name: 'robots', content: 'noindex' },
     ],
@@ -274,7 +273,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const home = (
     <Link
       to="/"
-      aria-label="Sightline public home"
+      aria-label="Unfold home"
       className="sight-brand inline-flex min-h-8 min-w-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
     >
       <PendingIcon to="/">
@@ -516,7 +515,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
             agent="conversational_agent@14"
             layout="page"
             chats="menu"
-            title="Sightline design prompt"
+            title="Unfold design prompt"
             manage="/settings"
             placeholder={
               workbench
@@ -530,8 +529,8 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 entry="full"
                 google="first"
                 labels="hidden"
-                title="Sign in to Sightline"
-                signUpTitle="Join Sightline"
+                title="Sign in to Unfold"
+                signUpTitle="Join Unfold"
                 description="Design a screen in HTML and return to your conversations."
               />
             )}

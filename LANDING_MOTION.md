@@ -1,4 +1,4 @@
-# Sightline landing motion
+# Unfold landing motion
 
 The public page uses original, interactive product UI as its artwork. There is no video, generation request, or simulated job. Terrain and the feature examples are illustrative. The public appearance setting is independent of the studio.
 

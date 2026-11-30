@@ -109,7 +109,7 @@ function LibraryImage({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
-      downloadDesignFile(blob, `sightline-${name || 'image'}.${ext}`);
+      downloadDesignFile(blob, `unfold-${name || 'image'}.${ext}`);
     },
     onError: (error) =>
       toast.add({

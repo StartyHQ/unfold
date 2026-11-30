@@ -41,8 +41,12 @@ const prefix = [
   ...htmlOnlyInstructions.slice(4),
 ].join('\n');
 
+// Keep decoding earlier prompts exactly as stored while using the current name
+// for new turns. Image markers stay stable so earlier designs remain editable.
+const unfoldPrefix = prefix.replaceAll('Sightline', 'Unfold');
+
 export function guideDesignStudio(message: string) {
-  return prefix + message;
+  return unfoldPrefix + message;
 }
 
 const designChatPrefix = 'conversational_agent:';
@@ -59,6 +63,7 @@ export function designPageId(chat: string) {
 
 export function designStudioUserMessage(message: string) {
   for (const start of [
+    unfoldPrefix,
     prefix,
     previousPrefix,
     imagePrefix,
@@ -99,7 +104,7 @@ export function designConversationTitle(
       const proposed = titleLine.exec(message.content)?.[1]?.trim();
       if (
         proposed &&
-        !/^(?:sightline\b|(?:new|untitled)\s|design\s+(?:studio|prompt|conversation)$)/i.test(
+        !/^(?:(?:sightline|unfold)\b|(?:new|untitled)\s|design\s+(?:studio|prompt|conversation)$)/i.test(
           proposed
         )
       ) {

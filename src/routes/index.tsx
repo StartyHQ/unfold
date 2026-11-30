@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 
-import { Logo, SightlineMark } from '@/components/logo';
+import { Logo, UnfoldMark } from '@/components/logo';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-  CopySetupPrompt,
   LandingChapters,
   LandingExplorer,
   LandingPreview,
@@ -33,7 +32,7 @@ import {
 export const Route = createFileRoute('/')({
   head: () => ({
     meta: [
-      { title: 'Sightline | From prompt to HTML prototype' },
+      { title: 'Unfold | From prompt to HTML prototype' },
       {
         name: 'description',
         content:
@@ -113,7 +112,7 @@ function LandingPage() {
       </a>
       <header className="sl-nav" data-compact={compact}>
         <div className="sl-wrap sl-nav-inner">
-          <Link to="/" aria-label="Sightline home" className="sl-brand">
+          <Link to="/" aria-label="Unfold home" className="sl-brand">
             <Logo />
           </Link>
           <nav aria-label="Main navigation" className="sl-nav-links">
@@ -213,17 +212,13 @@ function LandingPage() {
             <p className="sl-kicker">
               <span /> The prompt-to-prototype studio
             </p>
-            <h1 id="hero-title">
-              Design starts
-              <br className="hidden min-[1200px]:block" /> with a prompt.
-            </h1>
+            <h1 id="hero-title">From prompt to prototype.</h1>
             <p className="sl-intro">
-              Describe a web or app screen. Sightline turns it into an HTML
+              Describe a web or app screen. Unfold turns it into an HTML
               prototype you can preview, revise, and download.
             </p>
             <div className="sl-hero-actions">
               <BuildLink />
-              <CopySetupPrompt theme={theme} />
             </div>
             <a className="sl-text-link sl-hero-jump" href="#preview">
               Try the product preview <ArrowDown aria-hidden="true" />
@@ -231,7 +226,7 @@ function LandingPage() {
           </Reveal>
           <LandingPreview />
         </section>
-        <LandingChapters />
+        <LandingChapters theme={theme} />
         <LandingExplorer />
         <section className="sl-final" aria-labelledby="final-title">
           <div className="sl-wrap sl-final-inner">
@@ -244,14 +239,14 @@ function LandingPage() {
               </p>
               <BuildLink />
             </div>
-            <SightlineMark className="sl-final-mark" />
+            <UnfoldMark className="sl-final-mark" />
           </div>
         </section>
       </main>
       <footer className="sl-footer">
         <div className="sl-wrap sl-footer-inner">
           <div>
-            <Link to="/" aria-label="Sightline home" className="sl-brand">
+            <Link to="/" aria-label="Unfold home" className="sl-brand">
               <Logo />
             </Link>
             <p>From prompt to HTML prototype.</p>
