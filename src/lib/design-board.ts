@@ -13,6 +13,12 @@ const coordinateLimit = 1_000_000;
 const coordinate = z.number().min(-coordinateLimit).max(coordinateLimit);
 const pointSchema = z.object({ x: coordinate, y: coordinate });
 export type CanvasPoint = z.infer<typeof pointSchema>;
+export const scaleStops = [25, 33, 50, 67, 75, 100, 125, 150, 200];
+const objectScale = z.number().int().min(25).max(200);
+const sheetSchema = pointSchema.extend({
+  scale: objectScale.nullable().optional(),
+});
+export type SheetPlacement = z.infer<typeof sheetSchema>;
 
 export function canvasPosition(x: number, y: number): CanvasPoint {
   const round = (n: number) =>
@@ -39,6 +45,7 @@ const placementSchema = z
       ),
     ...pointSchema.shape,
     space: z.literal('canvas').optional(),
+    scale: objectScale.optional(),
   })
   .refine(
     ({ x, y, space }) =>
@@ -48,7 +55,7 @@ const placementSchema = z
 export const saveBoardSchema = z.object({
   chatId: boardChatSchema,
   revision: z.number().int().min(0).max(2_147_483_646),
-  sheet: pointSchema.nullable().optional(),
+  sheet: sheetSchema.nullable().optional(),
   placements: z
     .array(placementSchema)
     .max(boardLimit)

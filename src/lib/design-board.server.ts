@@ -5,8 +5,8 @@ import { openChat } from '@/lib/capabilities.server';
 import { db } from '@/lib/db.server';
 import {
   boardImages,
-  type CanvasPoint,
   type ImagePlacement,
+  type SheetPlacement,
 } from '@/lib/design-board';
 import { PublicError } from '@/lib/public-error';
 
@@ -31,7 +31,7 @@ export async function writeBoard(
   chatId: string,
   revision: number,
   placements: ImagePlacement[],
-  sheet?: CanvasPoint | null
+  sheet?: SheetPlacement | null
 ) {
   const conflict =
     'This layout changed elsewhere. It has been refreshed; try your change again.';

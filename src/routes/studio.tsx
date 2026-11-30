@@ -6,7 +6,7 @@ import {
   useMatch,
 } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
@@ -175,6 +175,34 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
       <Reveal className={cn('flex flex-col', workbench && 'min-h-0 flex-1')}>
         {workbench ? (
           <div className="flex min-h-10 shrink-0 items-center gap-2 px-3 sm:px-5">
+            {[false, true].map((desktop) => {
+              const open = promptOpen ?? desktop;
+              const label = open ? 'Hide conversation' : 'Show conversation';
+              return (
+                <Button
+                  key={String(desktop)}
+                  size="icon-sm"
+                  variant="ghost"
+                  className={cn(
+                    'items-center',
+                    desktop ? 'hidden lg:inline-flex' : 'lg:hidden'
+                  )}
+                  aria-label={label}
+                  title={label}
+                  aria-expanded={open}
+                  aria-controls="design-conversation"
+                  onClick={() => {
+                    if (requestedChat)
+                      setPromptPanel({ chat: requestedChat, open: !open });
+                  }}
+                >
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={cn(open && 'rotate-180')}
+                  />
+                </Button>
+              );
+            })}
             <Link
               to="/studio"
               onClick={() => setTarget(null)}
@@ -184,28 +212,6 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
               Studio
             </Link>
             <h1 className="text-sm font-medium">Design workspace</h1>
-            {[false, true].map((desktop) => {
-              const open = promptOpen ?? desktop;
-              return (
-                <Button
-                  key={String(desktop)}
-                  size="sm"
-                  variant="outline"
-                  className={cn(
-                    'ml-auto items-center bg-card',
-                    desktop ? 'hidden lg:inline-flex' : 'lg:hidden'
-                  )}
-                  aria-expanded={open}
-                  aria-controls="design-conversation"
-                  onClick={() => {
-                    if (requestedChat)
-                      setPromptPanel({ chat: requestedChat, open: !open });
-                  }}
-                >
-                  {open ? 'Hide prompt' : 'Prompt'}
-                </Button>
-              );
-            })}
           </div>
         ) : (
           <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">

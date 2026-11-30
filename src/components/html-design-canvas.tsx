@@ -1,6 +1,6 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly, Link } from '@tanstack/react-router';
-import { Minus, Monitor, MousePointer2, Plus, Smartphone } from 'lucide-react';
+import { Monitor, MousePointer2, Smartphone } from 'lucide-react';
 import { cn } from 'cn';
 import {
   useCallback,
@@ -45,7 +45,6 @@ import {
 } from '@/lib/static-design-document';
 
 type Viewport = 'desktop' | 'mobile';
-const zoomStops = [25, 33, 50, 67, 75, 100, 125, 150, 200];
 
 export function HtmlDesignCanvas({
   messages,
@@ -307,9 +306,7 @@ function HtmlPreview({
   onTarget: (target: DesignElementTarget | null) => void;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
-  const [zoom, setZoom] = useState<number | null>(null);
   const [fitRequest, requestFit] = useState(0);
-  const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -353,10 +350,6 @@ function HtmlPreview({
         workbench ? Math.max(120, size.height - 88) / designHeight : 1
       )
     : 1;
-  const scale = workbench && zoom !== null ? zoom / 100 : fitScale;
-  const percent = Math.round(scale * 100);
-  const zoomOut = zoomStops.findLast((stop) => stop < percent);
-  const zoomIn = zoomStops.find((stop) => stop > percent);
   // Keep the design's responsive viewport and export dimensions independent of zoom.
   const viewportHeight = workbench
     ? designHeight
@@ -377,16 +370,13 @@ function HtmlPreview({
   }, []);
 
   function showViewport(next: Viewport) {
-    if (next !== viewport) {
-      setZoom(null);
-      requestFit((value) => value + 1);
-    }
+    if (next !== viewport) requestFit((value) => value + 1);
     setViewport(next);
     setEditing(false);
     onTarget(null);
   }
 
-  const frame = (
+  const frame = (scale: number) => (
     <EditableDesignFrame
       html={html}
       width={width}
@@ -441,52 +431,6 @@ function HtmlPreview({
               <Smartphone aria-hidden="true" />
             </Button>
           </div>
-          {workbench ? (
-            <div
-              className="flex items-center gap-1"
-              role="group"
-              aria-label="Design zoom"
-            >
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Zoom out"
-                disabled={waiting || zoomOut === undefined}
-                focusableWhenDisabled={!waiting}
-                onClick={() => setZoom(zoomOut ?? null)}
-              >
-                <Minus aria-hidden="true" />
-              </Button>
-              <output
-                aria-label="Zoom level"
-                className="min-w-9 text-center text-xs font-medium tabular-nums"
-              >
-                {percent}%
-              </output>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Zoom in"
-                disabled={waiting || zoomIn === undefined}
-                focusableWhenDisabled={!waiting}
-                onClick={() => setZoom(zoomIn ?? null)}
-              >
-                <Plus aria-hidden="true" />
-              </Button>
-              <Button
-                variant={zoom === null ? 'secondary' : 'ghost'}
-                size="sm"
-                aria-label="Fit design to canvas"
-                disabled={waiting}
-                onClick={() => {
-                  setZoom(null);
-                  requestFit((value) => value + 1);
-                }}
-              >
-                Fit
-              </Button>
-            </div>
-          ) : null}
           {versionPicker}
         </div>
         <div className={cn('flex items-center gap-2', workbench && 'ml-auto')}>
@@ -495,9 +439,13 @@ function HtmlPreview({
               size="sm"
               variant={editActive ? 'secondary' : 'outline'}
               aria-pressed={editActive}
+              title={
+                editActive
+                  ? 'Return to canvas dragging'
+                  : 'Pick an HTML element for a revision'
+              }
               onClick={() => {
                 if (editActive) onTarget(null);
-                setPanning(false);
                 setEditing(!editActive);
               }}
             >
@@ -552,22 +500,15 @@ function HtmlPreview({
           assets={assets}
           fitRequest={fitRequest}
           measure={measure}
-          sheetWidth={width * scale}
+          viewportWidth={width}
+          fitScale={fitScale}
           editing={editActive}
           sheetTop={Math.max(42, (size.height - viewportHeight * fitScale) / 2)}
-          panning={panning}
-          onPanMode={(active) => {
-            if (active) {
-              setEditing(false);
-              onTarget(null);
-            }
-            setPanning(active);
-          }}
-        >
-          {frame}
-        </DesignWorkspaceCanvas>
+          waiting={waiting}
+          renderSheet={frame}
+        />
       ) : (
-        frame
+        frame(fitScale)
       )}
     </div>
   );

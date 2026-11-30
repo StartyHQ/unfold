@@ -697,9 +697,15 @@ function PageChat({
       id={studio?.workbench ? 'design-conversation' : undefined}
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
-        side ? 'h-svh bg-background' : studio ? 'min-h-72' : 'h-full',
+        side
+          ? 'h-svh bg-background'
+          : studio?.workbench
+            ? ''
+            : studio
+              ? 'min-h-72'
+              : 'h-full',
         studio?.workbench && [
-          'absolute inset-x-3 bottom-3 z-40 max-h-[75%] flex-col rounded-xl bg-card/95 px-2 shadow-sight-surface lg:inset-y-3 lg:right-auto lg:left-3 lg:max-h-none lg:w-[20.5rem]',
+          'pointer-events-none absolute inset-x-3 bottom-16 z-40 max-h-[min(65%,33rem)] min-h-0 flex-col lg:inset-y-3 lg:right-auto lg:left-3 lg:max-h-none lg:w-[20.5rem]',
           studio.promptOpen === false
             ? 'hidden'
             : studio.promptOpen === true
@@ -727,7 +733,10 @@ function PageChat({
         <header
           className={cn(
             'flex h-12 shrink-0 items-center justify-between gap-2 px-2',
-            { 'md:hidden': side && !started }
+            {
+              'md:hidden': side && !started,
+              'pointer-events-auto h-auto min-h-8': studio?.workbench,
+            }
           )}
         >
           {studio ? (
@@ -951,9 +960,11 @@ function PageChat({
             role="log"
             aria-label="Conversation"
             aria-busy={chat.streaming || chat.loading || undefined}
-            className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', {
+            className={cn('min-h-0 overflow-y-auto overscroll-contain', {
+              'flex-1': !studio?.workbench,
               'max-h-80': Boolean(studio) && !studio?.workbench,
-              'max-lg:max-h-[min(36svh,18rem)]': studio?.workbench,
+              'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
+                studio?.workbench,
             })}
             onScroll={onScroll}
           >
@@ -1031,6 +1042,7 @@ function PageChat({
               'max-md:flex-col-reverse max-md:gap-3 md:flex-3':
                 !started && !studio,
               'px-0': Boolean(studio),
+              'pointer-events-auto mt-auto': studio?.workbench,
             }
           )}
         >
