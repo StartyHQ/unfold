@@ -90,7 +90,6 @@ export function HtmlDesignCanvas({
   prototype,
   onClosePrototype,
   onOpenPrototype,
-  onShowConversation,
   title,
   format,
   onFramePrompt,
@@ -110,7 +109,6 @@ export function HtmlDesignCanvas({
   prototype: boolean;
   onClosePrototype: () => void;
   onOpenPrototype: () => void;
-  onShowConversation: () => void;
   title: string;
   format: Viewport;
   onFramePrompt: (text: string) => void;
@@ -262,7 +260,10 @@ export function HtmlDesignCanvas({
       {pending && !chosen ? (
         <div
           data-boo-working
-          className="sight-generating grid min-h-64 flex-1 place-items-center pr-6"
+          className={cn(
+            'sight-generating grid flex-1 place-items-center pr-6',
+            workbench ? 'min-h-0 overflow-y-auto' : 'min-h-64'
+          )}
         >
           <div className="flex w-full max-w-xl flex-col items-center gap-4 text-center">
             <div
@@ -335,7 +336,7 @@ export function HtmlDesignCanvas({
       ) : !pending && loading ? (
         <Skeleton className="h-64 w-full rounded-2xl bg-card/70" />
       ) : !pending ? (
-        <div className="sight-canvas-empty grid min-h-40 flex-1 place-items-center pr-6 text-center">
+        <div className="sight-canvas-empty grid min-h-0 flex-1 place-items-center overflow-y-auto pr-6 text-center">
           <div>
             <p className="font-heading text-xl font-medium">
               {workbench && failed
@@ -344,19 +345,9 @@ export function HtmlDesignCanvas({
             </p>
             <p className="mx-auto mt-1 max-w-64 text-sm text-muted-foreground">
               {workbench
-                ? 'Continue in the prompt, or open the conversation to read the reply.'
+                ? 'Use the prompt to describe a screen or ask a follow-up.'
                 : 'Describe a screen in the prompt or start with an idea below.'}
             </p>
-            {workbench ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-3"
-                onClick={onShowConversation}
-              >
-                Open conversation
-              </Button>
-            ) : null}
           </div>
         </div>
       ) : null}

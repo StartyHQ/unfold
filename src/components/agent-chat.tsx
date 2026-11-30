@@ -9,6 +9,8 @@ import {
   CalendarIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   CopyIcon,
   EllipsisIcon,
   FileTextIcon,
@@ -128,6 +130,8 @@ export type AgentChatProps = {
     requestedChat?: string;
     workbench?: boolean;
     promptOpen?: boolean;
+    conversationOpen?: boolean;
+    onToggleConversation?: () => void;
     dashboard?: boolean;
     onSubmitChat?: (chatId: string) => void;
     onNewChat?: () => void;
@@ -733,7 +737,7 @@ function PageChat({
   const conversation = (
     <div
       key="conversation"
-      id={studio?.workbench ? 'design-conversation' : undefined}
+      id={studio?.workbench && !compact ? 'design-conversation' : undefined}
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
         studio?.dashboard
@@ -775,329 +779,343 @@ function PageChat({
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {side ? <h1 className="sr-only">{title ?? 'Chat'}</h1> : null}
-        <header
-          className={cn(
-            'flex h-12 shrink-0 items-center justify-between gap-2 px-2',
-            {
-              'md:hidden': side && !started,
-              'pointer-events-auto h-auto min-h-8': studio?.workbench,
-            },
-            studio?.dashboard && 'sight-chat-header'
-          )}
+        <div
+          id={compact ? 'design-conversation' : undefined}
+          className={
+            compact ? 'sight-conversation min-h-0 flex-1 flex-col' : 'contents'
+          }
         >
-          {studio ? (
-            <h2 className="text-sm font-medium">
-              {studio.dashboard ? 'Conversation' : 'Design prompt'}
-            </h2>
-          ) : null}
-          {side && started ? (
-            <ChatTitleMenu
-              title={openTitle}
-              messages={chat.messages}
-              onDelete={
-                chat.chats.some((c) => c.chat === chat.chat)
-                  ? () => chat.remove.mutate(chat.chat)
-                  : undefined
-              }
-              className="max-md:hidden"
-            />
-          ) : null}
-          {side ? (
-            <div className="flex min-w-0 items-center gap-1 md:hidden">
-              <Sheet open={listOpen} onOpenChange={setListOpen}>
-                <SheetTrigger
-                  render={
-                    <Button variant="ghost" size="icon" aria-label="Chats" />
-                  }
-                >
-                  <MenuIcon strokeWidth={1.5} />
-                </SheetTrigger>
-                <SheetContent
-                  side="left"
-                  className="w-72 gap-2 bg-sidebar p-2 text-sidebar-foreground"
-                >
-                  <SheetTitle className="sr-only">Chats</SheetTitle>
-                  {sideHeader ? (
-                    <div className="flex h-10 items-center px-2.5">
-                      {sideHeader}
-                    </div>
-                  ) : null}
-                  {newChat}
-                  {list}
-                  {sideFooter ? (
-                    <div className="mt-auto">{sideFooter}</div>
-                  ) : null}
-                </SheetContent>
-              </Sheet>
-              {sideHeader}
-            </div>
-          ) : studio ? (
-            <Popover open={historyOpen} onOpenChange={setHistoryOpen}>
-              <PopoverTrigger
-                ref={historyTrigger}
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="ml-auto text-muted-foreground"
-                  />
+          <header
+            className={cn(
+              'flex h-12 shrink-0 items-center justify-between gap-2 px-2',
+              {
+                'md:hidden': side && !started,
+                'pointer-events-auto h-auto min-h-8': studio?.workbench,
+              },
+              studio?.dashboard && 'sight-chat-header'
+            )}
+          >
+            {studio ? (
+              <h2 className="text-sm font-medium">
+                {studio.dashboard ? 'Conversation' : 'Design prompt'}
+              </h2>
+            ) : null}
+            {side && started ? (
+              <ChatTitleMenu
+                title={openTitle}
+                messages={chat.messages}
+                onDelete={
+                  chat.chats.some((c) => c.chat === chat.chat)
+                    ? () => chat.remove.mutate(chat.chat)
+                    : undefined
                 }
-              >
-                History
-                <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-72 max-w-[calc(100vw-2rem)] gap-1"
-                finalFocus={historyDelete ? false : undefined}
-              >
-                <PopoverTitle className="sr-only">
-                  Design chat history
-                </PopoverTitle>
-                {chat.historyLoading && chat.chats.length === 0 ? (
-                  <div
-                    aria-label="Loading design chats"
-                    role="status"
-                    className="grid gap-2 p-2"
+                className="max-md:hidden"
+              />
+            ) : null}
+            {side ? (
+              <div className="flex min-w-0 items-center gap-1 md:hidden">
+                <Sheet open={listOpen} onOpenChange={setListOpen}>
+                  <SheetTrigger
+                    render={
+                      <Button variant="ghost" size="icon" aria-label="Chats" />
+                    }
                   >
-                    <Skeleton className="h-6 w-4/5" />
-                    <Skeleton className="h-6 w-3/5" />
-                  </div>
-                ) : chat.historyFailed && chat.chats.length === 0 ? (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <p className="px-2 text-sm text-muted-foreground">
-                      Couldn’t load History.
-                    </p>
+                    <MenuIcon strokeWidth={1.5} />
+                  </SheetTrigger>
+                  <SheetContent
+                    side="left"
+                    className="w-72 gap-2 bg-sidebar p-2 text-sidebar-foreground"
+                  >
+                    <SheetTitle className="sr-only">Chats</SheetTitle>
+                    {sideHeader ? (
+                      <div className="flex h-10 items-center px-2.5">
+                        {sideHeader}
+                      </div>
+                    ) : null}
+                    {newChat}
+                    {list}
+                    {sideFooter ? (
+                      <div className="mt-auto">{sideFooter}</div>
+                    ) : null}
+                  </SheetContent>
+                </Sheet>
+                {sideHeader}
+              </div>
+            ) : studio ? (
+              <Popover open={historyOpen} onOpenChange={setHistoryOpen}>
+                <PopoverTrigger
+                  ref={historyTrigger}
+                  render={
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={chat.retryHistory}
+                      className="ml-auto text-muted-foreground"
+                    />
+                  }
+                >
+                  History
+                  <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-72 max-w-[calc(100vw-2rem)] gap-1"
+                  finalFocus={historyDelete ? false : undefined}
+                >
+                  <PopoverTitle className="sr-only">
+                    Design chat history
+                  </PopoverTitle>
+                  {chat.historyLoading && chat.chats.length === 0 ? (
+                    <div
+                      aria-label="Loading design chats"
+                      role="status"
+                      className="grid gap-2 p-2"
                     >
-                      Try again
-                    </Button>
-                  </div>
-                ) : chat.chats.length === 0 ? (
-                  <p className="px-2 py-1.5 text-muted-foreground">
-                    No earlier design chats yet.
-                  </p>
-                ) : (
-                  <ul className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
-                    {chat.chats.map((entry) => {
-                      const label = entry.title || 'Design chat';
-                      const active = entry.chat === chat.chat;
-                      const working =
-                        active && (chat.streaming || chat.loading);
-                      return (
-                        <li
-                          key={entry.chat}
-                          className="flex min-w-0 items-center rounded-md aria-[current=true]:bg-accent"
-                          aria-current={active || undefined}
-                        >
-                          <button
-                            type="button"
-                            title={label}
-                            onClick={() => {
-                              setHistoryOpen(false);
-                              openChat(entry.chat);
-                            }}
-                            className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {label}
-                          </button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="shrink-0 text-muted-foreground hover:text-destructive"
-                            aria-label={`Delete ${label}`}
-                            title={
-                              working
-                                ? 'Wait for this chat to finish'
-                                : 'Delete chat'
-                            }
-                            disabled={working}
-                            onClick={() => {
-                              chat.remove.reset();
-                              setHistoryDelete({ ...entry, title: label });
-                              setHistoryOpen(false);
-                            }}
-                          >
-                            <Trash2Icon aria-hidden="true" />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </PopoverContent>
-            </Popover>
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground"
-                  />
-                }
-              >
-                Chats
-                <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                {!gate.signedIn ? (
-                  <>
-                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                      {signInNote ?? SIGN_IN_NOTE}
+                      <Skeleton className="h-6 w-4/5" />
+                      <Skeleton className="h-6 w-3/5" />
+                    </div>
+                  ) : chat.historyFailed && chat.chats.length === 0 ? (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <p className="px-2 text-sm text-muted-foreground">
+                        Couldn’t load History.
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={chat.retryHistory}
+                      >
+                        Try again
+                      </Button>
+                    </div>
+                  ) : chat.chats.length === 0 ? (
+                    <p className="px-2 py-1.5 text-muted-foreground">
+                      No earlier design chats yet.
                     </p>
-                    <DropdownMenuItem onClick={() => gate.ask('sign-in')}>
-                      Sign in
-                    </DropdownMenuItem>
-                  </>
-                ) : chat.chats.length === 0 ? (
-                  <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                    No earlier chats yet
-                  </p>
-                ) : (
-                  chat.chats.map((c) => (
-                    <DropdownMenuItem
-                      key={c.chat}
-                      onClick={() => openChat(c.chat)}
-                    >
-                      <span className="truncate">{c.title || 'New chat'}</span>
-                    </DropdownMenuItem>
-                  ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={studio ? 'New design conversation' : 'New chat'}
-            onClick={startNew}
-          >
-            <SquarePenIcon strokeWidth={1.5} />
-          </Button>
-        </header>
-        {studio ? (
-          <DeleteChat
-            title={historyDelete?.title ?? ''}
-            open={historyDelete !== null}
-            onOpenChange={(open) => {
-              if (!open && !chat.remove.isPending) setHistoryDelete(null);
-            }}
-            onDelete={() => {
-              if (!historyDelete) return;
-              chat.remove.mutate(historyDelete.chat, {
-                onSuccess: () => {
-                  if (historyDelete.chat === chat.chat) studio.onNewChat?.();
-                  setHistoryDelete(null);
-                },
-              });
-            }}
-            busy={chat.remove.isPending}
-            error={
-              chat.remove.isError ? errorMessage(chat.remove.error) : undefined
-            }
-            returnTo={historyTrigger}
-          />
-        ) : null}
-
-        {/* The composer keeps one place in the tree, so the first send never takes its focus away. */}
-        {started ? (
-          <div
-            ref={thread}
-            role="log"
-            aria-label="Conversation"
-            aria-busy={chat.streaming || chat.loading || undefined}
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The transcript needs keyboard scrolling even when it contains only text.
-            tabIndex={compact ? 0 : undefined}
-            className={cn(
-              'min-h-0 overflow-y-auto overscroll-contain',
-              {
-                'flex-1': !studio?.workbench || compact,
-                'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring':
-                  compact,
-                'max-h-80': Boolean(studio) && !studio?.workbench,
-                'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
-                  studio?.workbench && !studio.dashboard,
-              },
-              studio?.dashboard && 'sight-chat-thread'
-            )}
-            onScroll={onScroll}
-          >
-            <div
-              ref={content}
-              className={cn(
-                'mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-3 pb-5',
-                {
-                  'gap-6 pt-4 pb-8 md:pt-10': !studio,
-                  'gap-3 px-3 pb-3': compact,
-                }
-              )}
-            >
-              {chat.loading ? <ThreadSkeleton /> : null}
-              {chat.messages.map((m, i) => {
-                const last = i === chat.messages.length - 1;
-                return (
-                  <Turn
-                    key={i}
-                    message={m}
-                    compact={compact}
-                    writing={last && chat.streaming}
-                    status={studio?.assistantStatus(m, last && chat.streaming)}
-                    userText={
-                      studio && m.role === 'user'
-                        ? displayDesignPrompt(m.content)
-                        : undefined
-                    }
-                    onOpenFile={files.open}
-                    onRetry={
-                      last && lastUser ? () => retry(lastUser) : undefined
-                    }
-                  />
-                );
-              })}
-              {chat.approval ? (
-                <ApprovePrompt
-                  request={chat.approval}
-                  busy={chat.streaming}
-                  onAnswer={chat.answer}
-                />
-              ) : null}
-              {chat.connect ? (
-                <ConnectPrompt
-                  prompt={chat.connect}
-                  busy={connectors.connect.isPending}
-                  onConnect={(toolkit) => connectors.connect.mutate(toolkit)}
-                />
-              ) : null}
-              {chat.error ? (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <p className="text-destructive">{chat.error}</p>
-                  {lastUser ? (
+                  ) : (
+                    <ul className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
+                      {chat.chats.map((entry) => {
+                        const label = entry.title || 'Design chat';
+                        const active = entry.chat === chat.chat;
+                        const working =
+                          active && (chat.streaming || chat.loading);
+                        return (
+                          <li
+                            key={entry.chat}
+                            className="flex min-w-0 items-center rounded-md aria-[current=true]:bg-accent"
+                            aria-current={active || undefined}
+                          >
+                            <button
+                              type="button"
+                              title={label}
+                              onClick={() => {
+                                setHistoryOpen(false);
+                                openChat(entry.chat);
+                              }}
+                              className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                            >
+                              {label}
+                            </button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="shrink-0 text-muted-foreground hover:text-destructive"
+                              aria-label={`Delete ${label}`}
+                              title={
+                                working
+                                  ? 'Wait for this chat to finish'
+                                  : 'Delete chat'
+                              }
+                              disabled={working}
+                              onClick={() => {
+                                chat.remove.reset();
+                                setHistoryDelete({ ...entry, title: label });
+                                setHistoryOpen(false);
+                              }}
+                            >
+                              <Trash2Icon aria-hidden="true" />
+                            </Button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      onClick={() => retry(lastUser)}
-                    >
-                      Try again
-                    </Button>
-                  ) : null}
-                </div>
+                      className="text-muted-foreground"
+                    />
+                  }
+                >
+                  Chats
+                  <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64">
+                  {!gate.signedIn ? (
+                    <>
+                      <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                        {signInNote ?? SIGN_IN_NOTE}
+                      </p>
+                      <DropdownMenuItem onClick={() => gate.ask('sign-in')}>
+                        Sign in
+                      </DropdownMenuItem>
+                    </>
+                  ) : chat.chats.length === 0 ? (
+                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                      No earlier chats yet
+                    </p>
+                  ) : (
+                    chat.chats.map((c) => (
+                      <DropdownMenuItem
+                        key={c.chat}
+                        onClick={() => openChat(c.chat)}
+                      >
+                        <span className="truncate">
+                          {c.title || 'New chat'}
+                        </span>
+                      </DropdownMenuItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={studio ? 'New design conversation' : 'New chat'}
+              onClick={startNew}
+            >
+              <SquarePenIcon strokeWidth={1.5} />
+            </Button>
+          </header>
+          {studio ? (
+            <DeleteChat
+              title={historyDelete?.title ?? ''}
+              open={historyDelete !== null}
+              onOpenChange={(open) => {
+                if (!open && !chat.remove.isPending) setHistoryDelete(null);
+              }}
+              onDelete={() => {
+                if (!historyDelete) return;
+                chat.remove.mutate(historyDelete.chat, {
+                  onSuccess: () => {
+                    if (historyDelete.chat === chat.chat) studio.onNewChat?.();
+                    setHistoryDelete(null);
+                  },
+                });
+              }}
+              busy={chat.remove.isPending}
+              error={
+                chat.remove.isError
+                  ? errorMessage(chat.remove.error)
+                  : undefined
+              }
+              returnTo={historyTrigger}
+            />
+          ) : null}
+
+          {/* The composer keeps one place in the tree, so the first send never takes its focus away. */}
+          {started ? (
+            <div
+              ref={thread}
+              role="log"
+              aria-label="Conversation"
+              aria-busy={chat.streaming || chat.loading || undefined}
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The transcript needs keyboard scrolling even when it contains only text.
+              tabIndex={compact ? 0 : undefined}
+              className={cn(
+                'min-h-0 overflow-y-auto overscroll-contain',
+                {
+                  'flex-1': !studio?.workbench || compact,
+                  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring':
+                    compact,
+                  'max-h-80': Boolean(studio) && !studio?.workbench,
+                  'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
+                    studio?.workbench && !studio.dashboard,
+                },
+                studio?.dashboard && 'sight-chat-thread'
+              )}
+              onScroll={onScroll}
+            >
+              <div
+                ref={content}
+                className={cn(
+                  'mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-3 pb-5',
+                  {
+                    'gap-6 pt-4 pb-8 md:pt-10': !studio,
+                    'gap-3 px-3 pb-3': compact,
+                  }
+                )}
+              >
+                {chat.loading ? <ThreadSkeleton /> : null}
+                {chat.messages.map((m, i) => {
+                  const last = i === chat.messages.length - 1;
+                  return (
+                    <Turn
+                      key={i}
+                      message={m}
+                      compact={compact}
+                      writing={last && chat.streaming}
+                      status={studio?.assistantStatus(
+                        m,
+                        last && chat.streaming
+                      )}
+                      userText={
+                        studio && m.role === 'user'
+                          ? displayDesignPrompt(m.content)
+                          : undefined
+                      }
+                      onOpenFile={files.open}
+                      onRetry={
+                        last && lastUser ? () => retry(lastUser) : undefined
+                      }
+                    />
+                  );
+                })}
+                {chat.approval ? (
+                  <ApprovePrompt
+                    request={chat.approval}
+                    busy={chat.streaming}
+                    onAnswer={chat.answer}
+                  />
+                ) : null}
+                {chat.connect ? (
+                  <ConnectPrompt
+                    prompt={chat.connect}
+                    busy={connectors.connect.isPending}
+                    onConnect={(toolkit) => connectors.connect.mutate(toolkit)}
+                  />
+                ) : null}
+                {chat.error ? (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <p className="text-destructive">{chat.error}</p>
+                    {lastUser ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => retry(lastUser)}
+                      >
+                        Try again
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : studio ? null : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 md:flex-2 md:justify-end md:pb-10">
+              {greeting ? (
+                <p className="max-w-3xl text-center font-display text-3xl tracking-tight text-balance md:text-4xl">
+                  {greeting}
+                </p>
               ) : null}
             </div>
-          </div>
-        ) : studio ? null : (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 md:flex-2 md:justify-end md:pb-10">
-            {greeting ? (
-              <p className="max-w-3xl text-center font-display text-3xl tracking-tight text-balance md:text-4xl">
-                {greeting}
-              </p>
-            ) : null}
-          </div>
-        )}
+          )}
+        </div>
         <div
           className={cn(
             'flex shrink-0 flex-col gap-4',
@@ -1113,10 +1131,32 @@ function PageChat({
             }
           )}
         >
-          {started && away ? (
+          {started && away && (!compact || studio?.conversationOpen) ? (
             <ScrollToBottom onClick={toBottom} input={input} />
           ) : null}
-          <div className="flex flex-col gap-2">
+          {compact && studio?.onToggleConversation ? (
+            <div className="flex shrink-0 items-center">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-controls="design-conversation"
+                aria-expanded={studio.conversationOpen}
+                aria-keyshortcuts="H"
+                title="Toggle conversation (H)"
+                onClick={studio.onToggleConversation}
+              >
+                <ChevronsDownUpIcon className="sight-collapse-icon" />
+                <ChevronsUpDownIcon className="sight-expand-icon" />
+                <span className="sight-collapse-icon">Collapse chat</span>
+                <span className="sight-expand-icon">Expand chat</span>
+              </Button>
+            </div>
+          ) : null}
+          <div
+            className={cn('flex flex-col gap-2', {
+              'sight-dock-input min-h-0': compact,
+            })}
+          >
             {composer}
             <p
               className={cn(

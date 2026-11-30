@@ -275,6 +275,15 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         return;
       if (event.key.toLowerCase() === 'h') {
         event.preventDefault();
+        if (
+          element instanceof Element &&
+          element.closest('#design-conversation')
+        )
+          composer.current
+            ?.querySelector<HTMLButtonElement>(
+              '[aria-controls="design-conversation"]'
+            )
+            ?.focus({ preventScroll: true });
         setConversation({
           chat: requestedChat,
           open: !conversationOpen,
@@ -490,22 +499,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </Button>
             </div>
             <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Toggle conversation"
-                aria-controls="design-conversation"
-                aria-expanded={conversationOpen}
-                title="Toggle conversation (H)"
-                onClick={() =>
-                  setConversation({
-                    chat: requestedChat,
-                    open: !conversationOpen,
-                  })
-                }
-              >
-                <PanelLeft />
-              </Button>
               <SightlineTheme />
               {project && designPageId(project.chat) ? (
                 <PrivateProjectLink id={designPageId(project.chat)!} />
@@ -587,6 +580,14 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               requestedChat,
               workbench,
               promptOpen,
+              conversationOpen,
+              onToggleConversation: () => {
+                if (requestedChat)
+                  setConversation({
+                    chat: requestedChat,
+                    open: !conversationOpen,
+                  });
+              },
               targetLabel:
                 target?.chat === requestedChat
                   ? target?.element.label
@@ -595,10 +596,10 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               onOpenChat: openChat,
               onNewChat: startProject,
               onSubmitChat: (chat) => {
+                setConversation({ chat, open: true });
                 if (workbench) return;
                 const id = designPageId(chat);
                 if (id) {
-                  setConversation({ chat, open: true });
                   void navigate({
                     to: '/studio/design/$designId',
                     params: { designId: id },
@@ -701,9 +702,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   title={project?.title ?? 'Design'}
                   format={format}
                   onOpenPrototype={() => setPresentation(chatId)}
-                  onShowConversation={() =>
-                    setConversation({ chat: chatId, open: true })
-                  }
                   onFramePrompt={(text) => {
                     if (!prompt.trim()) setPrompt(text);
                     showPrompt(chatId);
