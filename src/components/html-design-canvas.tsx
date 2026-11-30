@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from 'react';
 
-import { EditableDesignFrame } from '@/components/editable-design-frame';
 import { DesignWait } from '@/components/design-wait';
 import { DesignExportMenu } from '@/components/design-export-menu';
 import {
@@ -46,6 +45,8 @@ import {
   staticDesignDocument,
   type DesignImageEdit,
 } from '@/lib/static-design-document';
+
+import { EditableDesignFrame } from './editable-design-frame';
 
 type Viewport = 'desktop' | 'mobile';
 

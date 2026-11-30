@@ -15,7 +15,7 @@ export function DesignWait({
 }: { title?: string; description?: string } = {}) {
   const [playing, setPlaying] = useState(false);
   return (
-    <div className="motion-safe:animate-change">
+    <div data-boo-working className="motion-safe:animate-change">
       <div
         className="relative mx-auto grid size-35 place-items-center"
         aria-hidden="true"

@@ -278,6 +278,7 @@ export function EditableDesignFrame({
               <iframe
                 key={workbench ? 'editor' : 'preview'}
                 title="Generated HTML design preview"
+                data-boo-canvas
                 // The editable frame is readable by its parent, but cannot run
                 // scripts, submit forms, navigate the top page or load remote content.
                 sandbox={workbench ? 'allow-same-origin' : ''}

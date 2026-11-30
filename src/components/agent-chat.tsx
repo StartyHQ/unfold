@@ -581,6 +581,7 @@ function PageChat({
 
   const composer = (
     <form
+      data-boo-prompt={studio ? '' : undefined}
       className={cn(
         'flex flex-col rounded-3xl ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
         studio?.workbench

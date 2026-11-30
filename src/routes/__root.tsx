@@ -64,6 +64,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script src="/boo-mascot.js" defer />
       </head>
       <body className="antialiased">
         <ScriptOnce>{HOLD_UNTIL_READY_SCRIPT}</ScriptOnce>
