@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository.
 
 A [TanStack Start](https://tanstack.com/start) app: React 19 with server-side rendering, file-based routing (TanStack Router) and server functions, built with Vite 8 and deployed to Cloudflare Workers (`@cloudflare/vite-plugin`; static files are served by Workers Static Assets). The UI is [shadcn/ui](https://ui.shadcn.com) (`base-nova` style on [Base UI](https://base-ui.com)) with Tailwind CSS 4 and Lucide icons. Server data goes through TanStack Query, client state through Zustand, and environment variables are validated with t3-env and Zod.
 
-Sightline is a prompt-based mockup studio. Signed-in users start a background image generation and see their recent runs through the platform's job history.
+Sightline is a prompt-based HTML design studio. Signed-in users use one design conversation to clarify, create and revise a static interface, with a sandboxed preview and standalone HTML download. Recent PNGs from the previous studio remain accessible through the platform's job history.
 
 Requires Node `>=24.15 <25` (`engines` in package.json), pnpm 10 (`packageManager`) and a POSIX shell (macOS, Linux or WSL) for the package scripts.
 

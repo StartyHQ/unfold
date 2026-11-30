@@ -54,7 +54,7 @@ export function DesignCanvas({
       <section aria-labelledby="canvas-title" className="flex flex-1 flex-col">
         <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 id="canvas-title" className="font-heading text-lg font-medium">
-            Design canvas
+            Previous PNG mockups
           </h2>
           {image ? (
             <a
@@ -85,7 +85,8 @@ export function DesignCanvas({
               role="status"
               className="text-center text-xs text-muted-foreground"
             >
-              Open and save the PNG to place it in Figma as an image.
+              To use an earlier mockup in Figma, save the PNG and place it as an
+              image.
             </p>
           </div>
         ) : (
@@ -95,7 +96,7 @@ export function DesignCanvas({
             ) : problem ? (
               <div>
                 <p role="status" className="font-semibold">
-                  Couldn’t check your designs.
+                  Couldn’t check your previous mockups.
                 </p>
                 <Button
                   size="lg"
@@ -125,7 +126,7 @@ export function DesignCanvas({
                   No mockup on the canvas
                 </p>
                 <p className="mx-auto mt-2 max-w-60 text-sm text-muted-foreground">
-                  Generate from a prompt to see one screen here as a PNG.
+                  New designs are made in HTML.
                 </p>
               </div>
             )}

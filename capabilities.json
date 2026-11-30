@@ -3,19 +3,9 @@
     "uses": [
       {
         "where": "src/routes/studio.tsx#DesignWorkspace",
-        "for": "help designers clarify an app or interface brief inside the design prompt",
+        "for": "clarify one interface brief and generate or revise a standalone HTML design in the same prompt conversation",
         "call": "agent",
         "session": "design_prompt"
-      }
-    ]
-  },
-  "text_to_image@2": {
-    "uses": [
-      {
-        "where": "src/lib/design.functions.ts#generateDesign",
-        "for": "make one visual UI concept mockup from a design brief",
-        "call": "run",
-        "inputs": ["prompt", "image_size", "output_format"]
       }
     ]
   }

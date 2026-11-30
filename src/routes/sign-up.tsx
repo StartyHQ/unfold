@@ -11,7 +11,7 @@ export const Route = createFileRoute('/sign-up')({
       {
         name: 'description',
         content:
-          'Join Sightline to generate visual design mockups from a single prompt. Start from a template or describe a desktop or mobile interface of your own.',
+          'Join Sightline to design a desktop or mobile interface from one prompt and download it as HTML.',
       },
       { name: 'robots', content: 'noindex' },
     ],

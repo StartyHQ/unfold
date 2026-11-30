@@ -1,15 +1,10 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
-  design_coach_replied: {
+  design_prompt_replied: {
     from: 'server',
     about:
-      'The design coach finished answering a message inside the design prompt',
+      'Sightline finished answering a prompt with a design or a design-related reply',
     props: {} as { message_length: number },
-  },
-  design_generation_started: {
-    from: 'server',
-    about: 'A designer started a real mockup generation',
-    props: {} as { prompt_length: number; format: string },
   },
 } satisfies Record<string, AppEvent>;
 

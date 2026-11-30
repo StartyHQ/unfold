@@ -11,7 +11,7 @@ export const Route = createFileRoute('/sign-in')({
       {
         name: 'description',
         content:
-          'Sign in to Sightline to make a visual mockup from your design prompt and return to your recent landing page, mobile screen, and dashboard concepts.',
+          'Sign in to Sightline to create HTML interface designs and return to your recent design conversations.',
       },
       { name: 'robots', content: 'noindex' },
     ],

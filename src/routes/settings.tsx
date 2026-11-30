@@ -17,7 +17,7 @@ export const Route = createFileRoute('/settings')({
       {
         name: 'description',
         content:
-          'View your Sightline account and manage any accounts you use with the design coach before returning to your studio and design prompt.',
+          'View your Sightline account and manage connected accounts before returning to your design studio.',
       },
       { name: 'robots', content: 'noindex' },
     ],

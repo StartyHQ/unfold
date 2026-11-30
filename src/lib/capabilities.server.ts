@@ -7,7 +7,10 @@ import {
   type ChatStep,
 } from '@/lib/agent-stream';
 import { trackServer } from '@/lib/analytics.server';
-import { designCoachUserMessage, guideDesignCoach } from '@/lib/design-coach';
+import {
+  designStudioUserMessage,
+  guideDesignStudio,
+} from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
 
 // Starty's capabilities: ready-made AI agents, pipelines and jobs, run by Starty's capabilities
@@ -675,7 +678,7 @@ export async function streamAgentTurn(
   options: AgentOptions
 ): Promise<ReadableStream<Uint8Array>> {
   const answering = 'request' in turn;
-  const coachMessage =
+  const designMessage =
     ref === 'conversational_agent@14' && !answering ? turn.message : null;
   const base = agentForm(
     ref,
@@ -698,9 +701,9 @@ export async function streamAgentTurn(
         {
           ...base,
           message:
-            coachMessage === null
+            designMessage === null
               ? turn.message
-              : guideDesignCoach(coachMessage),
+              : guideDesignStudio(designMessage),
           stream: 'true',
           background: 'true',
         }
@@ -720,11 +723,11 @@ export async function streamAgentTurn(
     approvalOf: (event) => approvalOf(event as AgentRun),
     connectOf,
     onCompleted:
-      coachMessage === null
+      designMessage === null
         ? undefined
         : () =>
-            trackServer(options.userId, 'design_coach_replied', {
-              message_length: coachMessage.length,
+            trackServer(options.userId, 'design_prompt_replied', {
+              message_length: designMessage.length,
             }),
   });
 }
@@ -857,14 +860,14 @@ export async function openChat(
 // Built field by field, so nothing else the service stores with a turn reaches the page.
 function historyOf(
   stored: StoredMessage,
-  isDesignCoach: boolean
+  isDesignStudio: boolean
 ): ChatHistoryMessage[] {
   const content = typeof stored.content === 'string' ? stored.content : '';
   if (stored.role === 'user')
     return [
       {
         role: 'user',
-        content: isDesignCoach ? designCoachUserMessage(content) : content,
+        content: isDesignStudio ? designStudioUserMessage(content) : content,
       },
     ];
   if (stored.role !== 'assistant') return [];

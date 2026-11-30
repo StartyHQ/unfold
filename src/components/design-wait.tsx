@@ -9,7 +9,10 @@ const shapes = [Circle, Diamond, Triangle] as const;
 const names = ['circle', 'diamond', 'triangle'] as const;
 const baseDeck = [0, 1, 2, 0, 1, 2] as const;
 
-export function DesignWait() {
+export function DesignWait({
+  title = 'Generating your mockup',
+  description = 'You can leave this page and find the result in your recent designs.',
+}: { title?: string; description?: string } = {}) {
   const [playing, setPlaying] = useState(false);
   return (
     <div className="motion-safe:animate-change">
@@ -22,11 +25,9 @@ export function DesignWait() {
         <SightlineMark className="size-11 text-primary" />
       </div>
       <p role="status" className="mt-4 text-xl font-semibold">
-        Generating your mockup
+        {title}
       </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        You can leave this page and find the result in your recent designs.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       <Button
         size="lg"
         variant="outline"

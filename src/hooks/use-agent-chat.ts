@@ -63,6 +63,7 @@ export function useAgentChat(
   const [chat, setChat] = useState(() => `${id}:${uuidv7()}`);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [runPending, setRunPending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [unopened, setUnopened] = useState(false);
   const [approval, setApproval] = useState<ApprovalView | null>(null);
@@ -88,6 +89,7 @@ export function useAgentChat(
 
   const clear = useCallback(() => {
     setStreaming(false);
+    setRunPending(false);
     setLoading(false);
     setUnopened(false);
     setMessages([]);
@@ -163,6 +165,7 @@ export function useAgentChat(
         await readChatStream(response, (event) => {
           if (event.type === 'run') {
             current.runId = event.runId;
+            if (turn.current === controller) setRunPending(true);
             if (current.stopping) halt(current);
           } else if (event.type === 'text') grow((text += event.delta));
           else if (event.type === 'done') grow((text = event.reply || text));
@@ -210,6 +213,7 @@ export function useAgentChat(
             ];
           });
           setStreaming(false);
+          setRunPending(false);
           if (ended) {
             if (body.request) setApproval(body.request as ApprovalView);
             signedOut.current?.(message);
@@ -347,6 +351,7 @@ export function useAgentChat(
     chats: chats.data ?? [],
     messages,
     streaming,
+    runPending,
     loading,
     approval,
     connect,

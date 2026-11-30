@@ -16,17 +16,6 @@ export const useDesignDraft = create<{
   setFormat: (format) => set({ format }),
 }));
 
-export function keepDraftForSignIn(draft: {
-  prompt: string;
-  format: 'desktop' | 'mobile';
-}) {
-  try {
-    sessionStorage.setItem(handoff, JSON.stringify(draft));
-  } catch {
-    // Navigation within this tab still keeps the in-memory draft.
-  }
-}
-
 export function restoreSignInDraft() {
   try {
     const saved = sessionStorage.getItem(handoff);

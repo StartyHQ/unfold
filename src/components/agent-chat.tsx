@@ -116,7 +116,22 @@ export type AgentChatProps = {
   title?: string;
   suggestions?: ChatStart[];
   placeholder?: string;
-  promptDraft?: string;
+  studio?: {
+    draft: string;
+    setDraft: (text: string) => void;
+    maxLength: number;
+    options: ReactNode;
+    prepare: (text: string) => string;
+    assistantStatus: (message: ChatMessage, writing: boolean) => string | null;
+    canvas: (state: {
+      chatId: string;
+      messages: ChatMessage[];
+      writing: boolean;
+      pending: boolean;
+      loading: boolean;
+      failed: boolean;
+    }) => ReactNode;
+  };
   manage?: LinkProps['to'];
   layout?: 'box' | 'page';
   chats?: 'side' | 'menu';
@@ -405,7 +420,7 @@ function PageChat({
   greeting,
   suggestions = [],
   placeholder = 'Message…',
-  promptDraft,
+  studio,
   aiNote = AI_NOTE,
   manage,
   chats: chatsIn = 'side',
@@ -416,7 +431,9 @@ function PageChat({
   signInNote,
   className,
 }: AgentChatProps) {
-  const [draft, setDraft] = useState('');
+  const [localDraft, setLocalDraft] = useState('');
+  const draft = studio?.draft ?? localDraft;
+  const setDraft = studio?.setDraft ?? setLocalDraft;
   const chat = useAgentChat(agent, { onSignedOut: (m) => gate.expire(m) });
   const files = useOpenFile(chat.chat, onOpenFile, chatsIn === 'side');
   const [listOpen, setListOpen] = useState(false);
@@ -472,8 +489,9 @@ function PageChat({
 
   const submit = (text = draft) => {
     if (!text.trim() || blocked || attachments.busy) return;
-    if (gate.signedIn) send(text);
-    else gate.ask('sign-up', text);
+    const message = studio ? studio.prepare(text.trim()) : text;
+    if (gate.signedIn) send(message);
+    else gate.ask('sign-up', message);
   };
   // Files go up as the person's own: signed out, they sign in first.
   const attach = (picked: FileList | null) => {
@@ -547,7 +565,10 @@ function PageChat({
 
   const composer = (
     <form
-      className="flex flex-col rounded-3xl bg-card shadow-xs ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20"
+      className={cn(
+        'flex flex-col rounded-3xl bg-card shadow-xs ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
+        { 'shadow-sight-surface': Boolean(studio) }
+      )}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -561,12 +582,19 @@ function PageChat({
         placeholder={
           chat.approval ? 'Approve or decline above first' : placeholder
         }
-        aria-label="Message"
+        aria-label={studio ? 'Design prompt' : 'Message'}
+        maxLength={studio?.maxLength}
         disabled={chat.approval !== null}
         enterKeyHint="send"
         className={cn(
           'block field-sizing-content max-h-[40svh] w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-60',
-          started ? 'min-h-6' : 'min-h-12'
+          studio
+            ? started
+              ? 'min-h-20'
+              : 'min-h-36'
+            : started
+              ? 'min-h-6'
+              : 'min-h-12'
         )}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -576,22 +604,12 @@ function PageChat({
           }
         }}
       />
-      <div className="flex items-center gap-1.5 px-2.5 pt-1 pb-2.5">
-        <AttachButton onPick={attach} disabled={chat.approval !== null} />
-        {promptDraft ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={blocked || Boolean(draft.trim())}
-            onClick={() => {
-              setDraft(`Help me refine this design brief:\n\n${promptDraft}`);
-              input.current?.focus();
-            }}
-          >
-            Include prompt
-          </Button>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2.5">
+        {studio ? (
+          studio.options
+        ) : (
+          <AttachButton onPick={attach} disabled={chat.approval !== null} />
+        )}
         {accounts.length === 0 ? null : (
           <Popover>
             <PopoverTrigger
@@ -619,17 +637,18 @@ function PageChat({
           streaming={chat.streaming}
           disabled={blocked || attachments.busy || !draft.trim()}
           onStop={chat.stop}
+          label={studio ? (started ? 'Send' : 'Start design') : undefined}
           className="ml-auto shrink-0 rounded-full disabled:bg-foreground/8 disabled:text-foreground/35 disabled:opacity-100"
         />
       </div>
     </form>
   );
 
-  return (
+  const conversation = (
     <div
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
-        side ? 'h-svh bg-background' : 'h-full',
+        side ? 'h-svh bg-background' : studio ? 'min-h-72' : 'h-full',
         className
       )}
     >
@@ -654,6 +673,9 @@ function PageChat({
             { 'md:hidden': side && !started }
           )}
         >
+          {studio ? (
+            <h2 className="text-sm font-medium">Design prompt</h2>
+          ) : null}
           {side && started ? (
             <ChatTitleMenu
               title={openTitle}
@@ -702,11 +724,13 @@ function PageChat({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground"
+                    className={cn('text-muted-foreground', {
+                      'ml-auto': Boolean(studio),
+                    })}
                   />
                 }
               >
-                Chats
+                {studio ? 'History' : 'Chats'}
                 <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
@@ -739,7 +763,7 @@ function PageChat({
           <Button
             variant="ghost"
             size="icon"
-            aria-label="New chat"
+            aria-label={studio ? 'New design conversation' : 'New chat'}
             onClick={startNew}
           >
             <SquarePenIcon strokeWidth={1.5} />
@@ -753,12 +777,17 @@ function PageChat({
             role="log"
             aria-label="Conversation"
             aria-busy={chat.streaming || chat.loading || undefined}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', {
+              'max-h-80': Boolean(studio),
+            })}
             onScroll={onScroll}
           >
             <div
               ref={content}
-              className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-4 pb-8 md:pt-10"
+              className={cn(
+                'mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-3 pb-5',
+                { 'gap-6 pt-4 pb-8 md:pt-10': !studio }
+              )}
             >
               {chat.loading ? <ThreadSkeleton /> : null}
               {chat.messages.map((m, i) => {
@@ -768,6 +797,7 @@ function PageChat({
                     key={i}
                     message={m}
                     writing={last && chat.streaming}
+                    status={studio?.assistantStatus(m, last && chat.streaming)}
                     onOpenFile={files.open}
                     onRetry={
                       last && lastUser ? () => retry(lastUser) : undefined
@@ -805,7 +835,7 @@ function PageChat({
               ) : null}
             </div>
           </div>
-        ) : (
+        ) : studio ? null : (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 md:flex-2 md:justify-end md:pb-10">
             {greeting ? (
               <p className="max-w-3xl text-center font-display text-3xl tracking-tight text-balance md:text-4xl">
@@ -817,7 +847,11 @@ function PageChat({
         <div
           className={cn(
             'relative mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]',
-            { 'max-md:flex-col-reverse max-md:gap-3 md:flex-3': !started }
+            {
+              'max-md:flex-col-reverse max-md:gap-3 md:flex-3':
+                !started && !studio,
+              'px-0': Boolean(studio),
+            }
           )}
         >
           {started && away ? (
@@ -825,7 +859,12 @@ function PageChat({
           ) : null}
           <div className="flex flex-col gap-2">
             {composer}
-            <p className="text-center text-xs text-muted-foreground">
+            <p
+              className={cn(
+                'text-xs text-muted-foreground',
+                studio ? 'px-1' : 'text-center'
+              )}
+            >
               {aiNote}
             </p>
           </div>
@@ -859,6 +898,22 @@ function PageChat({
       {files.sheet}
       {gate.dialog}
     </div>
+  );
+  return studio ? (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
+      {conversation}
+      {studio.canvas({
+        chatId: chat.chat,
+        messages: chat.messages,
+        writing: chat.streaming,
+        pending:
+          chat.runPending && !chat.approval && !chat.connect && !chat.error,
+        loading: chat.loading,
+        failed: Boolean(chat.error),
+      })}
+    </div>
+  ) : (
+    conversation
   );
 }
 
@@ -1059,11 +1114,13 @@ const Turn = memo(function Turn({
   writing,
   onRetry,
   onOpenFile,
+  status,
 }: {
   message: ChatMessage;
   writing: boolean;
   onRetry?: () => void;
   onOpenFile: (file: ChatFile, from: HTMLElement) => void;
+  status?: string | null;
 }) {
   if (message.role === 'note')
     return (
@@ -1084,13 +1141,17 @@ const Turn = memo(function Turn({
     );
   return (
     <div className="flex flex-col gap-2">
-      <Answer
-        message={message}
-        writing={writing}
-        onOpenFile={onOpenFile}
-        className="space-y-3 text-base leading-7 [&_h1]:mt-6 [&_h1]:text-xl [&_h2]:mt-6 [&_h2]:text-lg [&_h3]:mt-5"
-      />
-      {writing || !message.content ? null : (
+      {status ? (
+        <p className="text-sm text-muted-foreground">{status}</p>
+      ) : (
+        <Answer
+          message={message}
+          writing={writing}
+          onOpenFile={onOpenFile}
+          className="space-y-3 text-base leading-7 [&_h1]:mt-6 [&_h1]:text-xl [&_h2]:mt-6 [&_h2]:text-lg [&_h3]:mt-5"
+        />
+      )}
+      {writing || !message.content || status ? null : (
         <div className="-ml-2 flex items-center gap-0.5 text-muted-foreground">
           <Button
             variant="ghost"
@@ -1373,31 +1434,34 @@ function SubmitButton({
   disabled,
   onStop,
   className,
+  label,
 }: {
   streaming: boolean;
   disabled: boolean;
   onStop: () => void;
   className?: string;
+  label?: string;
 }) {
   return streaming ? (
     <Button
       type="button"
-      size="icon"
+      size={label ? 'default' : 'icon'}
       aria-label="Stop"
       className={className}
       onClick={onStop}
     >
       <SquareIcon className="size-3 fill-current" strokeWidth={1.75} />
+      {label ? 'Stop' : null}
     </Button>
   ) : (
     <Button
       type="submit"
-      size="icon"
-      aria-label="Send"
+      size={label ? 'default' : 'icon'}
+      aria-label={label ?? 'Send'}
       disabled={disabled}
       className={className}
     >
-      <ArrowUpIcon />
+      {label ?? <ArrowUpIcon />}
     </Button>
   );
 }

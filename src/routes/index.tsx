@@ -52,11 +52,11 @@ function LandingPage() {
         <Reveal className="w-full">
           <h1 className="font-display text-[clamp(2.65rem,13vw,6.5rem)] leading-[0.91] font-light tracking-[-0.075em] lg:text-[clamp(5.75rem,9.2vw,10rem)]">
             From prompt <br />
-            to mockup.
+            to HTML.
           </h1>
           <p className="mt-6 max-w-[34ch] text-base leading-relaxed text-landing-paper/85 sm:mt-8 sm:text-lg">
-            Describe a screen in one prompt. Get a desktop or mobile mockup you
-            can save as a PNG.
+            Describe a desktop or mobile screen. Preview the design and download
+            it as HTML.
           </p>
           <Link
             to="/studio"

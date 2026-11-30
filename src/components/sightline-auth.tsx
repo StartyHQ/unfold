@@ -32,7 +32,7 @@ export function SightlineAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
             className="[&_[data-slot=input]]:bg-background"
             title="Sign in to Sightline"
             signUpTitle="Join Sightline"
-            description="Generate mockups and revisit your recent designs."
+            description="Create HTML designs and return to your conversations."
             aside={
               <Link to="/" className="font-medium text-primary hover:underline">
                 About Sightline
