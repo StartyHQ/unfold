@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { useRef, type PointerEvent, type ReactNode } from 'react';
 
 import { Logo } from '@/components/logo';
@@ -6,7 +7,13 @@ import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { AccountButton } from '@/components/studio/account-button';
 
-export function WorkspaceFrame({ children }: { children: ReactNode }) {
+export function WorkspaceFrame({
+  children,
+  workbench = false,
+}: {
+  children: ReactNode;
+  workbench?: boolean;
+}) {
   const lens = useRef<HTMLDivElement>(null);
 
   function clearLens() {
@@ -52,7 +59,12 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
           <div ref={lens} className="studio-dot-lens" />
         </div>
         <header>
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+          <div
+            className={cn(
+              'mx-auto flex h-14 items-center justify-between gap-3 px-5 sm:px-8',
+              !workbench && 'max-w-7xl'
+            )}
+          >
             <Link
               to="/"
               aria-label="Sightline home"
@@ -67,12 +79,24 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 sm:pt-10 sm:pb-10">
+        <main
+          className={cn(
+            'mx-auto flex w-full flex-1 flex-col',
+            workbench
+              ? 'px-3 pt-1 pb-4 sm:px-6'
+              : 'max-w-7xl px-5 pt-6 pb-8 sm:px-8 sm:pt-10 sm:pb-10'
+          )}
+        >
           {children}
         </main>
       </div>
       <footer className="border-t bg-background">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-muted-foreground sm:px-8">
+        <div
+          className={cn(
+            'mx-auto flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-muted-foreground sm:px-8',
+            !workbench && 'max-w-7xl'
+          )}
+        >
           <span>Sightline</span>
           <PrivacyChoices className="underline-offset-4 hover:text-primary hover:underline" />
         </div>

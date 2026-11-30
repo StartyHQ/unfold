@@ -91,6 +91,7 @@ import { useAttachments } from '@/hooks/use-attachments';
 import { useConnectors } from '@/hooks/use-connectors';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { type SignInFlow, useSignInGate } from '@/hooks/use-sign-in-gate';
+import { displayDesignPrompt } from '@/lib/design-studio';
 
 // An AI agent's chat, complete: the person's chats with it (new, earlier ones, delete), replies streamed
 // as they're written and shown as formatted text, the tools the agent uses as quiet step lines that fold
@@ -123,7 +124,11 @@ export type AgentChatProps = {
     setDraft: (text: string) => void;
     maxLength: number;
     options: ReactNode;
-    prepare: (text: string) => string;
+    prepare: (text: string, chatId: string) => string;
+    requestedChat?: string;
+    workbench?: boolean;
+    targetLabel?: string;
+    onOpenChat?: (chatId: string) => void;
     assistantStatus: (message: ChatMessage, writing: boolean) => string | null;
     canvas: (state: {
       chatId: string;
@@ -436,7 +441,10 @@ function PageChat({
   const [localDraft, setLocalDraft] = useState('');
   const draft = studio?.draft ?? localDraft;
   const setDraft = studio?.setDraft ?? setLocalDraft;
-  const chat = useAgentChat(agent, { onSignedOut: (m) => gate.expire(m) });
+  const chat = useAgentChat(agent, {
+    onSignedOut: (m) => gate.expire(m),
+    requestedChat: studio?.requestedChat,
+  });
   const files = useOpenFile(chat.chat, onOpenFile, chatsIn === 'side');
   const [listOpen, setListOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -494,7 +502,7 @@ function PageChat({
 
   const submit = (text = draft) => {
     if (!text.trim() || blocked || attachments.busy) return;
-    const message = studio ? studio.prepare(text.trim()) : text;
+    const message = studio ? studio.prepare(text.trim(), chat.chat) : text;
     if (gate.signedIn) send(message);
     else gate.ask('sign-up', message);
   };
@@ -506,6 +514,7 @@ function PageChat({
 
   const openChat = (next: string) => {
     follow();
+    studio?.onOpenChat?.(next);
     chat.open(next);
     setListOpen(false);
   };
@@ -587,6 +596,7 @@ function PageChat({
         placeholder={
           chat.approval ? 'Approve or decline above first' : placeholder
         }
+        id={studio?.workbench ? 'revision-prompt' : undefined}
         aria-label={studio ? 'Design prompt' : 'Message'}
         maxLength={studio?.maxLength}
         disabled={chat.approval !== null}
@@ -651,9 +661,11 @@ function PageChat({
 
   const conversation = (
     <div
+      key="conversation"
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
         side ? 'h-svh bg-background' : studio ? 'min-h-72' : 'h-full',
+        studio?.workbench && 'rounded-xl border border-sky-line bg-card px-2',
         className
       )}
     >
@@ -900,7 +912,8 @@ function PageChat({
             aria-label="Conversation"
             aria-busy={chat.streaming || chat.loading || undefined}
             className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', {
-              'max-h-80': Boolean(studio),
+              'max-h-80': Boolean(studio) && !studio?.workbench,
+              'max-lg:max-h-72': studio?.workbench,
             })}
             onScroll={onScroll}
           >
@@ -920,6 +933,11 @@ function PageChat({
                     message={m}
                     writing={last && chat.streaming}
                     status={studio?.assistantStatus(m, last && chat.streaming)}
+                    userText={
+                      studio && m.role === 'user'
+                        ? displayDesignPrompt(m.content)
+                        : undefined
+                    }
                     onOpenFile={files.open}
                     onRetry={
                       last && lastUser ? () => retry(lastUser) : undefined
@@ -980,6 +998,11 @@ function PageChat({
             <ScrollToBottom onClick={toBottom} input={input} />
           ) : null}
           <div className="flex flex-col gap-2">
+            {studio?.targetLabel ? (
+              <p className="truncate px-1 text-xs font-medium text-primary">
+                Editing: {studio.targetLabel}
+              </p>
+            ) : null}
             {composer}
             <p
               className={cn(
@@ -1021,9 +1044,9 @@ function PageChat({
       {gate.dialog}
     </div>
   );
-  return studio ? (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8">
-      {conversation}
+  if (!studio) return conversation;
+  const canvas = (
+    <div key="canvas" className="min-h-0 min-w-0">
       {studio.canvas({
         chatId: chat.chat,
         messages: chat.messages,
@@ -1034,8 +1057,18 @@ function PageChat({
         failed: Boolean(chat.error),
       })}
     </div>
-  ) : (
-    conversation
+  );
+  return (
+    <div
+      className={cn(
+        'grid min-w-0 gap-4',
+        studio.workbench
+          ? 'items-stretch lg:h-[max(42rem,calc(100svh-10.5rem))] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,27%)] lg:grid-rows-[minmax(0,1fr)]'
+          : 'items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
+      )}
+    >
+      {studio.workbench ? [canvas, conversation] : [conversation, canvas]}
+    </div>
   );
 }
 
@@ -1237,12 +1270,14 @@ const Turn = memo(function Turn({
   onRetry,
   onOpenFile,
   status,
+  userText,
 }: {
   message: ChatMessage;
   writing: boolean;
   onRetry?: () => void;
   onOpenFile: (file: ChatFile, from: HTMLElement) => void;
   status?: string | null;
+  userText?: string;
 }) {
   if (message.role === 'note')
     return (
@@ -1257,7 +1292,7 @@ const Turn = memo(function Turn({
           <SentFiles files={message.attached} className="max-w-[80%]" />
         ) : null}
         <div className="max-w-[80%] rounded-2xl bg-muted px-4 py-2.5 text-base leading-6 break-words whitespace-pre-wrap">
-          {message.content}
+          {userText ?? message.content}
         </div>
       </div>
     );

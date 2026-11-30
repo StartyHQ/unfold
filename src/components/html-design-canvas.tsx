@@ -1,11 +1,13 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
-import { ClientOnly } from '@tanstack/react-router';
-import { Monitor, Smartphone } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { ClientOnly, Link } from '@tanstack/react-router';
+import { Monitor, MousePointer2, Smartphone } from 'lucide-react';
+import { cn } from 'cn';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { EditableDesignFrame } from '@/components/editable-design-frame';
 import { DesignWait } from '@/components/design-wait';
 import { DesignExportMenu } from '@/components/design-export-menu';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -21,9 +23,11 @@ import {
   type EmbeddedDesignImage,
 } from '@/lib/design-image';
 import {
+  completeDesignReply,
   designImagePlacements,
   htmlDesignOf,
   isDesignImageReply,
+  type DesignElementTarget,
 } from '@/lib/design-studio';
 import {
   designImageReferences,
@@ -40,12 +44,24 @@ export function HtmlDesignCanvas({
   pending,
   loading,
   failed,
+  chatId,
+  workbench,
+  target,
+  onTarget,
+  onCanvasState,
+  openId,
 }: {
   messages: ChatMessage[];
   writing: boolean;
   pending: boolean;
   loading: boolean;
   failed: boolean;
+  chatId: string;
+  workbench: boolean;
+  target: DesignElementTarget | null;
+  onTarget: (target: DesignElementTarget | null) => void;
+  onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
+  openId: string | null;
 }) {
   const [selection, setSelection] = useState<{
     value: string;
@@ -69,9 +85,7 @@ export function HtmlDesignCanvas({
           viewport = 'desktop';
       }
       if (
-        message.role !== 'assistant' ||
-        message.stopped ||
-        message.failed ||
+        !completeDesignReply(message) ||
         (index === messages.length - 1 && (writing || failed))
       )
         continue;
@@ -103,6 +117,10 @@ export function HtmlDesignCanvas({
     return collected;
   }, [messages, writing, failed]);
   const latest = versions.at(-1);
+  const hasDesign = Boolean(latest);
+  useEffect(() => {
+    onCanvasState(chatId, hasDesign, loading);
+  }, [chatId, hasDesign, loading, onCanvasState]);
   const chosen =
     (selection?.latest === latest?.id
       ? versions.find((item) => item.id === selection?.value)
@@ -113,18 +131,32 @@ export function HtmlDesignCanvas({
   }));
 
   return (
-    <section aria-labelledby="html-canvas-title" className="min-w-0">
-      <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-2">
+    <section
+      aria-labelledby="html-canvas-title"
+      className={cn('min-w-0', workbench && 'flex h-full min-h-0 flex-col')}
+    >
+      <div className="mb-2 flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2">
         <h2 id="html-canvas-title" className="font-heading text-lg font-medium">
           Design canvas
         </h2>
+        {chosen && openId ? (
+          <Link
+            to="/studio/design/$designId"
+            params={{ designId: openId }}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            Open design
+          </Link>
+        ) : null}
         {chosen && latest && items.length > 1 ? (
           <Select
             items={items}
             value={chosen.id}
-            onValueChange={(value) =>
-              value && setSelection({ value, latest: latest.id })
-            }
+            onValueChange={(value) => {
+              if (!value) return;
+              onTarget(null);
+              setSelection({ value, latest: latest.id });
+            }}
           >
             <SelectTrigger aria-label="Design version" size="sm">
               <SelectValue />
@@ -139,13 +171,24 @@ export function HtmlDesignCanvas({
           </Select>
         ) : null}
       </div>
-      {pending ? (
+      {pending && !chosen ? (
         <div className="grid min-h-64 place-items-center px-3 py-5 text-center">
           <DesignWait
             title="Working on your design"
             description="You can return to this conversation later."
           />
         </div>
+      ) : null}
+      {pending && chosen ? (
+        <details className="mb-2 shrink-0 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+          <summary className="cursor-pointer">Revising your design…</summary>
+          <div className="max-h-64 overflow-y-auto py-3 text-center">
+            <DesignWait
+              title="Working on your revision"
+              description="The current design stays open while you wait."
+            />
+          </div>
+        </details>
       ) : null}
       {chosen ? (
         <ClientOnly
@@ -157,6 +200,10 @@ export function HtmlDesignCanvas({
             initialViewport={chosen.viewport}
             images={chosen.images}
             edits={chosen.edits}
+            workbench={workbench}
+            canEdit={chosen.id === latest?.id && !writing && !pending}
+            target={target}
+            onTarget={onTarget}
           />
         </ClientOnly>
       ) : !pending && loading ? (
@@ -165,10 +212,14 @@ export function HtmlDesignCanvas({
         <div className="grid min-h-40 place-items-center px-3 py-5 text-center">
           <div>
             <p className="font-heading text-xl font-medium">
-              No HTML design yet
+              {workbench && failed
+                ? 'Couldn’t open this design'
+                : 'No HTML design yet'}
             </p>
             <p className="mx-auto mt-1 max-w-64 text-sm text-muted-foreground">
-              Describe a screen in the prompt or start with an idea below.
+              {workbench
+                ? 'Open another conversation from History, or return to the studio.'
+                : 'Describe a screen in the prompt or start with an idea below.'}
             </p>
           </div>
         </div>
@@ -195,14 +246,24 @@ function HtmlPreview({
   initialViewport,
   images,
   edits,
+  workbench,
+  canEdit,
+  target,
+  onTarget,
 }: {
   source: string;
   initialViewport: Viewport;
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
+  workbench: boolean;
+  canEdit: boolean;
+  target: DesignElementTarget | null;
+  onTarget: (target: DesignElementTarget | null) => void;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
-  const [available, setAvailable] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [editing, setEditing] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const prepared = useMemo(() => {
     const { input, missed } = prepareDesignImages(source, edits, images);
     const references = designImageReferences(input);
@@ -234,19 +295,37 @@ function HtmlPreview({
     return staticDesignDocument(input, loaded);
   }, [prepared, picture.data, source, edits, images]);
   const width = viewport === 'desktop' ? 1024 : 375;
-  const scale = Math.min(1, (available || width) / width);
-  const height = Math.max(300, Math.min(520, available * 0.8));
+  const scale = Math.min(1, (size.width || width) / width);
+  const height = workbench
+    ? Math.max(360, size.height)
+    : Math.max(300, Math.min(520, size.width * 0.8));
+  const editActive = workbench && canEdit && !picture.loading && editing;
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setAvailable(entry.contentRect.width);
+      if (entry)
+        setSize({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
+  function showViewport(next: Viewport) {
+    setViewport(next);
+    setEditing(false);
+    onTarget(null);
+  }
+
   return (
-    <div className="rounded-2xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3">
+    <div
+      className={cn(
+        'rounded-xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3',
+        workbench && 'flex min-h-0 flex-1 flex-col'
+      )}
+    >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div
           className="flex items-center gap-1"
@@ -258,7 +337,7 @@ function HtmlPreview({
             size="icon-sm"
             aria-label="Wide preview"
             aria-pressed={viewport === 'desktop'}
-            onClick={() => setViewport('desktop')}
+            onClick={() => showViewport('desktop')}
           >
             <Monitor aria-hidden="true" />
           </Button>
@@ -267,15 +346,31 @@ function HtmlPreview({
             size="icon-sm"
             aria-label="Phone preview"
             aria-pressed={viewport === 'mobile'}
-            onClick={() => setViewport('mobile')}
+            onClick={() => showViewport('mobile')}
           >
             <Smartphone aria-hidden="true" />
           </Button>
         </div>
-        <DesignExportMenu
-          design={{ html, width, viewportHeight: Math.ceil(height / scale) }}
-          loading={picture.loading}
-        />
+        <div className="flex items-center gap-2">
+          {workbench && frameReady && canEdit && !picture.loading ? (
+            <Button
+              size="sm"
+              variant={editActive ? 'secondary' : 'outline'}
+              aria-pressed={editActive}
+              onClick={() => {
+                if (editActive) onTarget(null);
+                setEditing(!editActive);
+              }}
+            >
+              <MousePointer2 data-icon="inline-start" />
+              {editActive ? 'Done' : 'Edit'}
+            </Button>
+          ) : null}
+          <DesignExportMenu
+            design={{ html, width, viewportHeight: Math.ceil(height / scale) }}
+            loading={picture.loading}
+          />
+        </div>
       </div>
       {picture.loading ? (
         <p role="status" className="mb-2 px-1 text-sm text-muted-foreground">
@@ -301,29 +396,19 @@ function HtmlPreview({
           ) : null}
         </div>
       ) : null}
-      <div ref={measure} className="overflow-hidden rounded-lg bg-muted">
-        <div
-          className="relative mx-auto max-w-full"
-          style={{ width: width * scale, height }}
-        >
-          {picture.loading ? (
-            <Skeleton className="size-full" />
-          ) : available > 0 ? (
-            <iframe
-              title="Generated HTML design preview"
-              sandbox=""
-              referrerPolicy="no-referrer"
-              srcDoc={html}
-              className="absolute top-0 left-0 block max-w-none origin-top-left border-0 bg-card"
-              style={{
-                width,
-                height: height / scale,
-                transform: `scale(${scale})`,
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
+      <EditableDesignFrame
+        html={html}
+        width={width}
+        height={height}
+        scale={scale}
+        workbench={workbench}
+        waiting={picture.loading || !size.width}
+        editing={editActive}
+        target={target}
+        onTarget={onTarget}
+        onReady={setFrameReady}
+        measure={measure}
+      />
     </div>
   );
 }

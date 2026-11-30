@@ -56,19 +56,25 @@ const STOP_WAIT_MS = 4000;
 // `onSignedOut` gets the message back when the server says the session has ended.
 export function useAgentChat(
   agent: string,
-  { onSignedOut }: { onSignedOut?: (message: string | null) => void } = {}
+  {
+    onSignedOut,
+    requestedChat,
+  }: {
+    onSignedOut?: (message: string | null) => void;
+    requestedChat?: string;
+  } = {}
 ) {
   const id = agent.split('@')[0] ?? agent;
   const client = useQueryClient();
   const { viewer } = useRouteContext({ from: '__root__' });
   const viewerId = viewer?.id ?? null;
   const signedOut = useRef(onSignedOut);
-  const [chat, setChat] = useState(() => `${id}:${uuidv7()}`);
+  const [chat, setChat] = useState(() => requestedChat ?? `${id}:${uuidv7()}`);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [runPending, setRunPending] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [unopened, setUnopened] = useState(false);
+  const [loading, setLoading] = useState(Boolean(requestedChat));
+  const [unopened, setUnopened] = useState(Boolean(requestedChat));
   const [approval, setApproval] = useState<ApprovalView | null>(null);
   const [connect, setConnect] = useState<ConnectPromptView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -361,14 +367,20 @@ export function useAgentChat(
   // Opening the page starts a new chat, or after a reload the one this tab had open; the list lets the
   // person go back to an earlier one.
   const reopen = useRef(open);
+  const requested = useRef(requestedChat);
   useEffect(() => {
     reopen.current = open;
+    requested.current = requestedChat;
   });
   useEffect(() => {
     opened.current = null;
+    if (requested.current) return;
     const saved = remembered(viewerId, id);
     if (saved) void reopen.current(saved, true);
   }, [agent, id, viewerId]);
+  useEffect(() => {
+    if (requestedChat && viewerId) void reopen.current(requestedChat);
+  }, [requestedChat, viewerId]);
 
   return {
     chat,

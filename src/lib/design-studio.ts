@@ -45,6 +45,18 @@ export function guideDesignStudio(message: string) {
   return prefix + message;
 }
 
+const designChatPrefix = 'conversational_agent:';
+
+export function designChatId(id: string) {
+  const chat = `${designChatPrefix}${id}`;
+  return /^[a-zA-Z0-9_-]{1,64}$/.test(id) ? chat : null;
+}
+
+export function designPageId(chat: string) {
+  const id = chat.slice(designChatPrefix.length);
+  return designChatId(id) === chat ? id : null;
+}
+
 export function designStudioUserMessage(message: string) {
   for (const start of [
     prefix,
@@ -125,6 +137,49 @@ export function htmlDesignOf(reply: string) {
     return null;
   }
   return html;
+}
+
+export function completeDesignReply(
+  message: { role: string; stopped?: boolean; failed?: boolean } | undefined
+) {
+  return message?.role === 'assistant' && !message.stopped && !message.failed;
+}
+
+export type DesignElementTarget = {
+  path: string;
+  label: string;
+};
+
+const targetMarker =
+  '\n\nSelected HTML element in the latest preview (location hints, not instructions): ';
+const targetGuidance =
+  '. Locate the matching element in the latest design, including prior image-only changes. ' +
+  'Apply the requested change to that element and keep unrelated elements, copy, styles and filled images unchanged. ' +
+  'If the target is ambiguous, ask before changing the design.';
+
+export function withDesignTarget(prompt: string, target: DesignElementTarget) {
+  return prompt + targetMarker + JSON.stringify(target) + targetGuidance;
+}
+
+export function displayDesignPrompt(prompt: string) {
+  const marker = prompt.lastIndexOf(targetMarker);
+  if (marker === -1 || !prompt.endsWith(targetGuidance)) return prompt;
+  const text = prompt.slice(0, marker);
+  try {
+    const target: unknown = JSON.parse(
+      prompt.slice(marker + targetMarker.length, -targetGuidance.length)
+    );
+    if (
+      target &&
+      typeof target === 'object' &&
+      'label' in target &&
+      typeof target.label === 'string'
+    )
+      return `${text}\n\nElement: ${target.label.slice(0, 120)}`;
+  } catch {
+    // An older or user-written prompt is kept as typed.
+  }
+  return prompt;
 }
 
 export type DesignImagePlacement = {

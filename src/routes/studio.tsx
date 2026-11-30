@@ -1,6 +1,13 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useMatch,
+} from '@tanstack/react-router';
 import { cn } from 'cn';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
@@ -30,7 +37,14 @@ import { WorkspaceFrame } from '@/components/workspace-frame';
 import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
 import { formats, promptLimit } from '@/lib/design';
 import type { DesignIdea } from '@/lib/design-ideas';
-import { htmlDesignOf, isDesignImageReply } from '@/lib/design-studio';
+import {
+  designChatId,
+  designPageId,
+  htmlDesignOf,
+  isDesignImageReply,
+  withDesignTarget,
+  type DesignElementTarget,
+} from '@/lib/design-studio';
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
 
 export const Route = createFileRoute('/studio')({
@@ -64,18 +78,69 @@ function DesignStudio() {
 }
 
 function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
+  const navigate = Route.useNavigate();
+  const match = useMatch({
+    from: '/studio/design/$designId',
+    shouldThrow: false,
+  });
+  const designId = match?.params.designId;
+  const requestedChat = designId
+    ? (designChatId(designId) ?? undefined)
+    : undefined;
+  const workbench = Boolean(requestedChat);
+  const lastOpened = useRef<string | null>(null);
+  const seenRoute = useRef<string | undefined>(undefined);
+  const [currentDesign, setCurrentDesign] = useState<string | null>(null);
+  const [target, setTarget] = useState<{
+    chatId: string;
+    element: DesignElementTarget;
+  } | null>(null);
   const composer = useRef<HTMLDivElement>(null);
   const confirmedIdea = useRef(false);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
   const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
   const [usedIdea, setUsedIdea] = useState('');
-  const history = useCapabilityJobs(signedIn ? 'text_to_image@2' : null);
+  const history = useCapabilityJobs(
+    signedIn && !workbench ? 'text_to_image@2' : null
+  );
   const runs = history.data ?? [];
   const legacy =
     runs.find((run) => run.status === 'pending') ??
     runs.find((run) => run.status === 'done');
 
   useEffect(restoreSignInDraft, []);
+
+  const onCanvasState = useCallback(
+    (chatId: string, hasDesign: boolean, loading: boolean) => {
+      const pageId = hasDesign ? designPageId(chatId) : null;
+      if (!requestedChat) seenRoute.current = undefined;
+      if (requestedChat === chatId) seenRoute.current = chatId;
+      if (loading) return;
+      // A fresh URL is authoritative until the chat has switched to it. After
+      // that, History and New chat drive the URL without remounting the thread.
+      if (
+        requestedChat &&
+        requestedChat !== chatId &&
+        seenRoute.current !== requestedChat
+      )
+        return;
+      setCurrentDesign(pageId);
+      if (requestedChat === chatId) {
+        lastOpened.current = chatId;
+      } else if (pageId && lastOpened.current !== chatId) {
+        lastOpened.current = chatId;
+        void navigate({
+          to: '/studio/design/$designId',
+          params: { designId: pageId },
+          replace: Boolean(requestedChat),
+        });
+      } else if (requestedChat && !pageId) {
+        lastOpened.current = null;
+        void navigate({ to: '/studio', replace: true });
+      }
+    },
+    [navigate, requestedChat]
+  );
 
   function applyIdea(idea: DesignIdea) {
     setPrompt(idea.prompt);
@@ -100,19 +165,52 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
   }
 
   return (
-    <WorkspaceFrame>
+    <WorkspaceFrame workbench={workbench}>
       <Reveal className="flex flex-col">
-        <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
-          Design studio
-        </h1>
-        <div ref={composer}>
+        {workbench ? (
+          <div className="mb-2 flex min-h-10 items-center gap-3">
+            <Link
+              to="/studio"
+              onClick={() => setTarget(null)}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              <ArrowLeft data-icon="inline-start" />
+              Studio
+            </Link>
+            <h1 className="text-sm font-medium">Design workspace</h1>
+            <a
+              href="#revision-prompt"
+              onClick={(event) => {
+                const input = focusPrompt();
+                if (!input) return;
+                event.preventDefault();
+                input.focus();
+              }}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'sm' }),
+                'ml-auto lg:hidden'
+              )}
+            >
+              Prompt
+            </a>
+          </div>
+        ) : (
+          <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
+            Design studio
+          </h1>
+        )}
+        <div key="prompt" ref={composer}>
           <AgentChat
             agent="conversational_agent@14"
             layout="page"
             chats="menu"
             title="Sightline design prompt"
             manage="/settings"
-            placeholder="Describe one screen. Who’s it for, and what should they be able to do?"
+            placeholder={
+              workbench
+                ? 'Describe what you want to change…'
+                : 'Describe one screen. Who’s it for, and what should they be able to do?'
+            }
             signIn={(flow) => (
               <AuthFlow
                 {...flow}
@@ -133,7 +231,33 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 setUsedIdea('');
               },
               maxLength: promptLimit,
-              prepare: (text) => `Target viewport: ${format}.\n\n${text}`,
+              requestedChat,
+              workbench,
+              targetLabel:
+                workbench && target?.chatId === requestedChat
+                  ? target?.element.label
+                  : undefined,
+              onOpenChat: (chatId) => {
+                setTarget(null);
+                if (chatId === requestedChat) return;
+                if (
+                  !workbench &&
+                  currentDesign &&
+                  designPageId(chatId) === currentDesign
+                )
+                  void navigate({
+                    to: '/studio/design/$designId',
+                    params: { designId: currentDesign },
+                  });
+                else lastOpened.current = null;
+              },
+              prepare: (text, chatId) => {
+                if (workbench && target && target.chatId === chatId) {
+                  setTarget(null);
+                  return withDesignTarget(text, target.element);
+                }
+                return `Target viewport: ${format}.\n\n${text}`;
+              },
               options: (
                 <Select
                   items={formats}
@@ -172,30 +296,45 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 return null;
               },
               canvas: ({ chatId, ...state }) => (
-                <HtmlDesignCanvas key={chatId} {...state} />
+                <HtmlDesignCanvas
+                  key={chatId}
+                  {...state}
+                  chatId={chatId}
+                  workbench={workbench}
+                  target={target?.chatId === chatId ? target.element : null}
+                  onTarget={(element) =>
+                    setTarget(element ? { chatId, element } : null)
+                  }
+                  onCanvasState={onCanvasState}
+                  openId={!workbench ? currentDesign : null}
+                />
               ),
             }}
           />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <a
-            href="#inspiration-gallery"
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'lg' }),
-              'bg-card'
-            )}
-          >
-            Browse inspiration
-          </a>
-          <p role="status" className="text-sm text-muted-foreground">
-            {usedIdea ? `Idea loaded: ${usedIdea}` : ''}
-          </p>
-        </div>
+        {!workbench ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a
+              href="#inspiration-gallery"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'lg' }),
+                'bg-card'
+              )}
+            >
+              Browse inspiration
+            </a>
+            <p role="status" className="text-sm text-muted-foreground">
+              {usedIdea ? `Idea loaded: ${usedIdea}` : ''}
+            </p>
+          </div>
+        ) : null}
       </Reveal>
-      <div className="mt-8 sm:mt-12">
-        <InspirationGallery onUse={useIdea} />
-      </div>
-      {legacy || history.isError ? (
+      {!workbench ? (
+        <div className="mt-8 sm:mt-12">
+          <InspirationGallery onUse={useIdea} />
+        </div>
+      ) : null}
+      {!workbench && (legacy || history.isError) ? (
         <div className="mt-8 max-w-2xl sm:mt-12">
           <DesignCanvas
             current={legacy}
@@ -245,6 +384,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Outlet />
     </WorkspaceFrame>
   );
 }
