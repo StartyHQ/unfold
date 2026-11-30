@@ -277,7 +277,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         event.preventDefault();
         if (
           element instanceof Element &&
-          element.closest('#design-conversation')
+          element.closest('.sight-workbench-chat')
         )
           composer.current
             ?.querySelector<HTMLButtonElement>(
@@ -521,7 +521,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   <p>Ctrl / ⌘ + Enter · Send prompt</p>
                   <p>Shift + 1 · Fit canvas</p>
                   <p>V · Open prototype</p>
-                  <p>H · Toggle conversation</p>
+                  <p>H · Toggle chat</p>
                   <p>Esc · Close preview or clear target</p>
                   <PrivacyChoices className="text-xs text-muted-foreground hover:underline" />
                 </PopoverContent>
