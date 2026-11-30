@@ -580,8 +580,9 @@ function PageChat({
   const composer = (
     <form
       className={cn(
-        'flex flex-col rounded-3xl bg-card shadow-xs ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
-        { 'shadow-sight-surface': Boolean(studio) }
+        'flex flex-col rounded-3xl ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
+        studio?.workbench ? 'bg-transparent' : 'bg-card shadow-xs',
+        { 'shadow-sight-surface': Boolean(studio) && !studio?.workbench }
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -665,7 +666,8 @@ function PageChat({
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
         side ? 'h-svh bg-background' : studio ? 'min-h-72' : 'h-full',
-        studio?.workbench && 'rounded-xl border border-sky-line bg-card px-2',
+        studio?.workbench &&
+          'rounded-xl border border-foreground/10 px-2 lg:col-start-1 lg:row-start-1',
         className
       )}
     >
@@ -1046,7 +1048,13 @@ function PageChat({
   );
   if (!studio) return conversation;
   const canvas = (
-    <div key="canvas" className="min-h-0 min-w-0">
+    <div
+      key="canvas"
+      className={cn(
+        'min-h-0 min-w-0',
+        studio.workbench && 'lg:col-start-2 lg:row-start-1'
+      )}
+    >
       {studio.canvas({
         chatId: chat.chat,
         messages: chat.messages,
@@ -1063,7 +1071,7 @@ function PageChat({
       className={cn(
         'grid min-w-0 gap-4',
         studio.workbench
-          ? 'items-stretch lg:h-[max(42rem,calc(100svh-10.5rem))] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,27%)] lg:grid-rows-[minmax(0,1fr)]'
+          ? 'items-stretch lg:h-[max(42rem,calc(100svh-10.5rem))] lg:grid-cols-[minmax(20rem,27%)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:[reading-flow:grid-rows]'
           : 'items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
       )}
     >

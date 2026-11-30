@@ -1,6 +1,6 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly, Link } from '@tanstack/react-router';
-import { Monitor, MousePointer2, Smartphone } from 'lucide-react';
+import { Minus, Monitor, MousePointer2, Plus, Smartphone } from 'lucide-react';
 import { cn } from 'cn';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -37,6 +37,7 @@ import {
 } from '@/lib/static-design-document';
 
 type Viewport = 'desktop' | 'mobile';
+const zoomStops = [25, 33, 50, 67, 75, 100, 125, 150, 200];
 
 export function HtmlDesignCanvas({
   messages,
@@ -261,6 +262,7 @@ function HtmlPreview({
   onTarget: (target: DesignElementTarget | null) => void;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
+  const [zoom, setZoom] = useState<number | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -295,10 +297,17 @@ function HtmlPreview({
     return staticDesignDocument(input, loaded);
   }, [prepared, picture.data, source, edits, images]);
   const width = viewport === 'desktop' ? 1024 : 375;
-  const scale = Math.min(1, (size.width || width) / width);
+  const fitScale = Math.min(1, (size.width || width) / width);
+  const scale = workbench && zoom !== null ? zoom / 100 : fitScale;
+  const percent = Math.round(scale * 100);
+  const zoomOut = zoomStops.findLast((stop) => stop < percent);
+  const zoomIn = zoomStops.find((stop) => stop > percent);
   const height = workbench
     ? Math.max(360, size.height)
     : Math.max(300, Math.min(520, size.width * 0.8));
+  // Keep the design's responsive viewport and export dimensions independent of zoom.
+  const viewportHeight = height / fitScale;
+  const waiting = picture.loading || !size.width;
   const editActive = workbench && canEdit && !picture.loading && editing;
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -314,6 +323,7 @@ function HtmlPreview({
   }, []);
 
   function showViewport(next: Viewport) {
+    if (next !== viewport) setZoom(null);
     setViewport(next);
     setEditing(false);
     onTarget(null);
@@ -322,36 +332,84 @@ function HtmlPreview({
   return (
     <div
       className={cn(
-        'rounded-xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3',
-        workbench && 'flex min-h-0 flex-1 flex-col'
+        'rounded-xl border p-2 sm:p-3',
+        workbench
+          ? 'flex min-h-0 flex-1 flex-col border-foreground/10'
+          : 'border-sky-line bg-card shadow-sight-surface'
       )}
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="flex items-center gap-1"
-          role="group"
-          aria-label="Preview width"
-        >
-          <Button
-            variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            aria-label="Wide preview"
-            aria-pressed={viewport === 'desktop'}
-            onClick={() => showViewport('desktop')}
+      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div
+            className="flex items-center gap-1"
+            role="group"
+            aria-label="Preview width"
           >
-            <Monitor aria-hidden="true" />
-          </Button>
-          <Button
-            variant={viewport === 'mobile' ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            aria-label="Phone preview"
-            aria-pressed={viewport === 'mobile'}
-            onClick={() => showViewport('mobile')}
-          >
-            <Smartphone aria-hidden="true" />
-          </Button>
+            <Button
+              variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              aria-label="Wide preview"
+              aria-pressed={viewport === 'desktop'}
+              onClick={() => showViewport('desktop')}
+            >
+              <Monitor aria-hidden="true" />
+            </Button>
+            <Button
+              variant={viewport === 'mobile' ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              aria-label="Phone preview"
+              aria-pressed={viewport === 'mobile'}
+              onClick={() => showViewport('mobile')}
+            >
+              <Smartphone aria-hidden="true" />
+            </Button>
+          </div>
+          {workbench ? (
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-label="Design zoom"
+            >
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Zoom out"
+                disabled={waiting || zoomOut === undefined}
+                focusableWhenDisabled={!waiting}
+                onClick={() => setZoom(zoomOut ?? null)}
+              >
+                <Minus aria-hidden="true" />
+              </Button>
+              <output
+                aria-label="Zoom level"
+                className="min-w-9 text-center text-xs font-medium tabular-nums"
+              >
+                {percent}%
+              </output>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Zoom in"
+                disabled={waiting || zoomIn === undefined}
+                focusableWhenDisabled={!waiting}
+                onClick={() => setZoom(zoomIn ?? null)}
+              >
+                <Plus aria-hidden="true" />
+              </Button>
+              <Button
+                variant={zoom === null ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-label="Fit design to canvas"
+                aria-pressed={zoom === null}
+                disabled={waiting}
+                onClick={() => setZoom(null)}
+              >
+                Fit
+              </Button>
+            </div>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className={cn('flex items-center gap-2', workbench && 'ml-auto')}>
           {workbench && frameReady && canEdit && !picture.loading ? (
             <Button
               size="sm"
@@ -367,7 +425,7 @@ function HtmlPreview({
             </Button>
           ) : null}
           <DesignExportMenu
-            design={{ html, width, viewportHeight: Math.ceil(height / scale) }}
+            design={{ html, width, viewportHeight: Math.ceil(viewportHeight) }}
             loading={picture.loading}
           />
         </div>
@@ -399,10 +457,11 @@ function HtmlPreview({
       <EditableDesignFrame
         html={html}
         width={width}
-        height={height}
+        viewportHeight={viewportHeight}
         scale={scale}
         workbench={workbench}
-        waiting={picture.loading || !size.width}
+        scrollable={workbench && scale > fitScale}
+        waiting={waiting}
         editing={editActive}
         target={target}
         onTarget={onTarget}

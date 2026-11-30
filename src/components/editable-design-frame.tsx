@@ -69,9 +69,10 @@ function choices(doc: Document) {
 export function EditableDesignFrame({
   html,
   width,
-  height,
+  viewportHeight,
   scale,
   workbench,
+  scrollable,
   waiting,
   editing,
   target,
@@ -81,9 +82,10 @@ export function EditableDesignFrame({
 }: {
   html: string;
   width: number;
-  height: number;
+  viewportHeight: number;
   scale: number;
   workbench: boolean;
+  scrollable: boolean;
   waiting: boolean;
   editing: boolean;
   target: DesignElementTarget | null;
@@ -147,7 +149,7 @@ export function EditableDesignFrame({
   return (
     <>
       {editing && doc ? (
-        <div className="mb-2 grid shrink-0 gap-2 rounded-lg bg-muted p-2 text-sm sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-center">
+        <div className="mb-2 grid shrink-0 gap-2 rounded-lg border border-foreground/10 p-2 text-sm sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-center">
           <Select
             items={list}
             value={position ?? null}
@@ -185,54 +187,65 @@ export function EditableDesignFrame({
       <div
         ref={measure}
         className={cn(
-          'overflow-hidden rounded-lg bg-muted',
-          workbench && 'relative min-h-90 grow'
+          'overflow-hidden rounded-lg',
+          workbench ? 'relative min-h-90 grow' : 'bg-muted'
         )}
       >
         <div
-          className={cn(
-            'mx-auto max-w-full',
-            workbench ? 'absolute inset-0' : 'relative'
-          )}
-          style={{ width: width * scale, height }}
+          className={
+            workbench
+              ? 'absolute inset-0 overflow-auto focus-visible:inset-ring-2 focus-visible:inset-ring-ring'
+              : 'contents'
+          }
+          role={scrollable ? 'region' : undefined}
+          aria-label={scrollable ? 'Scroll zoomed design' : undefined}
+          tabIndex={scrollable ? 0 : undefined}
         >
-          {waiting ? (
-            <Skeleton className="size-full" />
-          ) : (
-            <iframe
-              key={workbench ? 'editor' : 'preview'}
-              title="Generated HTML design preview"
-              // The editable frame is readable by its parent, but cannot run
-              // scripts, submit forms, navigate the top page or load remote content.
-              sandbox={workbench ? 'allow-same-origin' : ''}
-              referrerPolicy="no-referrer"
-              srcDoc={html}
-              onLoad={(event) => {
-                const doc = workbench
-                  ? event.currentTarget.contentDocument
-                  : null;
-                if (doc?.URL === 'about:srcdoc' && doc.body) {
-                  const elements = choices(doc);
-                  setSheet({ doc, html });
-                  setItems(elements);
-                  onReady(elements.length > 0);
-                } else {
-                  setSheet(null);
-                  setItems([]);
-                  onReady(false);
-                }
-              }}
-              className={cn(
-                'absolute top-0 left-0 block max-w-none origin-top-left border-0 bg-card',
-                editing && 'cursor-crosshair'
-              )}
-              style={{
-                width,
-                height: height / scale,
-                transform: `scale(${scale})`,
-              }}
-            />
-          )}
+          <div
+            className={cn(
+              'relative mx-auto',
+              workbench ? 'overflow-hidden' : 'max-w-full'
+            )}
+            style={{ width: width * scale, height: viewportHeight * scale }}
+          >
+            {waiting ? (
+              <Skeleton className="size-full" />
+            ) : (
+              <iframe
+                key={workbench ? 'editor' : 'preview'}
+                title="Generated HTML design preview"
+                // The editable frame is readable by its parent, but cannot run
+                // scripts, submit forms, navigate the top page or load remote content.
+                sandbox={workbench ? 'allow-same-origin' : ''}
+                referrerPolicy="no-referrer"
+                srcDoc={html}
+                onLoad={(event) => {
+                  const doc = workbench
+                    ? event.currentTarget.contentDocument
+                    : null;
+                  if (doc?.URL === 'about:srcdoc' && doc.body) {
+                    const elements = choices(doc);
+                    setSheet({ doc, html });
+                    setItems(elements);
+                    onReady(elements.length > 0);
+                  } else {
+                    setSheet(null);
+                    setItems([]);
+                    onReady(false);
+                  }
+                }}
+                className={cn(
+                  'absolute top-0 left-0 block max-w-none origin-top-left border-0 bg-card',
+                  editing && 'cursor-crosshair'
+                )}
+                style={{
+                  width,
+                  height: viewportHeight,
+                  transform: `scale(${scale})`,
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
     </>
