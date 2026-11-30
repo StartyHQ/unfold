@@ -128,6 +128,7 @@ export type AgentChatProps = {
     requestedChat?: string;
     workbench?: boolean;
     targetLabel?: string;
+    clearTarget?: () => void;
     onOpenChat?: (chatId: string) => void;
     assistantStatus: (message: ChatMessage, writing: boolean) => string | null;
     canvas: (state: {
@@ -581,7 +582,9 @@ function PageChat({
     <form
       className={cn(
         'flex flex-col rounded-3xl ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
-        studio?.workbench ? 'bg-transparent' : 'bg-card shadow-xs',
+        studio?.workbench
+          ? 'bg-card shadow-sight-surface focus-within:ring-ring'
+          : 'bg-card shadow-xs',
         { 'shadow-sight-surface': Boolean(studio) && !studio?.workbench }
       )}
       onSubmit={(e) => {
@@ -590,15 +593,42 @@ function PageChat({
       }}
     >
       <AttachedFiles attachments={attachments} className="px-3 pt-3" />
+      {studio?.targetLabel ? (
+        <div className="px-3 pt-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="max-w-full"
+            aria-label={`Clear selected element: ${studio.targetLabel}`}
+            title={studio.targetLabel}
+            onClick={() => {
+              studio.clearTarget?.();
+              input.current?.focus();
+            }}
+          >
+            <span className="truncate" id="revision-prompt-context">
+              {studio.targetLabel}
+            </span>
+            <span aria-hidden="true">×</span>
+          </Button>
+        </div>
+      ) : null}
       <textarea
         ref={input}
         value={draft}
         rows={1}
         placeholder={
-          chat.approval ? 'Approve or decline above first' : placeholder
+          chat.approval
+            ? 'Approve or decline above first'
+            : studio?.targetLabel
+              ? 'What should change here?'
+              : placeholder
         }
         id={studio?.workbench ? 'revision-prompt' : undefined}
         aria-label={studio ? 'Design prompt' : 'Message'}
+        aria-describedby={
+          studio?.targetLabel ? 'revision-prompt-context' : undefined
+        }
         maxLength={studio?.maxLength}
         disabled={chat.approval !== null}
         enterKeyHint="send"
@@ -1000,11 +1030,6 @@ function PageChat({
             <ScrollToBottom onClick={toBottom} input={input} />
           ) : null}
           <div className="flex flex-col gap-2">
-            {studio?.targetLabel ? (
-              <p className="truncate px-1 text-xs font-medium text-primary">
-                Editing: {studio.targetLabel}
-              </p>
-            ) : null}
             {composer}
             <p
               className={cn(

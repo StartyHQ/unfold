@@ -237,6 +237,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 workbench && target?.chatId === requestedChat
                   ? target?.element.label
                   : undefined,
+              clearTarget: () => setTarget(null),
               onOpenChat: (chatId) => {
                 setTarget(null);
                 if (chatId === requestedChat) return;

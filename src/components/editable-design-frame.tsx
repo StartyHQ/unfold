@@ -149,7 +149,7 @@ export function EditableDesignFrame({
   return (
     <>
       {editing && doc ? (
-        <div className="mb-2 grid shrink-0 gap-2 rounded-lg border border-foreground/10 p-2 text-sm sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-center">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-1">
           <Select
             items={list}
             value={position ?? null}
@@ -165,9 +165,9 @@ export function EditableDesignFrame({
             <SelectTrigger
               aria-label="Select an HTML element"
               size="sm"
-              className="w-full min-w-0"
+              className="bg-card"
             >
-              <SelectValue placeholder="Select an HTML element" />
+              <SelectValue>{() => 'Choose element'}</SelectValue>
             </SelectTrigger>
             <SelectContent className="max-w-[min(24rem,calc(100vw-2rem))]">
               {list.map(({ value, label }) => (
@@ -177,11 +177,11 @@ export function EditableDesignFrame({
               ))}
             </SelectContent>
           </Select>
-          <p role="status" className="text-xs text-muted-foreground">
-            {target
-              ? 'Describe the change in the prompt. Sightline will make a new version.'
-              : 'Click an element in the preview or choose one here.'}
-          </p>
+          {!target ? (
+            <p className="text-xs text-muted-foreground">
+              Or click an element in the preview.
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div

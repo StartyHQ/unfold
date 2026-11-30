@@ -8,6 +8,8 @@ import {
   openChat,
   stopAgentTurn,
 } from '@/lib/capabilities.server';
+import { deleteBoard } from '@/lib/design-board.server';
+import { designPageId } from '@/lib/design-studio';
 
 // The signed-in person's chats with an AI agent (<AgentChat> uses these): theirs only, from the session.
 const agent = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
@@ -47,6 +49,7 @@ export const forgetChat = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await deleteChat(data.chat, { userId: user.id });
+    if (designPageId(data.chat)) await deleteBoard(user.id, data.chat);
     return { deleted: true };
   });
 

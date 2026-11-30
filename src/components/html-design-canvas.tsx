@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EditableDesignFrame } from '@/components/editable-design-frame';
 import { DesignWait } from '@/components/design-wait';
 import { DesignExportMenu } from '@/components/design-export-menu';
+import { DesignImageBoard } from '@/components/design-image-board';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatMessage } from '@/hooks/use-agent-chat';
+import { boardImages } from '@/lib/design-board';
 import {
   designImageUrls,
   loadDesignImage,
@@ -64,6 +66,7 @@ export function HtmlDesignCanvas({
   onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
   openId: string | null;
 }) {
+  const [boardOpen, setBoardOpen] = useState(false);
   const [selection, setSelection] = useState<{
     value: string;
     latest: string;
@@ -130,6 +133,14 @@ export function HtmlDesignCanvas({
     value: id,
     label: `Version ${i + 1}`,
   }));
+  const assets = useMemo(
+    () =>
+      workbench
+        ? boardImages(writing ? messages.slice(0, -1) : messages)
+        : new Map<string, string>(),
+    [workbench, messages, writing]
+  );
+  const showBoard = workbench && boardOpen;
 
   return (
     <section
@@ -149,28 +160,39 @@ export function HtmlDesignCanvas({
             Open design
           </Link>
         ) : null}
-        {chosen && latest && items.length > 1 ? (
-          <Select
-            items={items}
-            value={chosen.id}
-            onValueChange={(value) => {
-              if (!value) return;
-              onTarget(null);
-              setSelection({ value, latest: latest.id });
-            }}
-          >
-            <SelectTrigger aria-label="Design version" size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[...items].reverse().map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {chosen && latest && items.length > 1 && !showBoard ? (
+            <Select
+              items={items}
+              value={chosen.id}
+              onValueChange={(value) => {
+                if (!value) return;
+                onTarget(null);
+                setSelection({ value, latest: latest.id });
+              }}
+            >
+              <SelectTrigger aria-label="Design version" size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...items].reverse().map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {workbench && chosen ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setBoardOpen(!showBoard)}
+            >
+              {showBoard ? 'Back to design' : 'Image board'}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {pending && !chosen ? (
         <div className="grid min-h-64 place-items-center px-3 py-5 text-center">
@@ -195,17 +217,35 @@ export function HtmlDesignCanvas({
         <ClientOnly
           fallback={<Skeleton className="h-80 w-full rounded-2xl bg-card/70" />}
         >
-          <HtmlPreview
-            key={`${chosen.id}:${chosen.viewport}`}
-            source={chosen.html}
-            initialViewport={chosen.viewport}
-            images={chosen.images}
-            edits={chosen.edits}
-            workbench={workbench}
-            canEdit={chosen.id === latest?.id && !writing && !pending}
-            target={target}
-            onTarget={onTarget}
-          />
+          <div
+            className={cn(
+              'min-w-0',
+              workbench && 'relative flex min-h-0 flex-1 flex-col'
+            )}
+          >
+            <div
+              inert={showBoard}
+              className={cn(
+                workbench && 'flex min-h-0 flex-1 flex-col',
+                showBoard && 'invisible absolute inset-0'
+              )}
+            >
+              <HtmlPreview
+                key={`${chosen.id}:${chosen.viewport}`}
+                source={chosen.html}
+                initialViewport={chosen.viewport}
+                images={chosen.images}
+                edits={chosen.edits}
+                workbench={workbench}
+                canEdit={chosen.id === latest?.id && !writing && !pending}
+                target={target}
+                onTarget={onTarget}
+              />
+            </div>
+            {showBoard ? (
+              <DesignImageBoard chatId={chatId} assets={assets} />
+            ) : null}
+          </div>
         </ClientOnly>
       ) : !pending && loading ? (
         <Skeleton className="h-64 w-full rounded-2xl bg-card/70" />
