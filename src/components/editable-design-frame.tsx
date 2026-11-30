@@ -1,6 +1,7 @@
 import { cn } from 'cn';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
+import type { SheetSurfaceDrag } from '@/components/design-workspace-canvas';
 import {
   Select,
   SelectContent,
@@ -74,6 +75,7 @@ export function EditableDesignFrame({
   workbench,
   waiting,
   editing,
+  surfaceDrag,
   target,
   onTarget,
   onReady,
@@ -86,6 +88,7 @@ export function EditableDesignFrame({
   workbench: boolean;
   waiting: boolean;
   editing: boolean;
+  surfaceDrag?: SheetSurfaceDrag;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
   onReady: (ready: boolean) => void;
@@ -97,6 +100,83 @@ export function EditableDesignFrame({
   const [items, setItems] = useState<ReturnType<typeof choices>>([]);
   const doc = workbench && !waiting && sheet?.html === html ? sheet.doc : null;
   const position = target?.path;
+  const canDragSurface = !!surfaceDrag && !editing;
+  const dragSheet = useEffectEvent(
+    (phase: Exclude<keyof SheetSurfaceDrag, 'select'>, event: PointerEvent) =>
+      // Frame-relative coordinates drift as the scaled sheet follows the mouse.
+      surfaceDrag?.[phase]({
+        pointerId: event.pointerId,
+        isPrimary: event.isPrimary,
+        button: event.button,
+        clientX: event.screenX,
+        clientY: event.screenY,
+      })
+  );
+  const selectSheet = useEffectEvent(() => surfaceDrag?.select());
+
+  useEffect(() => {
+    if (!doc || !canDragSurface) return;
+    const root = doc.documentElement;
+    let active: PointerEvent | null = null;
+    let suppressClick = false;
+    function down(event: PointerEvent) {
+      suppressClick = false;
+      // Wheel and touch scrolling stays native, including nested scroll areas.
+      if (event.pointerType !== 'mouse' || active) return;
+      const target = event.target as Element | null;
+      if (
+        !target?.setPointerCapture ||
+        event.clientX >= root.clientWidth ||
+        event.clientY >= root.clientHeight ||
+        !dragSheet('begin', event)
+      )
+        return;
+      active = event;
+      target.setPointerCapture(event.pointerId);
+    }
+    function move(event: PointerEvent) {
+      if (active?.pointerId === event.pointerId) dragSheet('move', event);
+    }
+    function finish(event: PointerEvent) {
+      if (active?.pointerId !== event.pointerId) return;
+      suppressClick = dragSheet('finish', event) === true;
+      active = null;
+    }
+    function cancel(event: PointerEvent) {
+      if (active?.pointerId !== event.pointerId) return;
+      dragSheet('cancel', event);
+      active = null;
+    }
+    function click(event: MouseEvent) {
+      if (suppressClick && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+      } else {
+        selectSheet();
+      }
+      suppressClick = false;
+    }
+    function select(event: Event) {
+      if (active) event.preventDefault();
+    }
+    doc.addEventListener('pointerdown', down);
+    doc.addEventListener('pointermove', move);
+    doc.addEventListener('pointerup', finish);
+    doc.addEventListener('pointercancel', cancel);
+    doc.addEventListener('lostpointercapture', cancel);
+    doc.addEventListener('click', click, true);
+    doc.addEventListener('selectstart', select);
+    return () => {
+      if (active) cancel(active);
+      doc.removeEventListener('pointerdown', down);
+      doc.removeEventListener('pointermove', move);
+      doc.removeEventListener('pointerup', finish);
+      doc.removeEventListener('pointercancel', cancel);
+      doc.removeEventListener('lostpointercapture', cancel);
+      doc.removeEventListener('click', click, true);
+      doc.removeEventListener('selectstart', select);
+    };
+  }, [canDragSurface, doc]);
 
   useEffect(() => {
     if (!editing || !doc) return;
@@ -208,6 +288,12 @@ export function EditableDesignFrame({
                     ? event.currentTarget.contentDocument
                     : null;
                   if (doc?.URL === 'about:srcdoc' && doc.body) {
+                    // Keep scrolling inside the preview at its edges without
+                    // adding workspace-only styles to the exported HTML.
+                    const scroll = doc.createElement('style');
+                    scroll.textContent =
+                      'html, body { overscroll-behavior: contain !important; }';
+                    doc.head.appendChild(scroll);
                     const elements = choices(doc);
                     setSheet({ doc, html });
                     setItems(elements);

@@ -13,7 +13,10 @@ import {
 import { EditableDesignFrame } from '@/components/editable-design-frame';
 import { DesignWait } from '@/components/design-wait';
 import { DesignExportMenu } from '@/components/design-export-menu';
-import { DesignWorkspaceCanvas } from '@/components/design-workspace-canvas';
+import {
+  DesignWorkspaceCanvas,
+  type SheetSurfaceDrag,
+} from '@/components/design-workspace-canvas';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
@@ -376,7 +379,7 @@ function HtmlPreview({
     onTarget(null);
   }
 
-  const frame = (scale: number) => (
+  const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (
     <EditableDesignFrame
       html={html}
       width={width}
@@ -385,6 +388,7 @@ function HtmlPreview({
       workbench={workbench}
       waiting={waiting}
       editing={editActive}
+      surfaceDrag={surfaceDrag}
       target={target}
       onTarget={onTarget}
       onReady={setFrameReady}
@@ -441,7 +445,7 @@ function HtmlPreview({
               aria-pressed={editActive}
               title={
                 editActive
-                  ? 'Return to moving the design sheet'
+                  ? 'Finish picking HTML elements'
                   : 'Pick an HTML element for a revision'
               }
               onClick={() => {

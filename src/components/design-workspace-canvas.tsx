@@ -176,6 +176,19 @@ function LibraryImage({
 
 type Drag = { pointer: number; x: number; y: number; start: CanvasPoint };
 
+type DragPointer = Pick<
+  globalThis.PointerEvent,
+  'pointerId' | 'clientX' | 'clientY' | 'isPrimary' | 'button'
+>;
+
+export type SheetSurfaceDrag = {
+  select: () => void;
+  begin: (event: DragPointer) => boolean;
+  move: (event: DragPointer) => void;
+  finish: (event: DragPointer) => boolean;
+  cancel: (event: DragPointer) => void;
+};
+
 function useDragPoint(
   point: CanvasPoint,
   commit: (next: CanvasPoint) => void,
@@ -185,7 +198,7 @@ function useDragPoint(
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
   const [preview, setPreview] = useState<CanvasPoint | null>(null);
-  function getPoint(event: PointerEvent, from: Drag) {
+  function getPoint(event: DragPointer, from: Drag) {
     return canvasPosition(
       from.start.x + event.clientX - from.x,
       from.start.y + event.clientY - from.y
@@ -195,50 +208,69 @@ function useDragPoint(
     drag.current = null;
     setPreview(null);
   }
+  const surface: SheetSurfaceDrag = {
+    select() {
+      if (!disabled) start?.();
+    },
+    begin(event) {
+      if (disabled || !event.isPrimary || event.button !== 0 || drag.current)
+        return false;
+      dragged.current = false;
+      start?.();
+      drag.current = {
+        pointer: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        start: point,
+      };
+      return true;
+    },
+    move(event) {
+      const from = drag.current;
+      if (
+        from?.pointer === event.pointerId &&
+        (dragged.current ||
+          Math.hypot(event.clientX - from.x, event.clientY - from.y) >= 4)
+      ) {
+        dragged.current = true;
+        setPreview(getPoint(event, from));
+      }
+    },
+    finish(event) {
+      const from = drag.current;
+      if (from?.pointer !== event.pointerId) return false;
+      clear();
+      if (
+        !dragged.current &&
+        Math.hypot(event.clientX - from.x, event.clientY - from.y) < 4
+      )
+        return false;
+      dragged.current = true;
+      const next = getPoint(event, from);
+      if (next.x !== point.x || next.y !== point.y) commit(next);
+      return true;
+    },
+    cancel(event) {
+      if (drag.current?.pointer === event.pointerId) clear();
+    },
+  };
   return {
     position: preview ?? point,
+    surface,
     click(event: MouseEvent, action: () => void) {
       if (event.detail === 0 || !dragged.current) action();
       dragged.current = false;
     },
     handlers: {
       onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-        if (disabled || !event.isPrimary || event.button !== 0) return;
-        dragged.current = false;
-        start?.();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = {
-          pointer: event.pointerId,
-          x: event.clientX,
-          y: event.clientY,
-          start: point,
-        };
+        if (surface.begin(event))
+          event.currentTarget.setPointerCapture(event.pointerId);
       },
-      onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-        const from = drag.current;
-        if (
-          from?.pointer === event.pointerId &&
-          (dragged.current ||
-            Math.hypot(event.clientX - from.x, event.clientY - from.y) >= 4)
-        ) {
-          dragged.current = true;
-          setPreview(getPoint(event, from));
-        }
-      },
+      onPointerMove: surface.move,
       onPointerUp(event: PointerEvent<HTMLButtonElement>) {
-        const from = drag.current;
-        if (from?.pointer !== event.pointerId) return;
-        clear();
-        if (
-          !dragged.current &&
-          Math.hypot(event.clientX - from.x, event.clientY - from.y) < 4
-        )
-          return;
-        dragged.current = true;
-        const next = getPoint(event, from);
-        if (next.x !== point.x || next.y !== point.y) commit(next);
+        surface.finish(event);
       },
-      onLostPointerCapture: clear,
+      onLostPointerCapture: surface.cancel,
       onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
         const delta = directions[event.key];
         if (!delta || disabled) return;
@@ -324,7 +356,7 @@ export function DesignWorkspaceCanvas({
   measure: (node: HTMLDivElement | null) => void | (() => void);
   viewportWidth: number;
   fitScale: number;
-  renderSheet: (scale: number) => ReactNode;
+  renderSheet: (scale: number, surface?: SheetSurfaceDrag) => ReactNode;
   sheetTop: number;
   editing: boolean;
   waiting: boolean;
@@ -549,28 +581,13 @@ export function DesignWorkspaceCanvas({
               <GripHorizontal className="size-4" /> Design
             </button>
             <div
-              inert={!editing}
               className={cn('shadow-sight-surface', {
-                'pointer-events-auto': editing && !libraryDrag,
+                'pointer-events-auto': !libraryDrag,
                 'ring-2 ring-primary': sheetSelected,
               })}
             >
-              {renderSheet(sheetScale)}
+              {renderSheet(sheetScale, move.surface)}
             </div>
-            {!editing && !libraryDrag ? (
-              <button
-                type="button"
-                aria-label="Select or drag to move design sheet"
-                aria-pressed={sheetSelected}
-                aria-disabled={busy}
-                title="Drag to move only the design sheet. Drag the background to pan."
-                className="pointer-events-auto absolute inset-0 cursor-grab touch-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring active:cursor-grabbing"
-                onClick={(event) =>
-                  move.click(event, () => setSelected('sheet'))
-                }
-                {...move.handlers}
-              />
-            ) : null}
           </div>
           {items.map((item) => (
             <ImageTile
