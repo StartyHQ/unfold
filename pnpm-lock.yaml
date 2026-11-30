@@ -79,6 +79,9 @@ importers:
       embla-carousel-react:
         specifier: 8.6.0
         version: 8.6.0(react@19.3.0)
+      html2canvas-pro:
+        specifier: 2.6.6
+        version: 2.6.6
       input-otp:
         specifier: 1.5.0
         version: 1.5.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -4475,6 +4478,10 @@ packages:
 
   html-void-elements@3.0.0:
     resolution: {integrity: sha512-bEqo66MRXsUGxWHV5IP0PUiAWwoEjba4VCzg0LjFJBpchPaTfyfCKTG6bc5F8ucKec3q5y6qOdGyYTSBEvhCrg==}
+
+  html2canvas-pro@2.6.6:
+    resolution: {integrity: sha512-NW1h46+StCYjK/nw0NQknROR6SfYbOUOyK1DYODFeK6lHNZpIZp4bZYuVaBTEmG7nNcM7qmeixV4coFfrBjhMg==}
+    engines: {node: '>=24.0.0'}
 
   htmlparser2@8.0.2:
     resolution: {integrity: sha512-GYdjWKDkbRLkZ5geuHs5NY1puJ+PXwP7+fHPRz06Eirsb9ugf6d8kkXav6ADhcODhFFPMIXyxkxSuMf3D6NCFA==}
@@ -10801,6 +10808,8 @@ snapshots:
   html-url-attributes@3.0.1: {}
 
   html-void-elements@3.0.0: {}
+
+  html2canvas-pro@2.6.6: {}
 
   htmlparser2@8.0.2:
     dependencies:

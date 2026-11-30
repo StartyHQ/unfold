@@ -1,9 +1,10 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly } from '@tanstack/react-router';
-import { Download, Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 
 import { DesignWait } from '@/components/design-wait';
+import { DesignExportMenu } from '@/components/design-export-menu';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -244,17 +245,6 @@ function HtmlPreview({
     return () => observer.disconnect();
   }, []);
 
-  function download() {
-    const url = URL.createObjectURL(
-      new Blob([html], { type: 'text/html;charset=utf-8' })
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'sightline-design.html';
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   return (
     <div className="rounded-2xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -282,15 +272,10 @@ function HtmlPreview({
             <Smartphone aria-hidden="true" />
           </Button>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={download}
+        <DesignExportMenu
+          design={{ html, width, viewportHeight: Math.ceil(height / scale) }}
           loading={picture.loading}
-        >
-          <Download aria-hidden="true" />
-          Download HTML
-        </Button>
+        />
       </div>
       {picture.loading ? (
         <p role="status" className="mb-2 px-1 text-sm text-muted-foreground">
@@ -303,7 +288,7 @@ function HtmlPreview({
           <p role="status" className="text-sm text-muted-foreground">
             {prepared.missed > 0
               ? 'Some image slots are still empty. Ask to fill them again in the prompt.'
-              : 'Some images couldn’t be loaded. The download includes the images that loaded.'}
+              : 'Some images couldn’t be loaded. Exports include the images that loaded.'}
           </p>
           {picture.failed > 0 ? (
             <Button

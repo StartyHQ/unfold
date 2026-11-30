@@ -54,6 +54,7 @@
     "date-fns": "4.4.0",
     "drizzle-orm": "0.45.4",
     "embla-carousel-react": "8.6.0",
+    "html2canvas-pro": "2.6.6",
     "input-otp": "1.5.0",
     "lucide-react": "1.54.0",
     "react": "19.3.0",

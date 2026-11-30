@@ -47,6 +47,7 @@ const PREBUNDLED = [
   '@tanstack/react-form',
   'date-fns',
   '@date-fns/tz',
+  'html2canvas-pro',
   'streamdown',
 ];
 
