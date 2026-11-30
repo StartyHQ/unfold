@@ -30,7 +30,7 @@ import { WorkspaceFrame } from '@/components/workspace-frame';
 import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
 import { formats, promptLimit } from '@/lib/design';
 import type { DesignIdea } from '@/lib/design-ideas';
-import { htmlDesignOf } from '@/lib/design-studio';
+import { htmlDesignOf, isDesignImageReply } from '@/lib/design-studio';
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
 
 export const Route = createFileRoute('/studio')({
@@ -159,6 +159,10 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                   message.failed
                 )
                   return null;
+                if (isDesignImageReply(message.content))
+                  return writing
+                    ? 'Placing images in your design…'
+                    : 'See the image update in the canvas.';
                 if (writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                   return 'Writing HTML…';
                 if (!writing && htmlDesignOf(message.content))

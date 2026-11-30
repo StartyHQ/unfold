@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly } from '@tanstack/react-router';
 import { Download, Monitor, Smartphone } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -14,11 +14,21 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatMessage } from '@/hooks/use-agent-chat';
-import { designImageUrls, loadDesignImage } from '@/lib/design-image';
-import { htmlDesignOf } from '@/lib/design-studio';
 import {
-  designImageReference,
+  designImageUrls,
+  loadDesignImage,
+  type EmbeddedDesignImage,
+} from '@/lib/design-image';
+import {
+  designImagePlacements,
+  htmlDesignOf,
+  isDesignImageReply,
+} from '@/lib/design-studio';
+import {
+  designImageReferences,
+  prepareDesignImages,
   staticDesignDocument,
+  type DesignImageEdit,
 } from '@/lib/static-design-document';
 
 type Viewport = 'desktop' | 'mobile';
@@ -48,6 +58,7 @@ export function HtmlDesignCanvas({
       viewport: Viewport;
       id: string;
       images: Set<string>;
+      edits: DesignImageEdit[];
     }[] = [];
     for (const [index, message] of messages.entries()) {
       if (message.role === 'user') {
@@ -63,7 +74,21 @@ export function HtmlDesignCanvas({
         (index === messages.length - 1 && (writing || failed))
       )
         continue;
-      for (const url of designImageUrls(message.files)) images.add(url);
+      const newImages = new Set(designImageUrls(message.files));
+      for (const url of newImages) images.add(url);
+      const previous = collected.at(-1);
+      if (isDesignImageReply(message.content) && previous) {
+        collected.push({
+          ...previous,
+          id: String(index),
+          images: new Set(images),
+          edits: [
+            ...previous.edits,
+            { placements: designImagePlacements(message.content), newImages },
+          ],
+        });
+        continue;
+      }
       const html = htmlDesignOf(message.content);
       if (html)
         collected.push({
@@ -71,6 +96,7 @@ export function HtmlDesignCanvas({
           viewport,
           id: String(index),
           images: new Set(images),
+          edits: [],
         });
     }
     return collected;
@@ -129,6 +155,7 @@ export function HtmlDesignCanvas({
             source={chosen.html}
             initialViewport={chosen.viewport}
             images={chosen.images}
+            edits={chosen.edits}
           />
         </ClientOnly>
       ) : !pending && loading ? (
@@ -149,40 +176,62 @@ export function HtmlDesignCanvas({
   );
 }
 
+function combineImages(results: UseQueryResult<EmbeddedDesignImage>[]) {
+  return {
+    data: results.map(({ data }) => data ?? null),
+    loading: results.some(
+      ({ data, isPending, isFetching }) => !data && (isPending || isFetching)
+    ),
+    failed: results.filter(({ isError }) => isError).length,
+    retry: results
+      .filter(({ isError }) => isError)
+      .map(({ refetch }) => refetch),
+  };
+}
+
 function HtmlPreview({
   source,
   initialViewport,
   images,
+  edits,
 }: {
   source: string;
   initialViewport: Viewport;
   images: ReadonlySet<string>;
+  edits: readonly DesignImageEdit[];
 }) {
   const [viewport, setViewport] = useState(initialViewport);
   const [available, setAvailable] = useState(0);
-  const reference = useMemo(() => designImageReference(source), [source]);
-  const imageUrl = reference && images.has(reference) ? reference : null;
-  const image = useQuery({
-    queryKey: ['sightline-design-image', imageUrl],
-    queryFn: ({ signal }) => loadDesignImage(imageUrl ?? '', signal),
-    enabled: imageUrl !== null,
-    staleTime: Infinity,
-    gcTime: 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
+  const prepared = useMemo(() => {
+    const { input, missed } = prepareDesignImages(source, edits, images);
+    const references = designImageReferences(input);
+    const urls = references.filter((url) => images.has(url));
+    return { input, urls, missed: missed + references.length - urls.length };
+  }, [source, edits, images]);
+  const picture = useQueries({
+    queries: prepared.urls.map((url) => ({
+      queryKey: ['sightline-design-image', url],
+      queryFn: ({ signal }) => loadDesignImage(url, signal),
+      staleTime: Infinity,
+      gcTime: 60_000,
+      retry: false,
+      refetchOnWindowFocus: false,
+    })),
+    combine: combineImages,
   });
-  const loadingImage = Boolean(
-    imageUrl && !image.data && (image.isPending || image.isFetching)
-  );
-  const missingImage = reference !== null && !image.data && !loadingImage;
-  const html = useMemo(
-    () =>
-      staticDesignDocument(
-        source,
-        image.data && reference ? { ...image.data, reference } : undefined
-      ),
-    [source, image.data, reference]
-  );
+  const missingImage = prepared.missed > 0 || picture.failed > 0;
+  const html = useMemo(() => {
+    const loaded = new Map<string, EmbeddedDesignImage>();
+    prepared.urls.forEach((url, index) => {
+      const image = picture.data[index];
+      if (image) loaded.set(url, image);
+    });
+    const input =
+      loaded.size === prepared.urls.length || !edits.length
+        ? prepared.input
+        : prepareDesignImages(source, edits, images, loaded).input;
+    return staticDesignDocument(input, loaded);
+  }, [prepared, picture.data, source, edits, images]);
   const width = viewport === 'desktop' ? 1024 : 375;
   const scale = Math.min(1, (available || width) / width);
   const height = Math.max(300, Math.min(520, available * 0.8));
@@ -237,30 +286,32 @@ function HtmlPreview({
           size="sm"
           variant="outline"
           onClick={download}
-          loading={loadingImage}
+          loading={picture.loading}
         >
           <Download aria-hidden="true" />
-          {missingImage ? 'Download without image' : 'Download HTML'}
+          Download HTML
         </Button>
       </div>
-      {loadingImage ? (
+      {picture.loading ? (
         <p role="status" className="mb-2 px-1 text-sm text-muted-foreground">
-          Embedding the generated image…
+          {prepared.urls.length === 1
+            ? 'Embedding the generated image…'
+            : 'Embedding the generated images…'}
         </p>
       ) : missingImage ? (
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
           <p role="status" className="text-sm text-muted-foreground">
-            {imageUrl
-              ? 'The generated image couldn’t be loaded.'
-              : 'The design has no usable image. Ask for one again in the prompt.'}
+            {prepared.missed > 0
+              ? 'Some image slots are still empty. Ask to fill them again in the prompt.'
+              : 'Some images couldn’t be loaded. The download includes the images that loaded.'}
           </p>
-          {imageUrl ? (
+          {picture.failed > 0 ? (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void image.refetch()}
+              onClick={() => picture.retry.forEach((refetch) => void refetch())}
             >
-              Retry image
+              Retry images
             </Button>
           ) : null}
         </div>
@@ -270,7 +321,7 @@ function HtmlPreview({
           className="relative mx-auto max-w-full"
           style={{ width: width * scale, height }}
         >
-          {loadingImage ? (
+          {picture.loading ? (
             <Skeleton className="size-full" />
           ) : available > 0 ? (
             <iframe

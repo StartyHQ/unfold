@@ -3,7 +3,7 @@
     "uses": [
       {
         "where": "src/routes/studio.tsx#DesignWorkspace",
-        "for": "clarify one interface brief and generate or revise a standalone HTML design, with a generated picture from the agent’s image tool when useful",
+        "for": "clarify one interface brief and generate or revise a standalone HTML design, including filling existing image slots with images from the agent’s image tool",
         "call": "agent",
         "session": "design_prompt"
       }

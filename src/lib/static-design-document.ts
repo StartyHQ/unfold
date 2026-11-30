@@ -2,6 +2,7 @@ import {
   designImageAttribute,
   type EmbeddedDesignImage,
 } from './design-image.ts';
+import type { DesignImagePlacement } from './design-studio.ts';
 
 // An AI reply is untrusted. Parse it inertly and rebuild only presentational
 // markup. The only img we emit uses decoded bytes from an approved tool file.
@@ -29,26 +30,117 @@ const discard = new Set([
   'video',
 ]);
 
-export function designImageReference(source: string) {
+function parseDesign(source: string) {
   const input = document.createElement('template');
   input.innerHTML = source;
+  return input;
+}
+
+function imageReference(node: Element) {
   return (
-    input.content
-      .querySelector(`img[${designImageAttribute}]`)
-      ?.getAttribute(designImageAttribute) ?? null
-  );
+    node.getAttribute(designImageAttribute) ??
+    node.getAttribute('src') ??
+    ''
+  ).trim();
+}
+
+function discarded(node: Element) {
+  for (let parent: Element | null = node; parent; parent = parent.parentElement)
+    if (
+      discard.has(parent.localName) ||
+      parent.namespaceURI !== 'http://www.w3.org/1999/xhtml'
+    )
+      return true;
+  return false;
+}
+
+export function designImageReferences(input: HTMLTemplateElement) {
+  return [
+    ...new Set(
+      Array.from(input.content.querySelectorAll('img'), (node) =>
+        discarded(node) ? '' : imageReference(node)
+      ).filter(Boolean)
+    ),
+  ];
+}
+
+export type DesignImageEdit = {
+  placements: DesignImagePlacement[];
+  newImages: ReadonlySet<string>;
+};
+
+// Replay image-only replies against the last full design. A reply may fill
+// only an empty slot and only with a real file from that turn.
+export function prepareDesignImages(
+  source: string,
+  edits: readonly DesignImageEdit[],
+  approved: ReadonlySet<string>,
+  ready?: ReadonlyMap<string, EmbeddedDesignImage>
+) {
+  const input = parseDesign(source);
+  let missed = 0;
+  const used = new Set(designImageReferences(input));
+  for (const { placements, newImages } of edits) {
+    // A later attempt may successfully fill a slot an earlier turn missed.
+    // Keep feedback about the latest edit, not old failed attempts.
+    missed = placements.length ? 0 : 1;
+    for (const { selector, url, alt } of placements) {
+      if (!url || !newImages.has(url) || used.has(url)) {
+        missed++;
+        continue;
+      }
+      let slot: Element | undefined;
+      try {
+        const matches = input.content.querySelectorAll(selector);
+        if (matches.length === 1) slot = matches[0];
+      } catch {
+        // An invalid selector is an unfilled slot, not a broken preview.
+      }
+      if (!slot || discarded(slot)) {
+        missed++;
+        continue;
+      }
+      const isImage = slot.localName === 'img';
+      const emptyContainer =
+        ['div', 'span', 'figure'].includes(slot.localName) &&
+        Array.from(slot.querySelectorAll('*')).every(
+          (child) =>
+            discarded(child) ||
+            (['span', 'i'].includes(child.localName) &&
+              !child.hasAttribute('role') &&
+              !child.hasAttribute('tabindex'))
+        ) &&
+        /^(?:(?:(?:hero |product |card )?(?:image|photo|picture|illustration)(?: placeholder| slot| goes here)?|placeholder)(?: \d+)?[.!]?)?$/i.test(
+          slot.textContent?.trim() ?? ''
+        );
+      if (!(isImage ? !approved.has(imageReference(slot)) : emptyContainer)) {
+        missed++;
+        continue;
+      }
+      if (ready && !ready.has(url)) continue;
+      const img = isImage ? slot : document.createElement('img');
+      img.setAttribute(designImageAttribute, url);
+      img.setAttribute('alt', alt);
+      if (!isImage) {
+        img.setAttribute(
+          'style',
+          'display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit'
+        );
+        slot.replaceChildren(img);
+      }
+      used.add(url);
+    }
+  }
+  return { input, missed };
 }
 
 export function staticDesignDocument(
-  source: string,
-  image?: EmbeddedDesignImage & { reference: string }
+  input: HTMLTemplateElement,
+  images: ReadonlyMap<string, EmbeddedDesignImage>
 ) {
-  const input = document.createElement('template');
-  input.innerHTML = source;
   const output = document.createElement('div');
   const styles: string[] = [];
   let title = 'Sightline design';
-  let imagePlaced = false;
 
   function copy(node: Node, parent: Node) {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -71,13 +163,8 @@ export function staticDesignDocument(
     }
     if (discard.has(tag)) return;
     const isImage = tag === 'img';
-    if (
-      isImage &&
-      (!image ||
-        imagePlaced ||
-        node.getAttribute(designImageAttribute) !== image.reference)
-    )
-      return;
+    const image = isImage ? images.get(imageReference(node)) : undefined;
+    if (isImage && !image) return;
     const kept = tags.has(tag) || isImage ? document.createElement(tag) : null;
     if (kept) {
       for (const { name, value } of node.attributes) {
@@ -86,7 +173,6 @@ export function staticDesignDocument(
       }
       if (tag === 'button') kept.setAttribute('type', 'button');
       if (isImage && image) {
-        imagePlaced = true;
         kept.setAttribute('src', image.data);
         kept.setAttribute(
           'alt',

@@ -27,9 +27,18 @@ const imagePrefix = [
   ...htmlOnlyInstructions.slice(4),
 ].join('\n');
 
+const titleInstruction =
+  'On your first reply in this chat, and again when you deliver the first design after a clarification, begin with a single metadata line in the format [chat_title: Pottery Class Booking]. Use 3–7 words naming the actual subject and screen in this conversation, never Sightline, Design Studio, or your role. Follow the metadata line with your normal reply.';
+const previousPrefix = [titleInstruction, imagePrefix].join('\n');
+export const imagesPerRevision = 4;
 const prefix = [
-  'On your first reply in this chat, and again when you deliver the first design after a clarification, begin with a single metadata line in the format [chat_title: Pottery Class Booking]. Use 3–7 words naming the actual subject and screen in this conversation, never Sightline, Design Studio, or your role. Follow the metadata line with your normal reply.',
-  imagePrefix,
+  titleInstruction,
+  ...htmlOnlyInstructions.slice(0, 3),
+  'Make a static visual prototype with semantic HTML and CSS. No scripts, SVG, remote styles, embedded pages, actual forms, or external links. Keep copy and interface controls in HTML. Never claim to publish a site or create a Figma file.',
+  `Use your built-in image-generation tool when imagery materially helps or the user asks for it. If asked to add more images or fill placeholders, generate a different actual raster photo or illustration for each requested empty slot, up to ${imagesPerRevision} new images per turn. Make separate tool calls as needed. Describe each subject and crop for its slot, with no lettering, watermark or UI. Do not use web search, stock links or invented URLs. Do not generate for advice-only replies or when the user asks for no imagery.`,
+  'For an image-only request on an existing design, DO NOT rewrite or output HTML, change section copy or CSS, or replace filled slots. Generate the images first, then return one fenced sightline-images block containing a JSON array. Each entry must have "selector" (a unique CSS selector for the existing empty img or image placeholder within the most recent design, such as #card-one .photo), "url" (the exact raster URL returned by the image tool for that slot, or null if generation failed), and "alt" (short descriptive text). Use the selectors from your actual design, not new names. If there are no suitable existing slots, say so and ask where they should go. Briefly say which slots you worked on and mention any unfilled slots. The block is applied to the previous design without rewriting it. This image-only block is the exception to the full HTML output format above.',
+  'When editing copy or layout as well, return the complete HTML and change only what was requested. For each image use an img with descriptive alt and data-sightline-image set to its exact tool URL, with no src or srcset. Carry forward earlier images, including those added by a sightline-images block, in the same slots unless the user asks to change them. Give new empty slots a stable unique id and data-sightline-image="unavailable" on their img, and use responsive CSS with a reserved crop. Never substitute painted boxes or duplicate an older image for a newly requested photo.',
+  ...htmlOnlyInstructions.slice(4),
 ].join('\n');
 
 export function guideDesignStudio(message: string) {
@@ -37,7 +46,13 @@ export function guideDesignStudio(message: string) {
 }
 
 export function designStudioUserMessage(message: string) {
-  for (const start of [prefix, imagePrefix, htmlOnlyPrefix, oldPrefix]) {
+  for (const start of [
+    prefix,
+    previousPrefix,
+    imagePrefix,
+    htmlOnlyPrefix,
+    oldPrefix,
+  ]) {
     if (message.startsWith(start)) return message.slice(start.length);
   }
   return message;
@@ -110,4 +125,41 @@ export function htmlDesignOf(reply: string) {
     return null;
   }
   return html;
+}
+
+export type DesignImagePlacement = {
+  selector: string;
+  url: string | null;
+  alt: string;
+};
+
+export function isDesignImageReply(reply: string) {
+  return /(?:^|\n)[ \t]*```sightline-images\b/i.test(reply);
+}
+
+export function designImagePlacements(reply: string): DesignImagePlacement[] {
+  const block =
+    /(?:^|\n)[ \t]*```sightline-images[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```(?=\s|$)/i.exec(
+      reply
+    )?.[1];
+  if (!block || block.length > 8_000) return [];
+  try {
+    const entries: unknown = JSON.parse(block);
+    if (!Array.isArray(entries)) return [];
+    return entries.slice(0, imagesPerRevision).flatMap((entry: unknown) => {
+      if (!entry || typeof entry !== 'object') return [];
+      const { selector, url, alt } = entry as Record<string, unknown>;
+      return typeof selector === 'string' &&
+        selector.trim().length > 0 &&
+        selector.length <= 250 &&
+        (url === null || (typeof url === 'string' && url.length <= 1_500)) &&
+        typeof alt === 'string' &&
+        alt.trim().length > 0 &&
+        alt.length <= 200
+        ? [{ selector: selector.trim(), url, alt: alt.trim() }]
+        : [];
+    });
+  } catch {
+    return [];
+  }
 }
