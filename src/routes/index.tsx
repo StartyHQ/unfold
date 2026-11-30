@@ -1,81 +1,268 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowUpRight, LogIn } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUpRight,
+  ChevronDown,
+  LogIn,
+  Menu,
+  Moon,
+  Sun,
+} from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 
-import { Logo } from '@/components/logo';
+import { Logo, SightlineMark } from '@/components/logo';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
-import { ScreenStudy } from '@/components/screen-study';
 import { AccountButton } from '@/components/studio/account-button';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  CopySetupPrompt,
+  LandingChapters,
+  LandingExplorer,
+  LandingPreview,
+} from './-landing-product';
 
 export const Route = createFileRoute('/')({
+  head: () => ({
+    meta: [
+      { title: 'Sightline | From prompt to HTML prototype' },
+      {
+        name: 'description',
+        content:
+          'Turn one prompt into a web or app screen. Make images, revise on the canvas, and download a standalone HTML prototype.',
+      },
+    ],
+  }),
   component: LandingPage,
 });
 
+const sections = [
+  { href: '#preview', label: 'Interactive preview' },
+  { href: '#workflow', label: 'How it works' },
+  { href: '#explore', label: 'Explore features' },
+] as const;
+
+const themeKey = 'sightline-public-theme';
+const themeChange = 'sightline-public-theme-change';
+let inMemoryTheme: 'light' | 'dark' | undefined;
+
+function subscribeTheme(notify: () => void) {
+  window.addEventListener('storage', notify);
+  window.addEventListener(themeChange, notify);
+  return () => {
+    window.removeEventListener('storage', notify);
+    window.removeEventListener(themeChange, notify);
+  };
+}
+
+function readTheme() {
+  try {
+    return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return inMemoryTheme ?? 'light';
+  }
+}
+
+function subscribeScroll(notify: () => void) {
+  window.addEventListener('scroll', notify, { passive: true });
+  return () => window.removeEventListener('scroll', notify);
+}
+
+function BuildLink() {
+  return (
+    <Link
+      to="/studio"
+      className={cn(
+        buttonVariants({ size: 'lg' }),
+        'bg-sl-action text-sl-action-ink hover:bg-sl-action/90'
+      )}
+    >
+      Build your design
+      <PendingIcon to="/studio">
+        <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+      </PendingIcon>
+    </Link>
+  );
+}
+
 function LandingPage() {
   const { viewer } = Route.useRouteContext();
+  const theme = useSyncExternalStore<'light' | 'dark'>(
+    subscribeTheme,
+    readTheme,
+    () => 'light'
+  );
+  const compact = useSyncExternalStore(
+    subscribeScroll,
+    () => window.scrollY > 32,
+    () => false
+  );
 
   return (
-    <div className="relative isolate flex min-h-svh flex-col bg-landing-deep text-landing-paper">
-      <ScreenStudy />
-      <header className="mx-auto flex w-full max-w-[100rem] items-center justify-between gap-4 px-6 py-4 sm:px-10 sm:py-6 lg:px-16">
-        <Link
-          to="/"
-          aria-label="Sightline home"
-          className="inline-flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-landing-paper [&_svg]:text-current"
-        >
-          <Logo />
-        </Link>
-        <nav aria-label="Main navigation" className="max-w-48 min-w-0">
-          {viewer ? (
-            <AccountButton tone="inverse" settingsTo="/settings" />
-          ) : (
-            <Link
-              to="/sign-in"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'lg' }),
-                'border-landing-paper/45 bg-landing-deep/65 text-landing-paper hover:border-landing-paper hover:bg-landing-paper hover:text-landing-deep focus-visible:ring-landing-paper motion-reduce:transition-none'
-              )}
+    <div className="sl-landing" data-appearance={theme}>
+      <a href="#main" className="sl-skip">
+        Skip to content
+      </a>
+      <header className="sl-nav" data-compact={compact}>
+        <div className="sl-wrap sl-nav-inner">
+          <Link to="/" aria-label="Sightline home" className="sl-brand">
+            <Logo />
+          </Link>
+          <nav aria-label="Main navigation" className="sl-nav-links">
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" />}
+                className="sl-product-trigger"
+              >
+                <span className="hidden sm:inline">Product</span>
+                <Menu className="sm:hidden" aria-hidden="true" />
+                <span className="sr-only sm:hidden">Product menu</span>
+                <ChevronDown className="hidden sm:block" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="sl-site-popup min-w-52 bg-sl-card text-sl-ink"
+                data-appearance={theme}
+              >
+                {sections.map(({ href, label }) => (
+                  <DropdownMenuItem
+                    key={href}
+                    render={<a href={href}>{label}</a>}
+                  />
+                ))}
+                {!viewer && (
+                  <DropdownMenuItem
+                    className="sm:hidden"
+                    render={<Link to="/sign-in" search={{ next: '/studio' }} />}
+                  >
+                    Sign in
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <a
+              href="#workflow"
+              className="sl-nav-link hidden items-center md:inline-flex"
             >
-              <PendingIcon to="/sign-in">
-                <LogIn data-icon="inline-start" aria-hidden="true" />
-              </PendingIcon>
-              Sign in
-            </Link>
-          )}
-        </nav>
+              How it works
+            </a>
+            <a
+              href="#explore"
+              className="sl-nav-link hidden items-center md:inline-flex"
+            >
+              Explore
+            </a>
+          </nav>
+          <div className="sl-nav-actions">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Dark appearance"
+              aria-pressed={theme === 'dark'}
+              onClick={() => {
+                const next = theme === 'light' ? 'dark' : 'light';
+                inMemoryTheme = next;
+                try {
+                  localStorage.setItem(themeKey, next);
+                } catch {
+                  // The current tab can still switch when storage is blocked.
+                }
+                window.dispatchEvent(new Event(themeChange));
+              }}
+            >
+              {theme === 'light' ? <Moon /> : <Sun />}
+            </Button>
+            {viewer ? (
+              <div className="sl-nav-account">
+                <AccountButton settingsTo="/settings" />
+              </div>
+            ) : (
+              <Link
+                to="/sign-in"
+                search={{ next: '/studio' }}
+                className={cn(
+                  buttonVariants({ size: 'lg', variant: 'ghost' }),
+                  'hidden items-center sm:inline-flex'
+                )}
+              >
+                <PendingIcon to="/sign-in">
+                  <LogIn aria-hidden="true" />
+                </PendingIcon>
+                Sign in
+              </Link>
+            )}
+            <div className="sl-nav-build">
+              <BuildLink />
+            </div>
+          </div>
+        </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col justify-end px-6 pt-[clamp(11rem,32svh,22rem)] pb-[clamp(2.5rem,9.5svh,6.25rem)] sm:px-10 lg:justify-center lg:px-16 lg:py-12">
-        <Reveal className="w-full">
-          <h1 className="font-display text-[clamp(2.65rem,13vw,6.5rem)] leading-[0.91] font-light tracking-[-0.075em] lg:text-[clamp(5.75rem,9.2vw,10rem)]">
-            From prompt <br />
-            to HTML.
-          </h1>
-          <p className="mt-6 max-w-[34ch] text-base leading-relaxed text-landing-paper/85 sm:mt-8 sm:text-lg">
-            Describe a desktop or mobile screen. Preview the design and download
-            it as HTML.
-          </p>
-          <Link
-            to="/studio"
-            className={cn(
-              buttonVariants({ size: 'lg' }),
-              'mt-6 bg-landing-action text-landing-paper hover:bg-landing-pink-edge focus-visible:ring-landing-paper motion-reduce:transition-none sm:mt-8'
-            )}
-          >
-            Build your design
-            <PendingIcon to="/studio">
-              <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-            </PendingIcon>
-          </Link>
-        </Reveal>
+      <main id="main">
+        <section className="sl-wrap sl-hero" aria-labelledby="hero-title">
+          <Reveal className="sl-hero-copy">
+            <p className="sl-kicker">
+              <span /> The prompt-to-prototype studio
+            </p>
+            <h1 id="hero-title">
+              Design starts
+              <br className="hidden min-[1200px]:block" /> with a prompt.
+            </h1>
+            <p className="sl-intro">
+              Describe a web or app screen. Sightline turns it into an HTML
+              prototype you can preview, revise, and download.
+            </p>
+            <div className="sl-hero-actions">
+              <BuildLink />
+              <CopySetupPrompt theme={theme} />
+            </div>
+            <a className="sl-text-link sl-hero-jump" href="#preview">
+              Try the product preview <ArrowDown aria-hidden="true" />
+            </a>
+          </Reveal>
+          <LandingPreview />
+        </section>
+        <LandingChapters />
+        <LandingExplorer />
+        <section className="sl-final" aria-labelledby="final-title">
+          <div className="sl-wrap sl-final-inner">
+            <div>
+              <p className="sl-final-label">Your next screen</p>
+              <h2 id="final-title">What will you design?</h2>
+              <p>
+                Start with the one screen you want to see. Take the HTML with
+                you when it’s ready.
+              </p>
+              <BuildLink />
+            </div>
+            <SightlineMark className="sl-final-mark" />
+          </div>
+        </section>
       </main>
-
-      <footer className="mx-auto w-full max-w-[100rem] px-6 pb-2 text-sm sm:px-10 sm:pb-4 lg:px-16">
-        <div className="flex items-center justify-end border-t border-landing-paper/20 pt-1">
-          <PrivacyChoices className="min-h-11 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-landing-paper" />
+      <footer className="sl-footer">
+        <div className="sl-wrap sl-footer-inner">
+          <div>
+            <Link to="/" aria-label="Sightline home" className="sl-brand">
+              <Logo />
+            </Link>
+            <p>From prompt to HTML prototype.</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <a href="#preview">Preview</a>
+            <a href="#workflow">How it works</a>
+            <a href="#explore">Features</a>
+            <Link to="/studio">Studio</Link>
+            <PrivacyChoices className="sl-privacy-link" />
+          </nav>
         </div>
       </footer>
     </div>
