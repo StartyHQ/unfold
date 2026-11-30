@@ -15,19 +15,14 @@ import {
   Search,
   Smartphone,
 } from 'lucide-react';
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
 import { DesignCanvas } from '@/components/design-canvas';
 import { HtmlDesignCanvas } from '@/components/html-design-canvas';
 import { Logo } from '@/components/logo';
+import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
@@ -40,7 +35,6 @@ import {
   ProjectSearch,
   RecentProjects,
 } from '@/components/studio/sightline-projects';
-import { SightlineTheme } from '@/components/studio/sightline-theme';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,7 +73,6 @@ import {
   type DesignElementTarget,
 } from '@/lib/design-studio';
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
-import { useStudioLook } from '@/stores/studio-look';
 
 export const Route = createFileRoute('/studio')({
   beforeLoad: ({ context, location }) => {
@@ -134,7 +127,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const workbench = Boolean(requestedChat);
   const projects = useSightlineProjects();
   const project = projects.data?.find(({ chat }) => chat === requestedChat);
-  const look = useStudioLook((s) => s.look);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
   const [sidebar, setSidebar] = useState(true);
   const [drawer, setDrawer] = useState(false);
@@ -177,36 +169,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     legacyRuns.find((run) => run.status === 'done');
 
   useEffect(restoreSignInDraft, []);
-  useEffect(() => {
-    void useStudioLook.persist?.rehydrate();
-  }, []);
-  useLayoutEffect(() => {
-    const style = document.documentElement.style;
-    const active = {
-      '--sight-active-accent':
-        look.accent === 'soft' ? 'var(--sight-soft-pink)' : '',
-      '--sight-active-font':
-        look.font === 'system' ? 'var(--sight-system)' : '',
-      '--sight-active-radius':
-        look.corners === 'compact'
-          ? 'var(--sight-radius-compact)'
-          : look.corners === 'round'
-            ? 'var(--sight-radius-panel)'
-            : '',
-      '--sight-active-composer':
-        look.corners === 'compact'
-          ? 'var(--sight-radius-panel)'
-          : look.corners === 'round'
-            ? 'calc(var(--sight-radius-panel) * 1.65)'
-            : '',
-    };
-    for (const [token, value] of Object.entries(active)) {
-      if (value) style.setProperty(token, value);
-    }
-    return () => {
-      for (const token of Object.keys(active)) style.removeProperty(token);
-    };
-  }, [look]);
 
   function focusPrompt() {
     const textarea = composer.current?.querySelector('textarea');
@@ -341,13 +303,10 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         workbench ? 'sight-workspace' : 'sight-dashboard'
       )}
       data-rail={sidebar ? 'expanded' : 'collapsed'}
-      data-sight-accent={look.accent}
-      data-sight-font={look.font}
-      data-sight-corners={look.corners}
     >
       {!workbench ? (
         <>
-          <aside className="sight-sidebar flex min-h-0 flex-col gap-3 border-r bg-card px-3 py-4">
+          <aside className="sight-sidebar hidden min-h-0 flex-col gap-3 border-r bg-card px-3 py-4 md:flex">
             <div className="sight-sidebar-top flex items-center justify-between gap-2 px-1">
               {home}
               <Button
@@ -391,11 +350,12 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               />
             )}
             <div className="sight-side-account mt-auto flex flex-col gap-2 border-t pt-3">
+              <ModeToggle />
               {account}
-              <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
+              <PrivacyChoices className="sight-side-privacy px-2 text-xs text-muted-foreground hover:underline" />
             </div>
           </aside>
-          <header className="sight-mobile-header h-13 items-center justify-between gap-2 border-b bg-card px-3">
+          <header className="sight-mobile-header h-13 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-card px-3">
             <Popover open={drawer} onOpenChange={setDrawer}>
               <PopoverTrigger
                 render={
@@ -403,6 +363,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                     size="icon-sm"
                     variant="ghost"
                     aria-label="Project navigation"
+                    className="justify-self-start"
                   />
                 }
               >
@@ -430,7 +391,10 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </PopoverContent>
             </Popover>
             {home}
-            <div className="sight-avatar-only">{account}</div>
+            <div className="flex items-center gap-1 justify-self-end">
+              <ModeToggle />
+              <div className="sight-avatar-only">{account}</div>
+            </div>
           </header>
         </>
       ) : null}
@@ -499,7 +463,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </Button>
             </div>
             <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-              <SightlineTheme />
+              <ModeToggle />
               {project && designPageId(project.chat) ? (
                 <PrivateProjectLink id={designPageId(project.chat)!} />
               ) : null}

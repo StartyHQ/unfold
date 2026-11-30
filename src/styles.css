@@ -75,7 +75,7 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --font-sans: var(--sight-active-font, var(--sight-google));
+  --font-sans: var(--sight-google);
   --animate-reveal: reveal var(--reveal-duration) var(--ease-reveal) both; /* How a section arrives as its page opens */
   --animate-change: change var(--change-duration) var(--ease-reveal) both; /* How a part arrives after a click */
 }
@@ -98,12 +98,8 @@
   --sight-rail: 64px; /* Collapsed studio rail */
   --sight-thread: 320px; /* Full size conversation panel */
   --sight-grid-pitch: 24px; /* Canvas draft grid spacing */
-  --sight-system: system-ui, sans-serif; /* Optional studio typeface */
   --sight-google:
     'Google Sans Flex Variable', sans-serif; /* Sightline's default typeface */
-  --sight-active-font: var(
-    --sight-google
-  ); /* Typeface currently applied to the studio */
   --background: #f2faff;
   --foreground: #172c40;
   --card: #fff;
@@ -1221,7 +1217,6 @@
   ); /* Strong borders */
   --sight-action-ink: #171019; /* Ink on pink actions */
   --sight-error-palette: light-dark(#b42339, #ff818e); /* Errors */
-  --sight-soft-pink: #f489b7; /* Alternate studio accent */
   --sight-dot: light-dark(
     rgb(25 28 34 / 13%),
     rgb(236 237 238 / 9%)
@@ -1243,10 +1238,10 @@
   --muted-foreground: var(--sight-muted-palette);
   --border: var(--sight-border-palette);
   --input: var(--sight-input-palette);
-  --primary: var(--sight-active-accent, var(--signal));
+  --primary: var(--signal);
   --primary-foreground: var(--sight-action-ink);
   --destructive: var(--sight-error-palette);
-  --radius: var(--sight-active-radius, var(--sight-radius-soft));
+  --radius: var(--sight-radius-soft);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
@@ -1273,38 +1268,6 @@
   .sightline-settings {
     color-scheme: light;
     color: var(--sight-ink-palette);
-  }
-  .sight-theme-example {
-    color: var(--sight-ink-palette);
-    border-color: var(--sight-border-palette);
-    background: var(--sight-base-palette);
-    font-family: var(--sight-google);
-    border-radius: var(--sight-radius-soft);
-  }
-  .sight-theme-example[data-theme-sample='dark'] {
-    color-scheme: dark;
-  }
-  .sight-theme-example[data-theme-sample='light'] {
-    color-scheme: light;
-  }
-  .sight-theme-example[data-sight-font='system'] {
-    font-family: var(--sight-system);
-  }
-  .sight-theme-example[data-sight-corners='compact'] {
-    border-radius: var(--sight-radius-compact);
-  }
-  .sight-theme-example[data-sight-corners='round'] {
-    border-radius: var(--sight-radius-panel);
-  }
-  .sight-theme-example p + p {
-    color: var(--sight-muted-palette);
-  }
-  .sight-theme-example > span {
-    background: var(--signal);
-    color: var(--sight-action-ink);
-  }
-  .sight-theme-example[data-sight-accent='soft'] > span {
-    background: var(--sight-soft-pink);
   }
   .sight-studio {
     min-height: 100dvh;
@@ -1335,7 +1298,7 @@
       [data-slot='account-name'],
       .sight-new span,
       .sight-side-search,
-      .sight-side-account > :last-child:not(:first-child)
+      .sight-side-privacy
     ),
   .sight-avatar-only [data-slot='account-name'] {
     display: none;
@@ -1386,7 +1349,7 @@
     view-transition-name: sightline-prompt;
     overflow: hidden;
     border: 1px solid var(--input);
-    border-radius: var(--sight-active-composer, var(--sight-radius-composer));
+    border-radius: var(--sight-radius-composer);
     background: var(--card);
     box-shadow: var(--sight-overlay);
     transition:
@@ -1502,7 +1465,7 @@
     scrollbar-gutter: stable;
   }
   .sight-workbench-chat .sight-composer {
-    border-radius: var(--sight-active-composer, var(--sight-radius-panel));
+    border-radius: var(--sight-radius-panel);
   }
   .sight-canvas-anchor {
     top: 0;
@@ -1618,11 +1581,8 @@
     .sight-dashboard[data-rail='collapsed'] {
       display: block;
     }
-    .sight-sidebar {
-      display: none;
-    }
     .sight-mobile-header {
-      display: flex;
+      display: grid;
     }
     .sight-dash-main {
       padding-top: 4.25rem;
