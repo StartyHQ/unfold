@@ -127,6 +127,7 @@ export type AgentChatProps = {
     prepare: (text: string, chatId: string) => string;
     requestedChat?: string;
     workbench?: boolean;
+    promptOpen?: boolean;
     targetLabel?: string;
     clearTarget?: () => void;
     onOpenChat?: (chatId: string) => void;
@@ -693,11 +694,18 @@ function PageChat({
   const conversation = (
     <div
       key="conversation"
+      id={studio?.workbench ? 'design-conversation' : undefined}
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
         side ? 'h-svh bg-background' : studio ? 'min-h-72' : 'h-full',
-        studio?.workbench &&
-          'rounded-xl border border-foreground/10 px-2 lg:col-start-1 lg:row-start-1',
+        studio?.workbench && [
+          'absolute inset-x-3 bottom-3 z-40 max-h-[75%] flex-col rounded-xl bg-card/95 px-2 shadow-sight-surface lg:inset-y-3 lg:right-auto lg:left-3 lg:max-h-none lg:w-[20.5rem]',
+          studio.promptOpen === false
+            ? 'hidden'
+            : studio.promptOpen === true
+              ? 'flex'
+              : 'hidden lg:flex',
+        ],
         className
       )}
     >
@@ -945,7 +953,7 @@ function PageChat({
             aria-busy={chat.streaming || chat.loading || undefined}
             className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', {
               'max-h-80': Boolean(studio) && !studio?.workbench,
-              'max-lg:max-h-72': studio?.workbench,
+              'max-lg:max-h-[min(36svh,18rem)]': studio?.workbench,
             })}
             onScroll={onScroll}
           >
@@ -1075,10 +1083,7 @@ function PageChat({
   const canvas = (
     <div
       key="canvas"
-      className={cn(
-        'min-h-0 min-w-0',
-        studio.workbench && 'lg:col-start-2 lg:row-start-1'
-      )}
+      className={cn('min-h-0 min-w-0', studio.workbench && 'absolute inset-0')}
     >
       {studio.canvas({
         chatId: chat.chat,
@@ -1093,11 +1098,14 @@ function PageChat({
   );
   return (
     <div
+      data-conversation={
+        studio.workbench && studio.promptOpen === false ? 'closed' : undefined
+      }
       className={cn(
-        'grid min-w-0 gap-4',
+        'min-w-0',
         studio.workbench
-          ? 'items-stretch lg:h-[max(42rem,calc(100svh-10.5rem))] lg:grid-cols-[minmax(20rem,27%)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:[reading-flow:grid-rows]'
-          : 'items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
+          ? 'group/workspace relative min-h-0 flex-1'
+          : 'grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
       )}
     >
       {studio.workbench ? [canvas, conversation] : [conversation, canvas]}

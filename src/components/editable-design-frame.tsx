@@ -72,7 +72,6 @@ export function EditableDesignFrame({
   viewportHeight,
   scale,
   workbench,
-  scrollable,
   waiting,
   editing,
   target,
@@ -85,13 +84,12 @@ export function EditableDesignFrame({
   viewportHeight: number;
   scale: number;
   workbench: boolean;
-  scrollable: boolean;
   waiting: boolean;
   editing: boolean;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
   onReady: (ready: boolean) => void;
-  measure: (node: HTMLDivElement | null) => void | (() => void);
+  measure?: (node: HTMLDivElement | null) => void | (() => void);
 }) {
   const [sheet, setSheet] = useState<{ doc: Document; html: string } | null>(
     null
@@ -149,7 +147,7 @@ export function EditableDesignFrame({
   return (
     <>
       {editing && doc ? (
-        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-1">
+        <div className="absolute right-0 bottom-full z-10 mb-1 flex items-center gap-2">
           <Select
             items={list}
             value={position ?? null}
@@ -177,30 +175,16 @@ export function EditableDesignFrame({
               ))}
             </SelectContent>
           </Select>
-          {!target ? (
-            <p className="text-xs text-muted-foreground">
-              Or click an element in the preview.
-            </p>
-          ) : null}
         </div>
       ) : null}
       <div
         ref={measure}
         className={cn(
-          'overflow-hidden rounded-lg',
-          workbench ? 'relative min-h-90 grow' : 'bg-muted'
+          'overflow-hidden',
+          workbench ? 'relative' : 'rounded-lg bg-muted'
         )}
       >
-        <div
-          className={
-            workbench
-              ? 'absolute inset-0 overflow-auto focus-visible:inset-ring-2 focus-visible:inset-ring-ring'
-              : 'contents'
-          }
-          role={scrollable ? 'region' : undefined}
-          aria-label={scrollable ? 'Scroll zoomed design' : undefined}
-          tabIndex={scrollable ? 0 : undefined}
-        >
+        <div className="contents">
           <div
             className={cn(
               'relative mx-auto',

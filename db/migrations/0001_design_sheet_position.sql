@@ -1,0 +1,1 @@
+ALTER TABLE "design_boards" ADD COLUMN "sheet" jsonb;

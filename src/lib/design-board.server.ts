@@ -3,7 +3,11 @@ import { and, eq } from 'drizzle-orm';
 import { designBoards } from '@/db/schema';
 import { openChat } from '@/lib/capabilities.server';
 import { db } from '@/lib/db.server';
-import { boardImages, type ImagePlacement } from '@/lib/design-board';
+import {
+  boardImages,
+  type CanvasPoint,
+  type ImagePlacement,
+} from '@/lib/design-board';
 import { PublicError } from '@/lib/public-error';
 
 function ownBoard(userId: string, chatId: string) {
@@ -14,30 +18,34 @@ export async function readBoard(userId: string, chatId: string) {
   const [board] = await db()
     .select({
       placements: designBoards.placements,
+      sheet: designBoards.sheet,
       revision: designBoards.revision,
     })
     .from(designBoards)
     .where(ownBoard(userId, chatId));
-  return board ?? { placements: [], revision: 0 };
+  return board ?? { placements: [], sheet: null, revision: 0 };
 }
 
 export async function writeBoard(
   userId: string,
   chatId: string,
   revision: number,
-  placements: ImagePlacement[]
+  placements: ImagePlacement[],
+  sheet?: CanvasPoint | null
 ) {
   const conflict =
-    'This board changed elsewhere. It has been refreshed; try your change again.';
+    'This layout changed elsewhere. It has been refreshed; try your change again.';
   const current = await readBoard(userId, chatId);
   if (current.revision !== revision) return { conflict, board: current };
-  if (revision === 0 && !placements.length)
+  if (revision === 0 && !placements.length && !sheet)
     return { conflict: null, board: current };
 
   const known = new Set(current.placements.map(({ url }) => url));
   const added = placements.filter(({ url }) => !known.has(url));
-  if (added.length) {
+  if (added.length || (revision === 0 && sheet)) {
     const { messages } = await openChat(chatId, { userId });
+    if (!messages.length)
+      throw new PublicError('Open a saved design before arranging the canvas.');
     const assets = boardImages(messages);
     if (added.some(({ url }) => !assets.has(url)))
       throw new PublicError(
@@ -45,7 +53,11 @@ export async function writeBoard(
       );
   }
 
-  const next = { placements, revision: revision + 1 };
+  const next = {
+    placements,
+    sheet: sheet === undefined ? current.sheet : sheet,
+    revision: revision + 1,
+  };
   const result =
     revision === 0
       ? await db()

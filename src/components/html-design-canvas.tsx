@@ -2,12 +2,18 @@ import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly, Link } from '@tanstack/react-router';
 import { Minus, Monitor, MousePointer2, Plus, Smartphone } from 'lucide-react';
 import { cn } from 'cn';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { EditableDesignFrame } from '@/components/editable-design-frame';
 import { DesignWait } from '@/components/design-wait';
 import { DesignExportMenu } from '@/components/design-export-menu';
-import { DesignImageBoard } from '@/components/design-image-board';
+import { DesignWorkspaceCanvas } from '@/components/design-workspace-canvas';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
@@ -66,7 +72,6 @@ export function HtmlDesignCanvas({
   onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
   openId: string | null;
 }) {
-  const [boardOpen, setBoardOpen] = useState(false);
   const [selection, setSelection] = useState<{
     value: string;
     latest: string;
@@ -140,14 +145,48 @@ export function HtmlDesignCanvas({
         : new Map<string, string>(),
     [workbench, messages, writing]
   );
-  const showBoard = workbench && boardOpen;
+  const versionPicker =
+    chosen && latest && items.length > 1 ? (
+      <Select
+        items={items}
+        value={chosen.id}
+        onValueChange={(value) => {
+          if (!value) return;
+          onTarget(null);
+          setSelection({ value, latest: latest.id });
+        }}
+      >
+        <SelectTrigger
+          aria-label="Design version"
+          size="sm"
+          className={cn(workbench && 'bg-card')}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {[...items].reverse().map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
 
   return (
     <section
       aria-labelledby="html-canvas-title"
-      className={cn('min-w-0', workbench && 'flex h-full min-h-0 flex-col')}
+      className={cn(
+        'min-w-0',
+        workbench && 'relative flex h-full min-h-0 flex-col'
+      )}
     >
-      <div className="mb-2 flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2">
+      <div
+        className={cn(
+          'mb-2 flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2',
+          workbench && 'sr-only'
+        )}
+      >
         <h2 id="html-canvas-title" className="font-heading text-lg font-medium">
           Design canvas
         </h2>
@@ -160,39 +199,7 @@ export function HtmlDesignCanvas({
             Open design
           </Link>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          {chosen && latest && items.length > 1 && !showBoard ? (
-            <Select
-              items={items}
-              value={chosen.id}
-              onValueChange={(value) => {
-                if (!value) return;
-                onTarget(null);
-                setSelection({ value, latest: latest.id });
-              }}
-            >
-              <SelectTrigger aria-label="Design version" size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[...items].reverse().map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          {workbench && chosen ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setBoardOpen(!showBoard)}
-            >
-              {showBoard ? 'Back to design' : 'Image board'}
-            </Button>
-          ) : null}
-        </div>
+        {!workbench ? versionPicker : null}
       </div>
       {pending && !chosen ? (
         <div className="grid min-h-64 place-items-center px-3 py-5 text-center">
@@ -203,7 +210,14 @@ export function HtmlDesignCanvas({
         </div>
       ) : null}
       {pending && chosen ? (
-        <details className="mb-2 shrink-0 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+        <details
+          className={cn(
+            'rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground',
+            workbench
+              ? 'absolute top-20 right-3 z-30 max-w-[calc(100%-1.5rem)] shadow-sm lg:top-10'
+              : 'mx-3 mb-2'
+          )}
+        >
           <summary className="cursor-pointer">Revising your design…</summary>
           <div className="max-h-64 overflow-y-auto py-3 text-center">
             <DesignWait
@@ -217,35 +231,20 @@ export function HtmlDesignCanvas({
         <ClientOnly
           fallback={<Skeleton className="h-80 w-full rounded-2xl bg-card/70" />}
         >
-          <div
-            className={cn(
-              'min-w-0',
-              workbench && 'relative flex min-h-0 flex-1 flex-col'
-            )}
-          >
-            <div
-              inert={showBoard}
-              className={cn(
-                workbench && 'flex min-h-0 flex-1 flex-col',
-                showBoard && 'invisible absolute inset-0'
-              )}
-            >
-              <HtmlPreview
-                key={`${chosen.id}:${chosen.viewport}`}
-                source={chosen.html}
-                initialViewport={chosen.viewport}
-                images={chosen.images}
-                edits={chosen.edits}
-                workbench={workbench}
-                canEdit={chosen.id === latest?.id && !writing && !pending}
-                target={target}
-                onTarget={onTarget}
-              />
-            </div>
-            {showBoard ? (
-              <DesignImageBoard chatId={chatId} assets={assets} />
-            ) : null}
-          </div>
+          <HtmlPreview
+            key={`${chosen.id}:${chosen.viewport}`}
+            source={chosen.html}
+            initialViewport={chosen.viewport}
+            images={chosen.images}
+            edits={chosen.edits}
+            workbench={workbench}
+            chatId={chatId}
+            assets={assets}
+            versionPicker={workbench ? versionPicker : null}
+            canEdit={chosen.id === latest?.id && !writing && !pending}
+            target={target}
+            onTarget={onTarget}
+          />
         </ClientOnly>
       ) : !pending && loading ? (
         <Skeleton className="h-64 w-full rounded-2xl bg-card/70" />
@@ -288,6 +287,9 @@ function HtmlPreview({
   images,
   edits,
   workbench,
+  chatId,
+  assets,
+  versionPicker,
   canEdit,
   target,
   onTarget,
@@ -297,12 +299,17 @@ function HtmlPreview({
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
   workbench: boolean;
+  chatId: string;
+  assets: ReadonlyMap<string, string>;
+  versionPicker: ReactNode;
   canEdit: boolean;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
   const [zoom, setZoom] = useState<number | null>(null);
+  const [fitRequest, requestFit] = useState(0);
+  const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -337,16 +344,23 @@ function HtmlPreview({
     return staticDesignDocument(input, loaded);
   }, [prepared, picture.data, source, edits, images]);
   const width = viewport === 'desktop' ? 1024 : 375;
-  const fitScale = Math.min(1, (size.width || width) / width);
+  const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
+  const designHeight = viewport === 'desktop' ? 720 : 812;
+  const fitScale = size.width
+    ? Math.min(
+        1,
+        fitWidth / width,
+        workbench ? Math.max(120, size.height - 88) / designHeight : 1
+      )
+    : 1;
   const scale = workbench && zoom !== null ? zoom / 100 : fitScale;
   const percent = Math.round(scale * 100);
   const zoomOut = zoomStops.findLast((stop) => stop < percent);
   const zoomIn = zoomStops.find((stop) => stop > percent);
-  const height = workbench
-    ? Math.max(360, size.height)
-    : Math.max(300, Math.min(520, size.width * 0.8));
   // Keep the design's responsive viewport and export dimensions independent of zoom.
-  const viewportHeight = height / fitScale;
+  const viewportHeight = workbench
+    ? designHeight
+    : Math.max(300, Math.min(520, size.width * 0.8)) / fitScale;
   const waiting = picture.loading || !size.width;
   const editActive = workbench && canEdit && !picture.loading && editing;
   const measure = useCallback((node: HTMLDivElement | null) => {
@@ -363,22 +377,45 @@ function HtmlPreview({
   }, []);
 
   function showViewport(next: Viewport) {
-    if (next !== viewport) setZoom(null);
+    if (next !== viewport) {
+      setZoom(null);
+      requestFit((value) => value + 1);
+    }
     setViewport(next);
     setEditing(false);
     onTarget(null);
   }
 
+  const frame = (
+    <EditableDesignFrame
+      html={html}
+      width={width}
+      viewportHeight={viewportHeight}
+      scale={scale}
+      workbench={workbench}
+      waiting={waiting}
+      editing={editActive}
+      target={target}
+      onTarget={onTarget}
+      onReady={setFrameReady}
+      measure={workbench ? undefined : measure}
+    />
+  );
   return (
     <div
       className={cn(
-        'rounded-xl border p-2 sm:p-3',
         workbench
-          ? 'flex min-h-0 flex-1 flex-col border-foreground/10'
-          : 'border-sky-line bg-card shadow-sight-surface'
+          ? 'flex min-h-0 flex-1 flex-col'
+          : 'rounded-xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3'
       )}
     >
-      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <div
+        className={cn(
+          'mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2',
+          workbench &&
+            'mx-3 sm:mx-5 lg:ml-[22rem] lg:group-data-[conversation=closed]/workspace:ml-5'
+        )}
+      >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div
             className="flex items-center gap-1"
@@ -440,14 +477,17 @@ function HtmlPreview({
                 variant={zoom === null ? 'secondary' : 'ghost'}
                 size="sm"
                 aria-label="Fit design to canvas"
-                aria-pressed={zoom === null}
                 disabled={waiting}
-                onClick={() => setZoom(null)}
+                onClick={() => {
+                  setZoom(null);
+                  requestFit((value) => value + 1);
+                }}
               >
                 Fit
               </Button>
             </div>
           ) : null}
+          {versionPicker}
         </div>
         <div className={cn('flex items-center gap-2', workbench && 'ml-auto')}>
           {workbench && frameReady && canEdit && !picture.loading ? (
@@ -457,6 +497,7 @@ function HtmlPreview({
               aria-pressed={editActive}
               onClick={() => {
                 if (editActive) onTarget(null);
+                setPanning(false);
                 setEditing(!editActive);
               }}
             >
@@ -471,13 +512,24 @@ function HtmlPreview({
         </div>
       </div>
       {picture.loading ? (
-        <p role="status" className="mb-2 px-1 text-sm text-muted-foreground">
+        <p
+          role="status"
+          className={cn(
+            'mb-2 px-1 text-sm text-muted-foreground',
+            workbench && 'mx-3 lg:ml-[22rem]'
+          )}
+        >
           {prepared.urls.length === 1
             ? 'Embedding the generated image…'
             : 'Embedding the generated images…'}
         </p>
       ) : missingImage ? (
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
+        <div
+          className={cn(
+            'mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1',
+            workbench && 'mx-3 lg:ml-[22rem]'
+          )}
+        >
           <p role="status" className="text-sm text-muted-foreground">
             {prepared.missed > 0
               ? 'Some image slots are still empty. Ask to fill them again in the prompt.'
@@ -494,20 +546,29 @@ function HtmlPreview({
           ) : null}
         </div>
       ) : null}
-      <EditableDesignFrame
-        html={html}
-        width={width}
-        viewportHeight={viewportHeight}
-        scale={scale}
-        workbench={workbench}
-        scrollable={workbench && scale > fitScale}
-        waiting={waiting}
-        editing={editActive}
-        target={target}
-        onTarget={onTarget}
-        onReady={setFrameReady}
-        measure={measure}
-      />
+      {workbench ? (
+        <DesignWorkspaceCanvas
+          chatId={chatId}
+          assets={assets}
+          fitRequest={fitRequest}
+          measure={measure}
+          sheetWidth={width * scale}
+          editing={editActive}
+          sheetTop={Math.max(42, (size.height - viewportHeight * fitScale) / 2)}
+          panning={panning}
+          onPanMode={(active) => {
+            if (active) {
+              setEditing(false);
+              onTarget(null);
+            }
+            setPanning(active);
+          }}
+        >
+          {frame}
+        </DesignWorkspaceCanvas>
+      ) : (
+        frame
+      )}
     </div>
   );
 }

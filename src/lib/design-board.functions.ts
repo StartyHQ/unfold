@@ -16,7 +16,13 @@ export const saveDesignBoard = createServerFn({ method: 'POST' })
   .validator(saveBoardSchema)
   .handler(async ({ data }) => {
     const user = await requireUser();
-    return writeBoard(user.id, data.chatId, data.revision, data.placements);
+    return writeBoard(
+      user.id,
+      data.chatId,
+      data.revision,
+      data.placements,
+      data.sheet
+    );
   });
 
 export const designBoardQuery = (

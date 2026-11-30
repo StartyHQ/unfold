@@ -25,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -91,6 +91,12 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
   const lastOpened = useRef<string | null>(null);
   const seenRoute = useRef<string | undefined>(undefined);
   const [currentDesign, setCurrentDesign] = useState<string | null>(null);
+  const [promptPanel, setPromptPanel] = useState<{
+    chat: string;
+    open: boolean;
+  } | null>(null);
+  const promptOpen =
+    promptPanel?.chat === requestedChat ? promptPanel?.open : undefined;
   const [target, setTarget] = useState<{
     chatId: string;
     element: DesignElementTarget;
@@ -166,9 +172,9 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
 
   return (
     <WorkspaceFrame workbench={workbench}>
-      <Reveal className="flex flex-col">
+      <Reveal className={cn('flex flex-col', workbench && 'min-h-0 flex-1')}>
         {workbench ? (
-          <div className="mb-2 flex min-h-10 items-center gap-3">
+          <div className="flex min-h-10 shrink-0 items-center gap-2 px-3 sm:px-5">
             <Link
               to="/studio"
               onClick={() => setTarget(null)}
@@ -178,28 +184,39 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
               Studio
             </Link>
             <h1 className="text-sm font-medium">Design workspace</h1>
-            <a
-              href="#revision-prompt"
-              onClick={(event) => {
-                const input = focusPrompt();
-                if (!input) return;
-                event.preventDefault();
-                input.focus();
-              }}
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'sm' }),
-                'ml-auto lg:hidden'
-              )}
-            >
-              Prompt
-            </a>
+            {[false, true].map((desktop) => {
+              const open = promptOpen ?? desktop;
+              return (
+                <Button
+                  key={String(desktop)}
+                  size="sm"
+                  variant="outline"
+                  className={cn(
+                    'ml-auto items-center bg-card',
+                    desktop ? 'hidden lg:inline-flex' : 'lg:hidden'
+                  )}
+                  aria-expanded={open}
+                  aria-controls="design-conversation"
+                  onClick={() => {
+                    if (requestedChat)
+                      setPromptPanel({ chat: requestedChat, open: !open });
+                  }}
+                >
+                  {open ? 'Hide prompt' : 'Prompt'}
+                </Button>
+              );
+            })}
           </div>
         ) : (
           <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
             Design studio
           </h1>
         )}
-        <div key="prompt" ref={composer}>
+        <div
+          key="prompt"
+          ref={composer}
+          className={cn(workbench && 'flex min-h-0 flex-1 flex-col')}
+        >
           <AgentChat
             agent="conversational_agent@14"
             layout="page"
@@ -233,6 +250,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
               maxLength: promptLimit,
               requestedChat,
               workbench,
+              promptOpen,
               targetLabel:
                 workbench && target?.chatId === requestedChat
                   ? target?.element.label
@@ -303,9 +321,15 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                   chatId={chatId}
                   workbench={workbench}
                   target={target?.chatId === chatId ? target.element : null}
-                  onTarget={(element) =>
-                    setTarget(element ? { chatId, element } : null)
-                  }
+                  onTarget={(element) => {
+                    setTarget(element ? { chatId, element } : null);
+                    if (
+                      element &&
+                      requestedChat === chatId &&
+                      window.matchMedia('(width < 64rem)').matches
+                    )
+                      setPromptPanel({ chat: chatId, open: true });
+                  }}
                   onCanvasState={onCanvasState}
                   openId={!workbench ? currentDesign : null}
                 />

@@ -9,27 +9,46 @@ export const boardChatSchema = z
   .string()
   .regex(/^conversational_agent:[A-Za-z0-9_-]{1,64}$/);
 
-export function boardPosition(x: number, y: number) {
+const coordinateLimit = 1_000_000;
+const coordinate = z.number().min(-coordinateLimit).max(coordinateLimit);
+const pointSchema = z.object({ x: coordinate, y: coordinate });
+export type CanvasPoint = z.infer<typeof pointSchema>;
+
+export function canvasPosition(x: number, y: number): CanvasPoint {
+  const round = (n: number) =>
+    Math.round(Math.max(-coordinateLimit, Math.min(coordinateLimit, n)));
+  return { x: round(x), y: round(y) };
+}
+
+export function imageCanvasPoint(item: ImagePlacement): CanvasPoint {
+  if (item.space === 'canvas') return item;
+  // Keep the old board's relative arrangement below the original sheet.
   return {
-    x: Math.round(Math.min(88, Math.max(12, x)) * 10) / 10,
-    y: Math.round(Math.min(86, Math.max(14, y)) * 10) / 10,
+    x: (item.x - 50) * 9,
+    y: 940 + (item.y - 14) * 5,
   };
 }
 
-const placementSchema = z.object({
-  url: z
-    .string()
-    .max(2048)
-    .refine(
-      (url) => designImageUrls([{ url, kind: 'image', title: '' }])[0] === url
-    ),
-  x: z.number().min(12).max(88),
-  y: z.number().min(14).max(86),
-});
+const placementSchema = z
+  .object({
+    url: z
+      .string()
+      .max(2048)
+      .refine(
+        (url) => designImageUrls([{ url, kind: 'image', title: '' }])[0] === url
+      ),
+    ...pointSchema.shape,
+    space: z.literal('canvas').optional(),
+  })
+  .refine(
+    ({ x, y, space }) =>
+      space === 'canvas' || (x >= 12 && x <= 88 && y >= 14 && y <= 86)
+  );
 
 export const saveBoardSchema = z.object({
   chatId: boardChatSchema,
   revision: z.number().int().min(0).max(2_147_483_646),
+  sheet: pointSchema.nullable().optional(),
   placements: z
     .array(placementSchema)
     .max(boardLimit)
