@@ -15,7 +15,13 @@ import {
   Search,
   Smartphone,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
@@ -104,6 +110,13 @@ const modes = [
 ] as const;
 type Mode = (typeof modes)[number]['value'];
 
+const wideWorkspace = '(min-width: 1280px)';
+function subscribeToWorkspaceWidth(notify: () => void) {
+  const media = window.matchMedia(wideWorkspace);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
 function StudioPage() {
   const { viewer } = Route.useRouteContext();
   return <DesignWorkspace key={viewer?.id ?? 'guest'} viewerId={viewer?.id} />;
@@ -146,6 +159,12 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const mobileSearch = useRef<HTMLInputElement>(null);
   const promptOpen =
     conversation?.chat === requestedChat ? conversation?.open : undefined;
+  const wide = useSyncExternalStore(
+    subscribeToWorkspaceWidth,
+    () => window.matchMedia(wideWorkspace).matches,
+    () => false
+  );
+  const conversationOpen = promptOpen ?? wide;
   const canPresent =
     available?.chat === requestedChat && available?.hasDesign === true;
   const prototype = Boolean(requestedChat && presentation === requestedChat);
@@ -192,6 +211,11 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   function focusPrompt() {
     const textarea = composer.current?.querySelector('textarea');
     textarea?.focus({ preventScroll: true });
+  }
+
+  function showPrompt(chat: string) {
+    setConversation({ chat, open: true });
+    requestAnimationFrame(focusPrompt);
   }
 
   function openChat(chat: string) {
@@ -253,9 +277,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         event.preventDefault();
         setConversation({
           chat: requestedChat,
-          open: !(
-            promptOpen ?? window.matchMedia('(min-width: 1280px)').matches
-          ),
+          open: !conversationOpen,
         });
       }
       if (event.key.toLowerCase() === 'v' && canPresent) {
@@ -269,7 +291,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     };
     document.addEventListener('keydown', toggle);
     return () => document.removeEventListener('keydown', toggle);
-  }, [requestedChat, workbench, promptOpen, canPresent]);
+  }, [requestedChat, workbench, conversationOpen, canPresent]);
 
   const account = (
     <AccountButton
@@ -473,15 +495,12 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 variant="ghost"
                 aria-label="Toggle conversation"
                 aria-controls="design-conversation"
-                aria-expanded={promptOpen}
+                aria-expanded={conversationOpen}
                 title="Toggle conversation (H)"
                 onClick={() =>
                   setConversation({
                     chat: requestedChat,
-                    open: !(
-                      promptOpen ??
-                      window.matchMedia('(min-width: 1280px)').matches
-                    ),
+                    open: !conversationOpen,
                   })
                 }
               >
@@ -578,11 +597,13 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               onSubmitChat: (chat) => {
                 if (workbench) return;
                 const id = designPageId(chat);
-                if (id)
+                if (id) {
+                  setConversation({ chat, open: true });
                   void navigate({
                     to: '/studio/design/$designId',
                     params: { designId: id },
                   });
+                }
               },
               prepare: (text, chat) => {
                 let message = `Target viewport: ${format}.\n\n${mode === 'plan' ? planFirst : ''}${text}`;
@@ -664,7 +685,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   target={target?.chat === chatId ? target.element : null}
                   onTarget={(element) => {
                     setTarget(element ? { chat: chatId, element } : null);
-                    if (element) focusPrompt();
+                    if (element) showPrompt(chatId);
                   }}
                   onCanvasState={(chat, hasDesign, loading) => {
                     if (!loading)
@@ -685,9 +706,11 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   }
                   onFramePrompt={(text) => {
                     if (!prompt.trim()) setPrompt(text);
-                    focusPrompt();
+                    showPrompt(chatId);
                   }}
-                  onEditPrompt={focusPrompt}
+                  onEditPrompt={() => {
+                    if (conversationOpen) focusPrompt();
+                  }}
                 />
               ),
             }}

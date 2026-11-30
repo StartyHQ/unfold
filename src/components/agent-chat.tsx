@@ -586,6 +586,7 @@ function PageChat({
     </button>
   );
 
+  const compact = Boolean(studio?.dashboard && studio.workbench);
   const composer = (
     <form
       data-boo-prompt={studio ? '' : undefined}
@@ -608,7 +609,13 @@ function PageChat({
         submit();
       }}
     >
-      <AttachedFiles attachments={attachments} className="px-3 pt-3" />
+      <AttachedFiles
+        attachments={attachments}
+        className={cn('px-3 pt-3', {
+          'max-h-[min(20dvh,6rem)] shrink-0 overflow-y-auto overscroll-contain':
+            compact,
+        })}
+      />
       {studio?.targetLabel ? (
         <div className="px-3 pt-3">
           <Button
@@ -649,10 +656,13 @@ function PageChat({
         disabled={chat.approval !== null}
         enterKeyHint="send"
         className={cn(
-          'block field-sizing-content max-h-[40svh] w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-60',
+          'block field-sizing-content w-full resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground disabled:opacity-60',
+          compact
+            ? 'max-h-[min(22dvh,7rem)] min-h-10 px-3 pt-2.5 leading-5 sm:text-sm'
+            : 'max-h-[40svh] px-4 pt-3.5 leading-6',
           studio?.dashboard
             ? studio.workbench
-              ? 'max-h-32 min-h-9'
+              ? ''
               : 'min-h-24'
             : studio
               ? started
@@ -1001,10 +1011,14 @@ function PageChat({
             role="log"
             aria-label="Conversation"
             aria-busy={chat.streaming || chat.loading || undefined}
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The transcript needs keyboard scrolling even when it contains only text.
+            tabIndex={compact ? 0 : undefined}
             className={cn(
               'min-h-0 overflow-y-auto overscroll-contain',
               {
-                'flex-1': !studio?.workbench,
+                'flex-1': !studio?.workbench || compact,
+                'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring':
+                  compact,
                 'max-h-80': Boolean(studio) && !studio?.workbench,
                 'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
                   studio?.workbench && !studio.dashboard,
@@ -1017,7 +1031,10 @@ function PageChat({
               ref={content}
               className={cn(
                 'mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-3 pb-5',
-                { 'gap-6 pt-4 pb-8 md:pt-10': !studio }
+                {
+                  'gap-6 pt-4 pb-8 md:pt-10': !studio,
+                  'gap-3 px-3 pb-3': compact,
+                }
               )}
             >
               {chat.loading ? <ThreadSkeleton /> : null}
@@ -1027,6 +1044,7 @@ function PageChat({
                   <Turn
                     key={i}
                     message={m}
+                    compact={compact}
                     writing={last && chat.streaming}
                     status={studio?.assistantStatus(m, last && chat.streaming)}
                     userText={
@@ -1091,7 +1109,7 @@ function PageChat({
                 !started && !studio,
               'px-0': Boolean(studio),
               'pointer-events-auto': studio?.workbench,
-              'mt-auto': studio?.workbench && !studio.dashboard,
+              'mt-auto': studio?.workbench,
             }
           )}
         >
@@ -1146,7 +1164,7 @@ function PageChat({
       key="canvas"
       className={cn(
         'min-h-0 min-w-0',
-        studio.workbench && 'absolute inset-0',
+        studio.workbench && !studio.dashboard && 'absolute inset-0',
         studio.dashboard && 'sight-canvas'
       )}
     >
@@ -1176,7 +1194,9 @@ function PageChat({
       className={cn(
         'min-w-0',
         studio.workbench
-          ? 'group/workspace relative min-h-0 flex-1'
+          ? cn('group/workspace relative min-h-0 flex-1', {
+              'sight-editor-body': studio.dashboard,
+            })
           : studio.dashboard
             ? 'sight-launcher-chat'
             : 'grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
@@ -1330,11 +1350,13 @@ function useFollow() {
   const [away, setAway] = useState(false);
   const content = useCallback((inner: HTMLDivElement | null) => {
     if (!inner) return;
+    const viewport = inner.parentElement;
     const observer = new ResizeObserver(() => {
-      if (pinned.current && thread.current)
-        thread.current.scrollTop = thread.current.scrollHeight;
+      if (pinned.current && viewport?.clientHeight)
+        viewport.scrollTop = viewport.scrollHeight;
     });
     observer.observe(inner);
+    if (viewport) observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
   const follow = () => {
@@ -1348,6 +1370,7 @@ function useFollow() {
     follow,
     onScroll: (e: UIEvent<HTMLDivElement>) => {
       const el = e.currentTarget;
+      if (!el.clientHeight) return;
       pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
       setAway(!pinned.current);
     },
@@ -1390,6 +1413,7 @@ const Turn = memo(function Turn({
   onOpenFile,
   status,
   userText,
+  compact,
 }: {
   message: ChatMessage;
   writing: boolean;
@@ -1397,6 +1421,7 @@ const Turn = memo(function Turn({
   onOpenFile: (file: ChatFile, from: HTMLElement) => void;
   status?: string | null;
   userText?: string;
+  compact?: boolean;
 }) {
   if (message.role === 'note')
     return (
@@ -1410,21 +1435,39 @@ const Turn = memo(function Turn({
         {message.attached?.length ? (
           <SentFiles files={message.attached} className="max-w-[80%]" />
         ) : null}
-        <div className="max-w-[80%] rounded-2xl bg-muted px-4 py-2.5 text-base leading-6 break-words whitespace-pre-wrap">
+        <div
+          className={cn(
+            'min-w-0 bg-muted whitespace-pre-wrap',
+            compact
+              ? 'max-w-[92%] rounded-lg px-3 py-2 text-sm leading-5 wrap-anywhere'
+              : 'max-w-[80%] rounded-2xl px-4 py-2.5 text-base leading-6 break-words'
+          )}
+        >
           {userText ?? message.content}
         </div>
       </div>
     );
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {status ? (
-        <p className="text-sm text-muted-foreground">{status}</p>
+        <p
+          className={cn(
+            'text-muted-foreground',
+            compact ? 'text-xs leading-5' : 'text-sm'
+          )}
+        >
+          {status}
+        </p>
       ) : (
         <Answer
           message={message}
           writing={writing}
           onOpenFile={onOpenFile}
-          className="space-y-3 text-base leading-7 [&_h1]:mt-6 [&_h1]:text-xl [&_h2]:mt-6 [&_h2]:text-lg [&_h3]:mt-5"
+          className={
+            compact
+              ? 'min-w-0 space-y-2 text-sm leading-5 wrap-anywhere [&_h1]:mt-3 [&_h2]:mt-3 [&_h3]:mt-2'
+              : 'space-y-3 text-base leading-7 [&_h1]:mt-6 [&_h1]:text-xl [&_h2]:mt-6 [&_h2]:text-lg [&_h3]:mt-5'
+          }
         />
       )}
       {writing || !message.content || status ? null : (
