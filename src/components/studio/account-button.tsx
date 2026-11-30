@@ -59,6 +59,7 @@ export function AccountButton({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={signingOut}
+        aria-label={signingOut ? 'Signing out' : `Account menu for ${name}`}
         className={cn(ROW, inverse ? inverseRow : 'text-foreground')}
       >
         <Avatar size="sm">

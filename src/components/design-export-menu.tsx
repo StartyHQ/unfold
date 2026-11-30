@@ -55,7 +55,7 @@ export function DesignExportMenu({
     setBusy(format);
     try {
       const file = await designExportFile(format, design);
-      const width = design.width === 375 ? 'phone' : 'wide';
+      const width = design.width <= 390 ? 'phone' : 'wide';
       const filename =
         format === 'jsx'
           ? 'SightlineDesign.jsx'

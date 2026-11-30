@@ -23,3 +23,15 @@ export const designBoards = pgTable(
   },
   (board) => [primaryKey({ columns: [board.userId, board.chatId] })]
 );
+
+export const designProjects = pgTable(
+  'design_projects',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    title: text().notNull(),
+  },
+  (project) => [primaryKey({ columns: [project.userId, project.chatId] })]
+);

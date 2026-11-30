@@ -53,6 +53,7 @@
   --color-signal: var(--signal);
   --color-landing-paper: var(--landing-paper);
   --color-landing-deep: var(--landing-deep);
+  --color-landing-action: var(--landing-action);
   --color-landing-pink-edge: var(--landing-pink-edge);
   --shadow-sight-bezel: var(--sight-bezel);
   --shadow-sight-surface: var(--sight-surface);
@@ -64,12 +65,35 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --font-sans: 'Google Sans Flex Variable', sans-serif;
+  --font-sans: var(--sight-active-font, var(--sight-google));
   --animate-reveal: reveal var(--reveal-duration) var(--ease-reveal) both; /* How a section arrives as its page opens */
   --animate-change: change var(--change-duration) var(--ease-reveal) both; /* How a part arrives after a click */
 }
 
 :root {
+  --sight-unit: 4px; /* Studio spacing scale */
+  --sight-quick: 120ms; /* Press and attachment feedback */
+  --sight-focus: 200ms; /* Focus and hover feedback */
+  --sight-panel: 320ms; /* Studio panel movement */
+  --sight-handoff: 600ms; /* Workspace handoff and camera fit */
+  --sight-shimmer: 1600ms; /* Actual generation activity */
+  --sight-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* Settling motion */
+  --sight-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* Panel movement */
+  --sight-spring: cubic-bezier(0.2, 1.35, 0.4, 1); /* Small attachment pop */
+  --sight-radius-compact: 8px; /* Compact studio corners */
+  --sight-radius-soft: 12px; /* Default studio corners */
+  --sight-radius-panel: 20px; /* Floating panels and empty states */
+  --sight-radius-composer: 28px; /* Launcher composer corners */
+  --sight-sidebar: 260px; /* Open project library sidebar */
+  --sight-rail: 64px; /* Collapsed studio rail */
+  --sight-thread: 320px; /* Full size conversation panel */
+  --sight-grid-pitch: 24px; /* Canvas draft grid spacing */
+  --sight-system: system-ui, sans-serif; /* Optional studio typeface */
+  --sight-google:
+    'Google Sans Flex Variable', sans-serif; /* Sightline's default typeface */
+  --sight-active-font: var(
+    --sight-google
+  ); /* Typeface currently applied to the studio */
   --background: #f2faff;
   --foreground: #172c40;
   --card: #fff;
@@ -91,12 +115,9 @@
   --sky-board: #e0f3ff; /* Sky-blue canvas and pale artwork highlights */
   --sky-line: #85caef; /* Drafting grid and orbit outlines */
   --signal: #ff4296; /* The active orbit and paper tabs */
-  --landing-paper: var(
-    --card
-  ); /* White type and highlights on the landing artwork */
-  --landing-deep: var(
-    --foreground
-  ); /* Blue ink behind white type and in the deepest recesses */
+  --landing-paper: #fff; /* White type and highlights on the landing artwork */
+  --landing-deep: #172c40; /* Blue ink and deepest recesses on the landing */
+  --landing-action: #b90057; /* The dark pink landing and sign-in action */
   --landing-sky: var(--sky-line); /* Sky-blue metal and reflected light */
   --landing-sky-shadow: #397ba4; /* Shaded midtone on the sky-blue screen */
   --landing-glint: var(--sky-board); /* Pale edges and inlaid interface lines */
@@ -164,6 +185,546 @@
   --open-scale: 0.98; /* The size an opening starts from: 1 for none */
   --open-shift: 0.75rem; /* How far a dialog rises as it opens */
   --open-blur: 0px; /* How soft an opening starts: 0px for sharp */
+}
+
+:root {
+  --sight-base-palette: light-dark(#f3f3f5, #0e0f11); /* Drafting surface */
+  --sight-card-palette: light-dark(
+    #fff,
+    #16171a
+  ); /* Sidebar, chrome and panels */
+  --sight-popover-palette: light-dark(#fff, #1e2024); /* Floating menus */
+  --sight-secondary-palette: light-dark(
+    #ededf0,
+    #1e2024
+  ); /* Secondary controls */
+  --sight-hover-palette: light-dark(
+    #e3e4e8,
+    #2a2c31
+  ); /* Selected and hovered controls */
+  --sight-ink-palette: light-dark(#1d1e23, #ecedee); /* Main studio text */
+  --sight-muted-palette: light-dark(
+    #50535d,
+    #a1a4ab
+  ); /* Secondary studio text */
+  --sight-tertiary: light-dark(
+    #636772,
+    #868990
+  ); /* Quiet metadata, lifted for legibility */
+  --sight-border-palette: light-dark(
+    rgb(25 28 34 / 12%),
+    rgb(255 255 255 / 8%)
+  ); /* Hairline dividers */
+  --sight-input-palette: light-dark(
+    rgb(25 28 34 / 20%),
+    rgb(255 255 255 / 16%)
+  ); /* Strong borders */
+  --sight-action-ink: #171019; /* Ink on pink actions */
+  --sight-error-palette: light-dark(#b42339, #ff818e); /* Errors */
+  --sight-soft-pink: #f489b7; /* Alternate studio accent */
+  --sight-dot: light-dark(
+    rgb(25 28 34 / 13%),
+    rgb(236 237 238 / 9%)
+  ); /* Drafting grid */
+  --sight-frame-shadow: 0 14px 48px
+    light-dark(rgb(25 28 34 / 15%), rgb(0 0 0 / 32%)); /* Artboard depth */
+  --sight-overlay: 0 10px 38px light-dark(rgb(25 28 34 / 14%), rgb(0 0 0 / 45%)); /* Floating conversation and prompt */
+}
+
+/* Semantic application colors; light-dark follows the document's chosen scheme. */
+:root {
+  --background: var(--sight-base-palette);
+  --card: var(--sight-card-palette);
+  --popover: var(--sight-popover-palette);
+  --secondary: var(--sight-secondary-palette);
+  --muted: var(--sight-secondary-palette);
+  --accent: var(--sight-hover-palette);
+  --foreground: var(--sight-ink-palette);
+  --muted-foreground: var(--sight-muted-palette);
+  --border: var(--sight-border-palette);
+  --input: var(--sight-input-palette);
+  --primary: var(--sight-active-accent, var(--signal));
+  --primary-foreground: var(--sight-action-ink);
+  --destructive: var(--sight-error-palette);
+  --radius: var(--sight-active-radius, var(--sight-radius-soft));
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-ring: var(--ring);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sight-surface: var(--sight-frame-shadow); /* Shared artboard shadow */
+  --sight-accent-soft: color-mix(
+    in oklab,
+    var(--primary) 15%,
+    transparent
+  ); /* Selection and focus glow */
+}
+
+@layer base {
+  .sightline-auth,
+  .sightline-settings {
+    color-scheme: light;
+    color: var(--sight-ink-palette);
+  }
+  .sight-theme-example {
+    color: var(--sight-ink-palette);
+    border-color: var(--sight-border-palette);
+    background: var(--sight-base-palette);
+    font-family: var(--sight-google);
+    border-radius: var(--sight-radius-soft);
+  }
+  .sight-theme-example[data-theme-sample='dark'] {
+    color-scheme: dark;
+  }
+  .sight-theme-example[data-theme-sample='light'] {
+    color-scheme: light;
+  }
+  .sight-theme-example[data-sight-font='system'] {
+    font-family: var(--sight-system);
+  }
+  .sight-theme-example[data-sight-corners='compact'] {
+    border-radius: var(--sight-radius-compact);
+  }
+  .sight-theme-example[data-sight-corners='round'] {
+    border-radius: var(--sight-radius-panel);
+  }
+  .sight-theme-example p + p {
+    color: var(--sight-muted-palette);
+  }
+  .sight-theme-example > span {
+    background: var(--signal);
+    color: var(--sight-action-ink);
+  }
+  .sight-theme-example[data-sight-accent='soft'] > span {
+    background: var(--sight-soft-pink);
+  }
+  .sight-studio {
+    min-height: 100dvh;
+  }
+  .sight-dashboard {
+    display: grid;
+    grid-template-columns: var(--sight-sidebar) minmax(0, 1fr);
+    transition: grid-template-columns var(--sight-panel)
+      var(--sight-ease-in-out);
+  }
+  .sight-dashboard[data-rail='collapsed'] {
+    grid-template-columns: var(--sight-rail) minmax(0, 1fr);
+  }
+  .sight-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    min-width: 0;
+    overflow: clip;
+  }
+  .sight-dashboard[data-rail='collapsed'] .sight-sidebar-top {
+    flex-direction: column;
+  }
+  .sight-dashboard[data-rail='collapsed']
+    .sight-sidebar
+    :is(
+      [data-slot='name'],
+      [data-slot='account-name'],
+      .sight-new span,
+      .sight-side-search,
+      .sight-side-account > :last-child:not(:first-child)
+    ),
+  .sight-avatar-only [data-slot='account-name'] {
+    display: none;
+  }
+  .sight-dashboard[data-rail='collapsed'] .sight-sidebar .sight-new {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .sight-mobile-header {
+    display: none;
+  }
+  .sight-dash-main {
+    padding: clamp(3.5rem, 13vh, 8.75rem) clamp(1.25rem, 4vw, 4.5rem) 2.5rem;
+  }
+  .sight-home-intro {
+    margin-bottom: 1.75rem;
+  }
+  .sight-particle-wave {
+    position: absolute;
+    z-index: -1;
+    inset: -6.3rem -1rem -11rem;
+    pointer-events: none;
+    background-image: radial-gradient(
+      circle,
+      var(--sight-dot) 0.8px,
+      transparent 1.5px
+    );
+    background-size: 12px 12px;
+    transform: perspective(36rem) rotateX(31deg) skewY(-6deg);
+    mask-image:
+      radial-gradient(ellipse at 70% 34%, var(--foreground), transparent 64%),
+      radial-gradient(ellipse at 20% 63%, var(--foreground), transparent 57%);
+    opacity: 0.85;
+  }
+  .sight-home-chat {
+    min-height: 0;
+  }
+  .sight-home-chat :is(.sight-chat-header, .sight-chat-thread) {
+    display: none;
+  }
+  .sight-home-chat .sight-chat-dock {
+    padding: 0;
+  }
+  .sight-home-chat .sight-chat-dock p {
+    text-align: center;
+  }
+  .sight-composer {
+    view-transition-name: sightline-prompt;
+    overflow: hidden;
+    border: 1px solid var(--input);
+    border-radius: var(--sight-active-composer, var(--sight-radius-composer));
+    background: var(--card);
+    box-shadow: var(--sight-overlay);
+    transition:
+      border-color var(--sight-focus),
+      box-shadow var(--sight-focus);
+  }
+  .sight-home-chat .sight-composer {
+    animation: reveal var(--sight-panel) var(--sight-ease-out) both 70ms;
+  }
+  .sight-composer:focus-within {
+    border-color: var(--primary);
+    box-shadow:
+      0 0 0 3px var(--sight-accent-soft),
+      var(--sight-overlay);
+  }
+  .sight-composer button[type='submit']:active:not(:disabled) {
+    scale: 0.93;
+  }
+  .sight-composer [data-slot='attachment'] {
+    animation: sight-attachment var(--sight-focus) var(--sight-spring) both;
+  }
+  .sight-suggestions {
+    margin-top: 1rem;
+  }
+  .sight-library {
+    margin-top: clamp(2.5rem, 9vh, 6rem);
+  }
+  .sight-project-empty,
+  .sight-project-cover,
+  .sight-moving-grid,
+  .sight-canvas :is(.sight-generating, .sight-canvas-empty) {
+    background-image: radial-gradient(
+      circle,
+      var(--sight-dot) 0.75px,
+      transparent 1.5px
+    );
+    background-size: var(--sight-grid-pitch) var(--sight-grid-pitch);
+  }
+  .sight-project-card {
+    transition:
+      translate var(--sight-focus) var(--sight-ease-out),
+      border-color var(--sight-focus);
+  }
+  .sight-project-card:hover {
+    translate: 0 -3px;
+    border-color: var(--input);
+  }
+  .sight-project-card .sight-cover-frame {
+    transition: transform var(--sight-panel) var(--sight-ease-out);
+  }
+  .sight-project-card:hover .sight-cover-frame {
+    transform: scale(1.025);
+  }
+  .sight-workspace {
+    height: 100dvh;
+    overflow: clip;
+  }
+  .sight-workspace-main {
+    height: 100%;
+  }
+  .sight-workspace-bar {
+    min-height: 48px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .sight-workbench-chat {
+    position: absolute;
+    z-index: 40;
+    inset: 0;
+    pointer-events: none;
+  }
+  .sight-workbench-chat :is(.sight-chat-header, .sight-chat-thread) {
+    position: absolute;
+    left: 0;
+    width: var(--sight-thread);
+    pointer-events: auto;
+    background: var(--card);
+    border-right: 1px solid var(--border);
+  }
+  .sight-workbench-chat .sight-chat-header {
+    top: 0;
+    height: 42px;
+    border-bottom: 1px solid var(--border);
+    padding-inline: 1rem;
+  }
+  .sight-workbench-chat .sight-chat-thread {
+    top: 42px;
+    bottom: 0;
+  }
+  [data-panel='closed'] :is(.sight-chat-header, .sight-chat-thread) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .sight-workbench-chat .sight-chat-dock {
+    position: absolute;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 50%;
+    width: min(calc(100% - 2rem), 44rem);
+    max-width: none;
+    padding: 0;
+    transform: translateX(-50%);
+  }
+  .sight-workbench-chat .sight-composer {
+    border-radius: var(--sight-active-composer, var(--sight-radius-panel));
+  }
+  .sight-canvas-anchor {
+    top: 0;
+    bottom: 0;
+    left: 0;
+  }
+  .sight-canvas-toolbar {
+    margin-left: 12px;
+  }
+  .sight-canvas :is(.sight-generating, .sight-canvas-empty) {
+    padding-left: 24px;
+    padding-bottom: 8rem;
+  }
+  .sight-canvas-controls {
+    bottom: 7.6rem;
+  }
+  .sight-generating-frame {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-color: var(--primary);
+    box-shadow:
+      0 0 0 4px var(--sight-accent-soft),
+      var(--sight-frame-shadow);
+  }
+  .sight-generating-frame[data-format='mobile'] {
+    max-width: 16rem;
+  }
+  .sight-generating-frame::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(
+      100deg,
+      transparent 25%,
+      var(--sight-accent-soft) 47%,
+      transparent 68%
+    );
+    animation: sight-shimmer var(--sight-shimmer) linear infinite;
+  }
+  .sight-artboard-busy {
+    animation: sight-pulse var(--sight-shimmer) var(--sight-ease-in-out)
+      infinite alternate;
+  }
+  .sight-artboard-reveal {
+    animation: sight-result var(--sight-handoff) var(--sight-ease-out) both;
+  }
+  .sight-camera-ease {
+    transition:
+      translate var(--sight-handoff) var(--sight-ease-out),
+      scale var(--sight-handoff) var(--sight-ease-out);
+  }
+  .sight-selection-handles {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .sight-selection-handles::before,
+  .sight-selection-handles::after {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 7px;
+    margin: -4px;
+    content: '';
+    background:
+      linear-gradient(var(--primary), var(--primary)) left / 7px 7px no-repeat,
+      linear-gradient(var(--primary), var(--primary)) right / 7px 7px no-repeat;
+  }
+  .sight-selection-handles::after {
+    inset: auto 0 0;
+  }
+  body:has(.sight-studio) [data-slot='toast-viewport'] {
+    inset: auto auto max(1rem, env(safe-area-inset-bottom)) 1rem;
+    width: min(24rem, calc(100vw - 2rem));
+  }
+  body:has(.sight-studio) [data-slot='toast'] {
+    translate: 0 calc(-100% - var(--toast-index, 0) * 1.5rem);
+  }
+  body:has(.sight-studio) [data-slot='tooltip-content'] {
+    animation-duration: 150ms;
+  }
+  @media (min-width: 1280px) {
+    .sight-workspace
+      [data-panel]:not([data-panel='closed'])
+      .sight-canvas-anchor {
+      left: var(--sight-thread);
+    }
+    .sight-workspace
+      [data-panel]:not([data-panel='closed'])
+      .sight-canvas-toolbar {
+      margin-left: calc(var(--sight-thread) + 12px);
+    }
+    .sight-workspace [data-panel]:not([data-panel='closed']) .sight-chat-dock {
+      left: calc(50% + var(--sight-thread) / 2);
+      width: min(calc(100% - var(--sight-thread) - 2rem), 44rem);
+    }
+    .sight-workspace
+      [data-panel]:not([data-panel='closed'])
+      .sight-canvas
+      :is(.sight-generating, .sight-canvas-empty) {
+      padding-left: calc(var(--sight-thread) + 24px);
+    }
+  }
+  @media (max-width: 1279px) {
+    [data-panel='auto']
+      .sight-workbench-chat
+      :is(.sight-chat-header, .sight-chat-thread) {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .sight-workbench-chat :is(.sight-chat-header, .sight-chat-thread) {
+      left: 12px;
+      width: min(var(--sight-thread), calc(100% - 24px));
+      border: 1px solid var(--border);
+      box-shadow: var(--sight-overlay);
+    }
+    .sight-workbench-chat .sight-chat-header {
+      top: 12px;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .sight-workbench-chat .sight-chat-thread {
+      top: 54px;
+      bottom: 8rem;
+    }
+  }
+  @media (max-width: 767px) {
+    .sight-dashboard,
+    .sight-dashboard[data-rail='collapsed'] {
+      display: block;
+    }
+    .sight-sidebar {
+      display: none;
+    }
+    .sight-mobile-header {
+      display: flex;
+    }
+    .sight-dash-main {
+      padding-top: 4.25rem;
+    }
+    .sight-library {
+      margin-top: 2.5rem;
+    }
+    .sight-workspace {
+      height: auto;
+      overflow: visible;
+    }
+    .sight-workspace-bar {
+      min-height: 84px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-block: 5px;
+    }
+    .sight-workspace-bar .sight-view-switch {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: center;
+    }
+    .sight-workspace .sight-prompt-root {
+      min-height: max(38rem, calc(100dvh - 84px));
+    }
+    .sight-workbench-chat .sight-chat-dock {
+      position: fixed;
+      bottom: 0;
+      width: calc(100% - 20px);
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+    .sight-workbench-chat .sight-chat-header {
+      position: fixed;
+      top: auto;
+      right: 10px;
+      bottom: 7.75rem;
+      left: 10px;
+      width: auto;
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+    .sight-workbench-chat .sight-chat-thread {
+      position: fixed;
+      top: auto;
+      right: 10px;
+      bottom: calc(7.75rem + 42px);
+      left: 10px;
+      width: auto;
+      max-height: 38svh;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .sight-canvas-controls {
+      bottom: 8.1rem;
+      left: 12px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sight-studio *,
+    .sight-studio *::after {
+      transition-duration: 0s !important;
+    }
+    .sight-home-chat .sight-composer,
+    .sight-composer [data-slot='attachment'],
+    .sight-generating-frame::after,
+    .sight-artboard-busy,
+    .sight-artboard-reveal {
+      animation: none;
+    }
+  }
+}
+
+@keyframes sight-attachment {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+@keyframes sight-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes sight-pulse {
+  to {
+    box-shadow:
+      0 0 0 5px var(--sight-accent-soft),
+      var(--sight-frame-shadow);
+  }
+}
+@keyframes sight-result {
+  from {
+    opacity: 0.45;
+    clip-path: inset(0 0 10% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
 }
 
 @keyframes reveal {
@@ -537,6 +1098,10 @@
   ::view-transition-new(root) {
     animation-duration: var(--change-duration);
     animation-timing-function: var(--ease-reveal);
+  }
+  ::view-transition-group(sightline-prompt) {
+    animation-duration: var(--sight-handoff);
+    animation-timing-function: var(--sight-ease-out);
   }
   /* The loading bar stays live through the page cross-fade instead of fading with the old page. */
   ::view-transition-old(route-progress) {

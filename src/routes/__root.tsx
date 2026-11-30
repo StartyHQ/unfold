@@ -102,7 +102,7 @@ function RootLayout() {
   useViewerCheck();
 
   return (
-    <TooltipProvider>
+    <TooltipProvider delay={400}>
       <Toaster>
         <Outlet />
         <PrivacyBanner />

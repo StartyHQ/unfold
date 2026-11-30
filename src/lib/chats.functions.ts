@@ -9,7 +9,12 @@ import {
   stopAgentTurn,
 } from '@/lib/capabilities.server';
 import { deleteBoard } from '@/lib/design-board.server';
+import {
+  deleteProjectTitle,
+  saveProjectTitle,
+} from '@/lib/design-projects.server';
 import { designPageId } from '@/lib/design-studio';
+import { PublicError } from '@/lib/public-error';
 
 // The signed-in person's chats with an AI agent (<AgentChat> uses these): theirs only, from the session.
 const agent = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
@@ -49,8 +54,27 @@ export const forgetChat = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const user = await requireUser();
     await deleteChat(data.chat, { userId: user.id });
-    if (designPageId(data.chat)) await deleteBoard(user.id, data.chat);
+    if (designPageId(data.chat))
+      await Promise.all([
+        deleteBoard(user.id, data.chat),
+        deleteProjectTitle(user.id, data.chat),
+      ]);
     return { deleted: true };
+  });
+
+export const renameDesignProject = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      chat: chat.refine((id) => Boolean(designPageId(id))),
+      title: z.string().trim().min(1).max(80),
+    })
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    const found = await openChat(data.chat, { userId: user.id });
+    if (!found.messages.length)
+      throw new PublicError('This project could not be opened.');
+    return saveProjectTitle(user.id, data.chat, data.title);
   });
 
 // Stop: ends the turn on the service (closing the page no longer does), keeping what it wrote.

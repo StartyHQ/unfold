@@ -6,15 +6,35 @@ import {
   useMatch,
 } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  CircleHelp,
+  Globe,
+  PanelLeft,
+  Plus,
+  Search,
+  Smartphone,
+} from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
 import { DesignCanvas } from '@/components/design-canvas';
 import { HtmlDesignCanvas } from '@/components/html-design-canvas';
+import { Logo } from '@/components/logo';
+import { PendingIcon } from '@/components/page-pending';
+import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
+import { AccountButton } from '@/components/studio/account-button';
+import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
+import { ProjectTitle } from '@/components/studio/project-title';
+import {
+  ProjectLinks,
+  ProjectSearch,
+  RecentProjects,
+} from '@/components/studio/sightline-projects';
+import { SightlineTheme } from '@/components/studio/sightline-theme';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,25 +47,33 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { WorkspaceFrame } from '@/components/workspace-frame';
 import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
-import { formats, promptLimit } from '@/lib/design';
-import type { DesignIdea } from '@/lib/design-ideas';
+import { useSightlineProjects } from '@/hooks/use-sightline-projects';
+import { promptLimit } from '@/lib/design';
+import { designIdeas, type DesignIdea } from '@/lib/design-ideas';
 import {
   designChatId,
   designPageId,
   htmlDesignOf,
   isDesignImageReply,
+  planFirst,
   withDesignTarget,
   type DesignElementTarget,
 } from '@/lib/design-studio';
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
+import { useStudioLook } from '@/stores/studio-look';
 
 export const Route = createFileRoute('/studio')({
   beforeLoad: ({ context, location }) => {
@@ -62,166 +90,451 @@ export const Route = createFileRoute('/studio')({
       {
         name: 'description',
         content:
-          'Generate, preview and download an HTML design for one desktop or mobile interface in your Sightline studio.',
+          'Create, revise and export HTML interface designs in Sightline.',
       },
       { name: 'robots', content: 'noindex' },
     ],
   }),
-  component: DesignStudio,
+  component: StudioPage,
 });
 
-function DesignStudio() {
+const modes = [
+  { value: 'design', label: 'Design' },
+  { value: 'plan', label: 'Plan first' },
+] as const;
+type Mode = (typeof modes)[number]['value'];
+
+function StudioPage() {
   const { viewer } = Route.useRouteContext();
-  return (
-    <DesignWorkspace key={viewer?.id ?? 'guest'} signedIn={Boolean(viewer)} />
-  );
+  return <DesignWorkspace key={viewer?.id ?? 'guest'} viewerId={viewer?.id} />;
 }
 
-function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
+function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const navigate = Route.useNavigate();
   const match = useMatch({
     from: '/studio/design/$designId',
     shouldThrow: false,
   });
-  const designId = match?.params.designId;
-  const requestedChat = designId
-    ? (designChatId(designId) ?? undefined)
+  const requestedChat = match
+    ? (designChatId(match.params.designId) ?? undefined)
     : undefined;
   const workbench = Boolean(requestedChat);
-  const lastOpened = useRef<string | null>(null);
-  const seenRoute = useRef<string | undefined>(undefined);
-  const [currentDesign, setCurrentDesign] = useState<string | null>(null);
-  const [promptPanel, setPromptPanel] = useState<{
+  const projects = useSightlineProjects();
+  const project = projects.data?.find(({ chat }) => chat === requestedChat);
+  const look = useStudioLook((s) => s.look);
+  const { prompt, format, setPrompt, setFormat } = useDesignDraft();
+  const [sidebar, setSidebar] = useState(true);
+  const [drawer, setDrawer] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [mode, setMode] = useState<Mode>('design');
+  const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
+  const [conversation, setConversation] = useState<{
     chat: string;
     open: boolean;
-  } | null>(null);
-  const promptOpen =
-    promptPanel?.chat === requestedChat ? promptPanel?.open : undefined;
+  }>();
   const [target, setTarget] = useState<{
-    chatId: string;
+    chat: string;
     element: DesignElementTarget;
   } | null>(null);
+  const [presentation, setPresentation] = useState<string | null>(null);
+  const [available, setAvailable] = useState<{
+    chat: string;
+    hasDesign: boolean;
+  }>();
   const composer = useRef<HTMLDivElement>(null);
-  const confirmedIdea = useRef(false);
-  const { prompt, format, setPrompt, setFormat } = useDesignDraft();
-  const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
-  const [usedIdea, setUsedIdea] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const mobileSearch = useRef<HTMLInputElement>(null);
+  const promptOpen =
+    conversation?.chat === requestedChat ? conversation?.open : undefined;
+  const canPresent =
+    available?.chat === requestedChat && available?.hasDesign === true;
+  const prototype = Boolean(requestedChat && presentation === requestedChat);
   const history = useCapabilityJobs(
-    signedIn && !workbench ? 'text_to_image@2' : null
+    viewerId && !workbench ? 'text_to_image@2' : null
   );
-  const runs = history.data ?? [];
+  const legacyRuns = history.data ?? [];
   const legacy =
-    runs.find((run) => run.status === 'pending') ??
-    runs.find((run) => run.status === 'done');
+    legacyRuns.find((run) => run.status === 'pending') ??
+    legacyRuns.find((run) => run.status === 'done');
 
   useEffect(restoreSignInDraft, []);
+  useEffect(() => {
+    void useStudioLook.persist?.rehydrate();
+  }, []);
+  useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    const active = {
+      '--sight-active-accent':
+        look.accent === 'soft' ? 'var(--sight-soft-pink)' : '',
+      '--sight-active-font':
+        look.font === 'system' ? 'var(--sight-system)' : '',
+      '--sight-active-radius':
+        look.corners === 'compact'
+          ? 'var(--sight-radius-compact)'
+          : look.corners === 'round'
+            ? 'var(--sight-radius-panel)'
+            : '',
+      '--sight-active-composer':
+        look.corners === 'compact'
+          ? 'var(--sight-radius-panel)'
+          : look.corners === 'round'
+            ? 'calc(var(--sight-radius-panel) * 1.65)'
+            : '',
+    };
+    for (const [token, value] of Object.entries(active)) {
+      if (value) style.setProperty(token, value);
+    }
+    return () => {
+      for (const token of Object.keys(active)) style.removeProperty(token);
+    };
+  }, [look]);
 
-  const onCanvasState = useCallback(
-    (chatId: string, hasDesign: boolean, loading: boolean) => {
-      const pageId = hasDesign ? designPageId(chatId) : null;
-      if (!requestedChat) seenRoute.current = undefined;
-      if (requestedChat === chatId) seenRoute.current = chatId;
-      if (loading) return;
-      // A fresh URL is authoritative until the chat has switched to it. After
-      // that, History and New chat drive the URL without remounting the thread.
-      if (
-        requestedChat &&
-        requestedChat !== chatId &&
-        seenRoute.current !== requestedChat
-      )
-        return;
-      setCurrentDesign(pageId);
-      if (requestedChat === chatId) {
-        lastOpened.current = chatId;
-      } else if (pageId && lastOpened.current !== chatId) {
-        lastOpened.current = chatId;
-        void navigate({
-          to: '/studio/design/$designId',
-          params: { designId: pageId },
-          replace: Boolean(requestedChat),
-        });
-      } else if (requestedChat && !pageId) {
-        lastOpened.current = null;
-        void navigate({ to: '/studio', replace: true });
-      }
-    },
-    [navigate, requestedChat]
-  );
+  function focusPrompt() {
+    const textarea = composer.current?.querySelector('textarea');
+    textarea?.focus({ preventScroll: true });
+  }
+
+  function openChat(chat: string) {
+    const id = designPageId(chat);
+    if (!id || requestedChat === chat) return;
+    setDrawer(false);
+    setTarget(null);
+    setPrompt('');
+    void navigate({ to: '/studio/design/$designId', params: { designId: id } });
+  }
+
+  function startProject() {
+    setDrawer(false);
+    setTarget(null);
+    setPrompt('');
+    setMode('design');
+    if (workbench) void navigate({ to: '/studio' });
+    else focusPrompt();
+  }
 
   function applyIdea(idea: DesignIdea) {
     setPrompt(idea.prompt);
     setFormat(idea.format);
-    setUsedIdea(idea.title);
+    setIdeaToUse(null);
+    requestAnimationFrame(focusPrompt);
   }
 
-  function focusPrompt() {
-    const promptElement = composer.current?.querySelector('textarea');
-    promptElement?.scrollIntoView({ block: 'nearest' });
-    return promptElement;
+  function chooseIdea(idea: DesignIdea) {
+    if (prompt.trim() && prompt !== idea.prompt) setIdeaToUse(idea);
+    else applyIdea(idea);
   }
 
-  function useIdea(idea: DesignIdea) {
-    if (prompt.trim() && prompt !== idea.prompt) {
-      confirmedIdea.current = false;
-      setIdeaToUse(idea);
-      return;
-    }
-    applyIdea(idea);
-    focusPrompt()?.focus();
-  }
+  useEffect(() => {
+    const toggle = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (workbench) return;
+        event.preventDefault();
+        if (window.matchMedia('(width < 768px)').matches) {
+          setDrawer(true);
+          requestAnimationFrame(() => mobileSearch.current?.focus());
+        } else {
+          setSidebar(true);
+          requestAnimationFrame(() => search.current?.focus());
+        }
+        return;
+      }
+      const element = event.target;
+      if (
+        element instanceof Element &&
+        element.closest(
+          'input,textarea,[contenteditable], [role="dialog"], [role="menu"]'
+        )
+      )
+        return;
+      if (document.querySelector('[aria-modal="true"][data-open]')) return;
+      if (!requestedChat || event.metaKey || event.ctrlKey || event.altKey)
+        return;
+      if (event.key.toLowerCase() === 'h') {
+        event.preventDefault();
+        setConversation({
+          chat: requestedChat,
+          open: !(
+            promptOpen ?? window.matchMedia('(min-width: 1280px)').matches
+          ),
+        });
+      }
+      if (event.key.toLowerCase() === 'v' && canPresent) {
+        event.preventDefault();
+        setPresentation(requestedChat);
+      }
+      if (event.key === 'Escape') {
+        setPresentation(null);
+        setTarget(null);
+      }
+    };
+    document.addEventListener('keydown', toggle);
+    return () => document.removeEventListener('keydown', toggle);
+  }, [requestedChat, workbench, promptOpen, canPresent]);
+
+  const account = (
+    <AccountButton
+      settingsTo="/settings"
+      signInTo="/sign-in"
+      accounts={<Link to="/settings" hash="connected-accounts" />}
+    />
+  );
+  const home = (
+    <Link
+      to="/"
+      aria-label="Sightline public home"
+      className="sight-brand inline-flex min-h-8 min-w-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <PendingIcon to="/">
+        <Logo />
+      </PendingIcon>
+    </Link>
+  );
+  const launch = (
+    <Button
+      variant="secondary"
+      size="default"
+      className="sight-new w-full justify-start"
+      onClick={startProject}
+      title="New project"
+      aria-label="New project"
+    >
+      <Plus data-icon="inline-start" />
+      <span>New project</span>
+    </Button>
+  );
 
   return (
-    <WorkspaceFrame workbench={workbench}>
-      <Reveal className={cn('flex flex-col', workbench && 'min-h-0 flex-1')}>
-        {workbench ? (
-          <div className="flex min-h-10 shrink-0 items-center gap-2 px-3 sm:px-5">
-            {[false, true].map((desktop) => {
-              const open = promptOpen ?? desktop;
-              const label = open ? 'Hide conversation' : 'Show conversation';
-              return (
-                <Button
-                  key={String(desktop)}
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn(
-                    'items-center',
-                    desktop ? 'hidden lg:inline-flex' : 'lg:hidden'
-                  )}
-                  aria-label={label}
-                  title={label}
-                  aria-expanded={open}
-                  aria-controls="design-conversation"
-                  onClick={() => {
-                    if (requestedChat)
-                      setPromptPanel({ chat: requestedChat, open: !open });
-                  }}
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(open && 'rotate-180')}
+    <div
+      className={cn(
+        'sight-studio bg-background text-foreground',
+        workbench ? 'sight-workspace' : 'sight-dashboard'
+      )}
+      data-rail={sidebar ? 'expanded' : 'collapsed'}
+      data-sight-accent={look.accent}
+      data-sight-font={look.font}
+      data-sight-corners={look.corners}
+    >
+      {!workbench ? (
+        <>
+          <aside className="sight-sidebar flex min-h-0 flex-col gap-3 border-r bg-card px-3 py-4">
+            <div className="sight-sidebar-top flex items-center justify-between gap-2 px-1">
+              {home}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="shrink-0 text-muted-foreground"
+                aria-expanded={sidebar}
+                aria-label={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+                onClick={() => setSidebar(!sidebar)}
+                title={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+              >
+                <PanelLeft />
+              </Button>
+            </div>
+            {launch}
+            <div className="sight-side-search">
+              <ProjectSearch
+                input={search}
+                filter={filter}
+                onFilter={setFilter}
+              />
+            </div>
+            {!sidebar ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Search projects"
+                title="Search projects (Ctrl/⌘ K)"
+                onClick={() => {
+                  setSidebar(true);
+                  requestAnimationFrame(() => search.current?.focus());
+                }}
+              >
+                <Search />
+              </Button>
+            ) : (
+              <ProjectLinks
+                projects={projects}
+                filter={filter}
+                onOpen={() => setPrompt('')}
+              />
+            )}
+            <div className="sight-side-account mt-auto flex flex-col gap-2 border-t pt-3">
+              {account}
+              <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
+            </div>
+          </aside>
+          <header className="sight-mobile-header h-13 items-center justify-between gap-2 border-b bg-card px-3">
+            <Popover open={drawer} onOpenChange={setDrawer}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Project navigation"
                   />
-                </Button>
-              );
-            })}
-            <Link
-              to="/studio"
-              onClick={() => setTarget(null)}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                }
+              >
+                <PanelLeft />
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 gap-2">
+                <PopoverTitle className="sr-only">
+                  Project navigation
+                </PopoverTitle>
+                {launch}
+                <ProjectSearch
+                  input={mobileSearch}
+                  filter={filter}
+                  onFilter={setFilter}
+                />
+                <ProjectLinks
+                  projects={projects}
+                  filter={filter}
+                  onOpen={() => {
+                    setPrompt('');
+                    setDrawer(false);
+                  }}
+                />
+                <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
+              </PopoverContent>
+            </Popover>
+            {home}
+            <div className="sight-avatar-only">{account}</div>
+          </header>
+        </>
+      ) : null}
+      <main
+        className={cn(
+          'min-w-0',
+          workbench
+            ? 'sight-workspace-main flex min-h-0 flex-col'
+            : 'sight-dash-main'
+        )}
+      >
+        {workbench && requestedChat ? (
+          <header className="sight-workspace-bar relative z-45 grid shrink-0 items-center gap-2 border-b bg-card px-2 sm:px-4">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+              <Link
+                to="/studio"
+                aria-label="Back to projects"
+                title="Back to projects"
+                onClick={() => {
+                  setTarget(null);
+                  setPrompt('');
+                }}
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+                  'shrink-0 text-muted-foreground'
+                )}
+              >
+                <PendingIcon to="/studio">
+                  <ArrowLeft />
+                </PendingIcon>
+              </Link>
+              {project ? (
+                <ProjectTitle
+                  key={project.chat}
+                  chat={requestedChat}
+                  title={project.title}
+                  viewerId={viewerId}
+                />
+              ) : (
+                <h1 className="truncate text-sm font-medium">
+                  Untitled project
+                </h1>
+              )}
+            </div>
+            <div
+              className="sight-view-switch flex items-center gap-0.5 rounded-lg border bg-background p-0.5"
+              role="group"
+              aria-label="Workspace mode"
             >
-              <ArrowLeft data-icon="inline-start" />
-              Studio
-            </Link>
-            <h1 className="text-sm font-medium">Design workspace</h1>
-          </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-pressed={!prototype}
+                onClick={() => setPresentation(null)}
+              >
+                Design
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={prototype}
+                disabled={!canPresent}
+                onClick={() => setPresentation(requestedChat)}
+              >
+                Prototype
+              </Button>
+            </div>
+            <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Toggle conversation"
+                aria-controls="design-conversation"
+                aria-expanded={promptOpen}
+                title="Toggle conversation (H)"
+                onClick={() =>
+                  setConversation({
+                    chat: requestedChat,
+                    open: !(
+                      promptOpen ??
+                      window.matchMedia('(min-width: 1280px)').matches
+                    ),
+                  })
+                }
+              >
+                <PanelLeft />
+              </Button>
+              <SightlineTheme />
+              {project && designPageId(project.chat) ? (
+                <PrivateProjectLink id={designPageId(project.chat)!} />
+              ) : null}
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="Keyboard shortcuts"
+                      className="max-sm:hidden"
+                    />
+                  }
+                >
+                  <CircleHelp />
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-60 gap-2 text-sm">
+                  <PopoverTitle>Keyboard shortcuts</PopoverTitle>
+                  <p>Ctrl / ⌘ + Enter · Send prompt</p>
+                  <p>Shift + 1 · Fit canvas</p>
+                  <p>V · Open prototype</p>
+                  <p>H · Toggle conversation</p>
+                  <p>Esc · Close preview or clear target</p>
+                  <PrivacyChoices className="text-xs text-muted-foreground hover:underline" />
+                </PopoverContent>
+              </Popover>
+              <div className="sight-avatar-only">{account}</div>
+            </div>
+          </header>
         ) : (
-          <h1 className="mb-5 font-display text-[clamp(2.65rem,5.1vw,4.75rem)] leading-none font-light tracking-[-0.075em] sm:mb-7">
-            Design studio
-          </h1>
+          <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
+            <div className="sight-particle-wave" aria-hidden="true" />
+            <Reveal>
+              <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
+                What are you designing?
+              </h1>
+            </Reveal>
+          </div>
         )}
         <div
-          key="prompt"
           ref={composer}
-          className={cn(workbench && 'flex min-h-0 flex-1 flex-col')}
+          className={cn(
+            'sight-prompt-root',
+            workbench
+              ? 'flex min-h-0 flex-1 flex-col'
+              : 'mx-auto w-full max-w-[46rem]'
+          )}
         >
           <AgentChat
             agent="conversational_agent@14"
@@ -231,8 +544,8 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
             manage="/settings"
             placeholder={
               workbench
-                ? 'Describe what you want to change…'
-                : 'Describe one screen. Who’s it for, and what should they be able to do?'
+                ? 'Describe a change or ask a follow-up…'
+                : 'Describe the screen you want to build…'
             }
             signIn={(flow) => (
               <AuthFlow
@@ -246,60 +559,84 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 description="Design a screen in HTML and return to your conversations."
               />
             )}
-            aiNote="AI can ask a follow-up and generate a photo or illustration for your design. Review the result before using it."
+            aiNote="AI can make mistakes. Review designs before using them."
             studio={{
+              dashboard: true,
               draft: prompt,
-              setDraft: (text) => {
-                setPrompt(text);
-                setUsedIdea('');
-              },
+              setDraft: setPrompt,
               maxLength: promptLimit,
               requestedChat,
               workbench,
               promptOpen,
               targetLabel:
-                workbench && target?.chatId === requestedChat
+                target?.chat === requestedChat
                   ? target?.element.label
                   : undefined,
               clearTarget: () => setTarget(null),
-              onOpenChat: (chatId) => {
-                setTarget(null);
-                if (chatId === requestedChat) return;
-                if (
-                  !workbench &&
-                  currentDesign &&
-                  designPageId(chatId) === currentDesign
-                )
+              onOpenChat: openChat,
+              onNewChat: startProject,
+              onSubmitChat: (chat) => {
+                if (workbench) return;
+                const id = designPageId(chat);
+                if (id)
                   void navigate({
                     to: '/studio/design/$designId',
-                    params: { designId: currentDesign },
+                    params: { designId: id },
                   });
-                else lastOpened.current = null;
               },
-              prepare: (text, chatId) => {
-                if (workbench && target && target.chatId === chatId) {
+              prepare: (text, chat) => {
+                let message = `Target viewport: ${format}.\n\n${mode === 'plan' ? planFirst : ''}${text}`;
+                if (target?.chat === chat) {
+                  message = withDesignTarget(message, target.element);
                   setTarget(null);
-                  return withDesignTarget(text, target.element);
                 }
-                return `Target viewport: ${format}.\n\n${text}`;
+                return message;
               },
               options: (
-                <Select
-                  items={formats}
-                  value={format}
-                  onValueChange={(value) => value && setFormat(value)}
-                >
-                  <SelectTrigger aria-label="Design format">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {formats.map(({ value, label }) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <>
+                  <div
+                    className="flex items-center gap-0.5 rounded-full border bg-background p-0.5"
+                    role="group"
+                    aria-label="Design target"
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={format === 'mobile' ? 'secondary' : 'ghost'}
+                      aria-pressed={format === 'mobile'}
+                      onClick={() => setFormat('mobile')}
+                    >
+                      <Smartphone data-icon="inline-start" /> App
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={format === 'desktop' ? 'secondary' : 'ghost'}
+                      aria-pressed={format === 'desktop'}
+                      onClick={() => setFormat('desktop')}
+                    >
+                      <Globe data-icon="inline-start" /> Web
+                    </Button>
+                  </div>
+                  <Select
+                    items={modes}
+                    value={mode}
+                    onValueChange={(next) => {
+                      if (next) setMode(next);
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label="Prompt mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {modes.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
               ),
               assistantStatus: (message, writing) => {
                 if (
@@ -309,13 +646,11 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 )
                   return null;
                 if (isDesignImageReply(message.content))
-                  return writing
-                    ? 'Placing images in your design…'
-                    : 'See the image update in the canvas.';
+                  return writing ? 'Placing images…' : 'Image update ready.';
                 if (writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                   return 'Writing HTML…';
                 if (!writing && htmlDesignOf(message.content))
-                  return 'See your HTML design in the canvas.';
+                  return 'Design ready on the canvas.';
                 if (!writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                   return 'This reply didn’t include a complete design. Ask for the full HTML again.';
                 return null;
@@ -326,96 +661,114 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                   {...state}
                   chatId={chatId}
                   workbench={workbench}
-                  target={target?.chatId === chatId ? target.element : null}
+                  target={target?.chat === chatId ? target.element : null}
                   onTarget={(element) => {
-                    setTarget(element ? { chatId, element } : null);
-                    if (
-                      element &&
-                      requestedChat === chatId &&
-                      window.matchMedia('(width < 64rem)').matches
-                    )
-                      setPromptPanel({ chat: chatId, open: true });
+                    setTarget(element ? { chat: chatId, element } : null);
+                    if (element) focusPrompt();
                   }}
-                  onCanvasState={onCanvasState}
-                  openId={!workbench ? currentDesign : null}
+                  onCanvasState={(chat, hasDesign, loading) => {
+                    if (!loading)
+                      setAvailable((last) =>
+                        last?.chat === chat && last.hasDesign === hasDesign
+                          ? last
+                          : { chat, hasDesign }
+                      );
+                  }}
+                  openId={null}
+                  prototype={prototype}
+                  onClosePrototype={() => setPresentation(null)}
+                  title={project?.title ?? 'Design'}
+                  format={format}
+                  onOpenPrototype={() => setPresentation(chatId)}
+                  onShowConversation={() =>
+                    setConversation({ chat: chatId, open: true })
+                  }
+                  onFramePrompt={(text) => {
+                    if (!prompt.trim()) setPrompt(text);
+                    focusPrompt();
+                  }}
+                  onEditPrompt={focusPrompt}
                 />
               ),
             }}
           />
         </div>
         {!workbench ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <a
-              href="#inspiration-gallery"
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'lg' }),
-                'bg-card'
-              )}
+          <>
+            <Reveal
+              delay={120}
+              className="sight-suggestions mx-auto flex max-w-[46rem] flex-wrap items-center justify-center gap-2"
             >
-              Browse inspiration
-            </a>
-            <p role="status" className="text-sm text-muted-foreground">
-              {usedIdea ? `Idea loaded: ${usedIdea}` : ''}
-            </p>
-          </div>
+              {designIdeas.slice(0, 4).map((idea) => (
+                <Button
+                  key={idea.title}
+                  variant="outline"
+                  size="sm"
+                  className="bg-card text-muted-foreground"
+                  onClick={() => chooseIdea(idea)}
+                >
+                  {idea.title}
+                </Button>
+              ))}
+            </Reveal>
+            <Reveal delay={190} className="sight-library">
+              <RecentProjects
+                projects={projects}
+                filter={filter}
+                onNew={focusPrompt}
+              />
+              <details className="mx-auto mt-7 w-full max-w-[72rem] border-t pt-3 text-sm">
+                <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                  Browse more inspiration
+                </summary>
+                <div className="mt-4">
+                  <InspirationGallery onUse={chooseIdea} />
+                </div>
+              </details>
+              {legacy || history.isError ? (
+                <div className="mx-auto mt-6 w-full max-w-[72rem]">
+                  <DesignCanvas
+                    current={legacy}
+                    currentId={legacy?.jobId}
+                    runs={legacyRuns}
+                    running={legacy?.status === 'pending'}
+                    checking={false}
+                    problem={history.isError}
+                    refreshing={history.isFetching}
+                    refresh={() => void history.refetch()}
+                  />
+                </div>
+              ) : null}
+            </Reveal>
+          </>
         ) : null}
-      </Reveal>
-      {!workbench ? (
-        <div className="mt-8 sm:mt-12">
-          <InspirationGallery onUse={useIdea} />
-        </div>
-      ) : null}
-      {!workbench && (legacy || history.isError) ? (
-        <div className="mt-8 max-w-2xl sm:mt-12">
-          <DesignCanvas
-            current={legacy}
-            currentId={legacy?.jobId}
-            runs={runs}
-            running={legacy?.status === 'pending'}
-            checking={false}
-            problem={history.isError}
-            refreshing={history.isFetching}
-            refresh={() => {
-              void history.refetch();
-            }}
-          />
-        </div>
-      ) : null}
-      <AlertDialog
-        open={ideaToUse !== null}
-        onOpenChange={(open) => {
-          if (!open) setIdeaToUse(null);
-        }}
-      >
-        <AlertDialogContent
-          finalFocus={() =>
-            confirmedIdea.current ? (focusPrompt() ?? true) : true
-          }
+        <AlertDialog
+          open={ideaToUse !== null}
+          onOpenChange={(open) => {
+            if (!open) setIdeaToUse(null);
+          }}
         >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Replace your current prompt?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {ideaToUse
-                ? `“${ideaToUse.title}” will replace the text in your prompt.`
-                : 'The selected idea will replace the text in your prompt.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep my draft</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!ideaToUse) return;
-                confirmedIdea.current = true;
-                applyIdea(ideaToUse);
-                setIdeaToUse(null);
-              }}
-            >
-              Use idea
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <Outlet />
-    </WorkspaceFrame>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Replace your current prompt?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The selected idea will replace the text in your prompt.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep my draft</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (ideaToUse) applyIdea(ideaToUse);
+                }}
+              >
+                Use idea
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Outlet />
+      </main>
+    </div>
   );
 }

@@ -128,6 +128,9 @@ export type AgentChatProps = {
     requestedChat?: string;
     workbench?: boolean;
     promptOpen?: boolean;
+    dashboard?: boolean;
+    onSubmitChat?: (chatId: string) => void;
+    onNewChat?: () => void;
     targetLabel?: string;
     clearTarget?: () => void;
     onOpenChat?: (chatId: string) => void;
@@ -446,6 +449,7 @@ function PageChat({
   const chat = useAgentChat(agent, {
     onSignedOut: (m) => gate.expire(m),
     requestedChat: studio?.requestedChat,
+    dashboard: studio?.dashboard,
   });
   const files = useOpenFile(chat.chat, onOpenFile, chatsIn === 'side');
   const [listOpen, setListOpen] = useState(false);
@@ -505,8 +509,10 @@ function PageChat({
   const submit = (text = draft) => {
     if (!text.trim() || blocked || attachments.busy) return;
     const message = studio ? studio.prepare(text.trim(), chat.chat) : text;
-    if (gate.signedIn) send(message);
-    else gate.ask('sign-up', message);
+    if (gate.signedIn) {
+      send(message);
+      studio?.onSubmitChat?.(chat.chat);
+    } else gate.ask('sign-up', message);
   };
   // Files go up as the person's own: signed out, they sign in first.
   const attach = (picked: FileList | null) => {
@@ -517,13 +523,14 @@ function PageChat({
   const openChat = (next: string) => {
     follow();
     studio?.onOpenChat?.(next);
-    chat.open(next);
+    if (!studio?.dashboard) chat.open(next);
     setListOpen(false);
   };
 
   const startNew = () => {
     follow();
     chat.startNew();
+    studio?.onNewChat?.();
     setListOpen(false);
   };
 
@@ -583,11 +590,18 @@ function PageChat({
     <form
       data-boo-prompt={studio ? '' : undefined}
       className={cn(
-        'flex flex-col rounded-3xl ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
-        studio?.workbench
-          ? 'bg-card shadow-sight-surface focus-within:ring-ring'
-          : 'bg-card shadow-xs',
-        { 'shadow-sight-surface': Boolean(studio) && !studio?.workbench }
+        'flex flex-col',
+        studio?.dashboard
+          ? 'sight-composer'
+          : 'rounded-3xl ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/20',
+        !studio?.dashboard &&
+          (studio?.workbench
+            ? 'bg-card shadow-sight-surface focus-within:ring-ring'
+            : 'bg-card shadow-xs'),
+        {
+          'shadow-sight-surface':
+            Boolean(studio) && !studio?.workbench && !studio?.dashboard,
+        }
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -636,28 +650,36 @@ function PageChat({
         enterKeyHint="send"
         className={cn(
           'block field-sizing-content max-h-[40svh] w-full resize-none bg-transparent px-4 pt-3.5 text-base leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-60',
-          studio
-            ? started
-              ? 'min-h-20'
-              : 'min-h-36'
-            : started
-              ? 'min-h-6'
-              : 'min-h-12'
+          studio?.dashboard
+            ? studio.workbench
+              ? 'max-h-32 min-h-9'
+              : 'min-h-24'
+            : studio
+              ? started
+                ? 'min-h-20'
+                : 'min-h-36'
+              : started
+                ? 'min-h-6'
+                : 'min-h-12'
         )}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (
+            e.key === 'Enter' &&
+            !e.shiftKey &&
+            !e.nativeEvent.isComposing &&
+            (!studio?.dashboard || e.metaKey || e.ctrlKey)
+          ) {
             e.preventDefault();
             submit();
           }
         }}
       />
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2.5">
-        {studio ? (
-          studio.options
-        ) : (
+        {!studio || studio.dashboard ? (
           <AttachButton onPick={attach} disabled={chat.approval !== null} />
-        )}
+        ) : null}
+        {studio?.options}
         {accounts.length === 0 ? null : (
           <Popover>
             <PopoverTrigger
@@ -685,7 +707,13 @@ function PageChat({
           streaming={chat.streaming}
           disabled={blocked || attachments.busy || !draft.trim()}
           onStop={chat.stop}
-          label={studio ? (started ? 'Send' : 'Start design') : undefined}
+          label={
+            studio && !studio.dashboard
+              ? started
+                ? 'Send'
+                : 'Start design'
+              : undefined
+          }
           className="ml-auto shrink-0 rounded-full disabled:bg-foreground/8 disabled:text-foreground/35 disabled:opacity-100"
         />
       </div>
@@ -698,21 +726,27 @@ function PageChat({
       id={studio?.workbench ? 'design-conversation' : undefined}
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
-        side
-          ? 'h-svh bg-background'
-          : studio?.workbench
-            ? ''
-            : studio
-              ? 'min-h-72'
-              : 'h-full',
-        studio?.workbench && [
-          'pointer-events-none absolute inset-x-3 bottom-16 z-40 max-h-[min(65%,33rem)] min-h-0 flex-col lg:inset-y-3 lg:right-auto lg:left-3 lg:max-h-none lg:w-[20.5rem]',
-          studio.promptOpen === false
-            ? 'hidden'
-            : studio.promptOpen === true
-              ? 'flex'
-              : 'hidden lg:flex',
-        ],
+        studio?.dashboard
+          ? ''
+          : side
+            ? 'h-svh bg-background'
+            : studio?.workbench
+              ? ''
+              : studio
+                ? 'min-h-72'
+                : 'h-full',
+        studio?.dashboard
+          ? studio.workbench
+            ? 'sight-workbench-chat'
+            : 'sight-home-chat'
+          : studio?.workbench && [
+              'pointer-events-none absolute inset-x-3 bottom-16 z-40 max-h-[min(65%,33rem)] min-h-0 flex-col lg:inset-y-3 lg:right-auto lg:left-3 lg:max-h-none lg:w-[20.5rem]',
+              studio.promptOpen === false
+                ? 'hidden'
+                : studio.promptOpen === true
+                  ? 'flex'
+                  : 'hidden lg:flex',
+            ],
         className
       )}
     >
@@ -737,11 +771,14 @@ function PageChat({
             {
               'md:hidden': side && !started,
               'pointer-events-auto h-auto min-h-8': studio?.workbench,
-            }
+            },
+            studio?.dashboard && 'sight-chat-header'
           )}
         >
           {studio ? (
-            <h2 className="text-sm font-medium">Design prompt</h2>
+            <h2 className="text-sm font-medium">
+              {studio.dashboard ? 'Conversation' : 'Design prompt'}
+            </h2>
           ) : null}
           {side && started ? (
             <ChatTitleMenu
@@ -943,7 +980,10 @@ function PageChat({
             onDelete={() => {
               if (!historyDelete) return;
               chat.remove.mutate(historyDelete.chat, {
-                onSuccess: () => setHistoryDelete(null),
+                onSuccess: () => {
+                  if (historyDelete.chat === chat.chat) studio.onNewChat?.();
+                  setHistoryDelete(null);
+                },
               });
             }}
             busy={chat.remove.isPending}
@@ -961,12 +1001,16 @@ function PageChat({
             role="log"
             aria-label="Conversation"
             aria-busy={chat.streaming || chat.loading || undefined}
-            className={cn('min-h-0 overflow-y-auto overscroll-contain', {
-              'flex-1': !studio?.workbench,
-              'max-h-80': Boolean(studio) && !studio?.workbench,
-              'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
-                studio?.workbench,
-            })}
+            className={cn(
+              'min-h-0 overflow-y-auto overscroll-contain',
+              {
+                'flex-1': !studio?.workbench,
+                'max-h-80': Boolean(studio) && !studio?.workbench,
+                'pointer-events-auto max-lg:max-h-[min(36svh,18rem)]':
+                  studio?.workbench && !studio.dashboard,
+              },
+              studio?.dashboard && 'sight-chat-thread'
+            )}
             onScroll={onScroll}
           >
             <div
@@ -1038,12 +1082,16 @@ function PageChat({
         )}
         <div
           className={cn(
-            'relative mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]',
+            'flex shrink-0 flex-col gap-4',
+            studio?.dashboard
+              ? 'sight-chat-dock w-full'
+              : 'relative mx-auto w-full max-w-3xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]',
             {
               'max-md:flex-col-reverse max-md:gap-3 md:flex-3':
                 !started && !studio,
               'px-0': Boolean(studio),
-              'pointer-events-auto mt-auto': studio?.workbench,
+              'pointer-events-auto': studio?.workbench,
+              'mt-auto': studio?.workbench && !studio.dashboard,
             }
           )}
         >
@@ -1096,7 +1144,11 @@ function PageChat({
   const canvas = (
     <div
       key="canvas"
-      className={cn('min-h-0 min-w-0', studio.workbench && 'absolute inset-0')}
+      className={cn(
+        'min-h-0 min-w-0',
+        studio.workbench && 'absolute inset-0',
+        studio.dashboard && 'sight-canvas'
+      )}
     >
       {studio.canvas({
         chatId: chat.chat,
@@ -1114,14 +1166,27 @@ function PageChat({
       data-conversation={
         studio.workbench && studio.promptOpen === false ? 'closed' : undefined
       }
+      data-panel={
+        studio.promptOpen === undefined
+          ? 'auto'
+          : studio.promptOpen
+            ? 'open'
+            : 'closed'
+      }
       className={cn(
         'min-w-0',
         studio.workbench
           ? 'group/workspace relative min-h-0 flex-1'
-          : 'grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
+          : studio.dashboard
+            ? 'sight-launcher-chat'
+            : 'grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] xl:gap-8'
       )}
     >
-      {studio.workbench ? [canvas, conversation] : [conversation, canvas]}
+      {studio.dashboard
+        ? [conversation, studio.workbench ? canvas : null]
+        : studio.workbench
+          ? [canvas, conversation]
+          : [conversation, canvas]}
     </div>
   );
 }

@@ -4,11 +4,14 @@ import { cn } from 'cn';
 import { Download, GripHorizontal, Images, Minus, Plus, X } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 
@@ -193,15 +196,17 @@ function useDragPoint(
   point: CanvasPoint,
   commit: (next: CanvasPoint) => void,
   disabled = false,
-  start?: () => void
+  start?: () => void,
+  zoom = 1,
+  middle = false
 ) {
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
   const [preview, setPreview] = useState<CanvasPoint | null>(null);
   function getPoint(event: DragPointer, from: Drag) {
     return canvasPosition(
-      from.start.x + event.clientX - from.x,
-      from.start.y + event.clientY - from.y
+      from.start.x + (event.clientX - from.x) / zoom,
+      from.start.y + (event.clientY - from.y) / zoom
     );
   }
   function clear() {
@@ -213,7 +218,12 @@ function useDragPoint(
       if (!disabled) start?.();
     },
     begin(event) {
-      if (disabled || !event.isPrimary || event.button !== 0 || drag.current)
+      if (
+        disabled ||
+        !event.isPrimary ||
+        (event.button !== 0 && (!middle || event.button !== 1)) ||
+        drag.current
+      )
         return false;
       dragged.current = false;
       start?.();
@@ -292,26 +302,33 @@ function ImageTile({
   busy,
   select,
   move,
+  zoom,
 }: {
   item: ImagePlacement;
   title: string;
   active: boolean;
   busy: boolean;
-  select: () => void;
+  select: (extend?: boolean) => void;
   move: (point: CanvasPoint) => void;
+  zoom: number;
 }) {
   const { data, isError } = useImage(item.url);
   const { position, handlers } = useDragPoint(
     imageCanvasPoint(item),
-    move,
+    (point) => {
+      select();
+      move(point);
+    },
     busy,
-    select
+    undefined,
+    zoom
   );
   return (
     <button
       type="button"
       aria-label={`${title} on canvas`}
       aria-pressed={active}
+      data-sight-object={item.url}
       title={title}
       className={cn(
         'pointer-events-auto absolute z-10 aspect-video w-[calc(var(--photo-scale)*9rem)] -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none overflow-hidden rounded-md bg-card shadow-sm outline-none focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing sm:w-[calc(var(--photo-scale)*10.5rem)]',
@@ -324,7 +341,7 @@ function ImageTile({
           '--photo-scale': (item.scale ?? 100) / 100,
         } as React.CSSProperties
       }
-      onClick={select}
+      onClick={(event) => select(event.shiftKey)}
       {...handlers}
     >
       {data ? (
@@ -349,6 +366,12 @@ export function DesignWorkspaceCanvas({
   editing,
   renderSheet,
   waiting,
+  viewportHeight,
+  frameLabel,
+  frameTools,
+  frameContext,
+  pending,
+  reveal,
 }: {
   chatId: string;
   assets: ReadonlyMap<string, string>;
@@ -360,6 +383,12 @@ export function DesignWorkspaceCanvas({
   sheetTop: number;
   editing: boolean;
   waiting: boolean;
+  viewportHeight: number;
+  frameLabel: string;
+  frameTools: ReactNode;
+  frameContext: (handle: ReactElement) => ReactNode;
+  pending: boolean;
+  reveal: boolean;
 }) {
   const { viewer } = useRouteContext({ from: '__root__' });
   const {
@@ -370,6 +399,7 @@ export function DesignWorkspaceCanvas({
     saved,
   } = useDesignArrangement(viewer?.id, chatId);
   const anchor = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const bindAnchor = useCallback(
     (node: HTMLDivElement | null) => {
       anchor.current = node;
@@ -379,16 +409,34 @@ export function DesignWorkspaceCanvas({
   );
   const panHandle = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<string | null>('sheet');
+  const [extra, setExtra] = useState<string[]>([]);
+  const [marquee, setMarquee] = useState<{
+    x: number;
+    y: number;
+    endX: number;
+    endY: number;
+  } | null>(null);
+  const marqueeStart = useRef<{ x: number; y: number; pointer: number } | null>(
+    null
+  );
+  const marqueeClick = useRef(false);
   const [imagesOpen, setImagesOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [libraryDrag, setLibraryDrag] = useState(false);
-  const [view, setView] = useState({ fit: fitRequest, point: zero });
+  const [view, setView] = useState({
+    fit: fitRequest,
+    point: zero,
+    zoom: 1,
+    smooth: false,
+  });
   const busy = !arrangement;
   const items = arrangement?.placements ?? [];
   const lastPage = Math.max(0, Math.ceil(assets.size / pageSize) - 1);
   const visiblePage = Math.min(page, lastPage);
   const active = items.find((item) => item.url === selected);
-  const sheetSelected = selected === 'sheet';
+  const sheetSelected = selected === 'sheet' || extra.includes('sheet');
+  const objectSelected = extra.length === 0;
+  const zoom = view.fit === fitRequest ? view.zoom : 1;
   const sheet: SheetPlacement = arrangement?.sheet ?? zero;
   const sheetScale = sheet.scale == null ? fitScale : sheet.scale / 100;
   const sheetWidth = viewportWidth * sheetScale;
@@ -400,19 +448,106 @@ export function DesignWorkspaceCanvas({
   // A save must never move the camera. Only an explicit view action can do that.
   const camera =
     view.fit === fitRequest ? view.point : { x: -sheet.x, y: -sheet.y };
-  const setCamera = (point: CanvasPoint) => setView({ fit: fitRequest, point });
-  if (view.fit !== fitRequest) setCamera(camera);
-  const pan = useDragPoint(camera, setCamera);
+  const setCamera = (point: CanvasPoint, smooth = false) =>
+    setView({ fit: fitRequest, point, zoom, smooth });
+  if (view.fit !== fitRequest)
+    setView({ fit: fitRequest, point: camera, zoom: 1, smooth: true });
+  const pan = useDragPoint(camera, setCamera, false, undefined, 1, true);
+  function selectObject(id: string | null, extend = false) {
+    if (!id || !extend) {
+      setExtra([]);
+      setSelected(id);
+      return;
+    }
+    if (id === selected) {
+      setSelected(extra[0] ?? null);
+      setExtra(extra.slice(1));
+    } else if (extra.includes(id)) {
+      setExtra(extra.filter((item) => item !== id));
+    } else if (!selected) setSelected(id);
+    else setExtra([...extra, id]);
+  }
   const move = useDragPoint(
     sheet,
-    (point) =>
+    (point) => {
+      selectObject('sheet');
       edit((base) => ({
         ...base,
         sheet: { ...base.sheet, ...point },
-      })),
+      }));
+    },
     busy,
-    () => setSelected('sheet')
+    undefined,
+    zoom
   );
+  const sheetSurface: SheetSurfaceDrag = {
+    ...move.surface,
+    select: () => selectObject('sheet'),
+  };
+
+  function zoomAt(next: number, x = 0, y = 0, smooth = false) {
+    const value = Math.min(4, Math.max(0.1, next));
+    if (value === zoom) return;
+    const ratio = value / zoom;
+    setView({
+      fit: fitRequest,
+      zoom: value,
+      point: { x: x - (x - camera.x) * ratio, y: y - (y - camera.y) * ratio },
+      smooth,
+    });
+  }
+
+  const wheelCanvas = useEffectEvent((event: WheelEvent) => {
+    if (
+      !(event.target instanceof Element) ||
+      !event.target.closest('[data-sight-pan]')
+    )
+      return;
+    const bounds = anchor.current?.getBoundingClientRect();
+    if (!bounds) return;
+    event.preventDefault();
+    const unit =
+      event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1;
+    if (event.ctrlKey || event.metaKey) {
+      zoomAt(
+        zoom * Math.exp(-event.deltaY * unit * 0.009),
+        event.clientX - bounds.left - bounds.width / 2,
+        event.clientY - bounds.top - sheetTop
+      );
+    } else {
+      setCamera(
+        canvasPosition(
+          camera.x - event.deltaX * unit,
+          camera.y - event.deltaY * unit
+        )
+      );
+    }
+  });
+  const keyboardCanvas = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (
+      !event.shiftKey ||
+      (event.code !== 'Digit1' && event.key !== '1' && event.key !== '!') ||
+      waiting ||
+      document.querySelector('[aria-modal="true"][data-open]')
+    )
+      return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input,textarea,[contenteditable]')
+    )
+      return;
+    event.preventDefault();
+    fitSheet();
+  });
+  useEffect(() => {
+    const node = area.current;
+    node?.addEventListener('wheel', wheelCanvas, { passive: false });
+    document.addEventListener('keydown', keyboardCanvas, true);
+    return () => {
+      node?.removeEventListener('wheel', wheelCanvas);
+      document.removeEventListener('keydown', keyboardCanvas, true);
+    };
+  }, []);
 
   function editPhoto(
     url: string,
@@ -440,8 +575,13 @@ export function DesignWorkspaceCanvas({
   }
 
   function fitSheet() {
-    setSelected('sheet');
-    setCamera({ x: -sheet.x, y: -sheet.y });
+    selectObject('sheet');
+    setView({
+      fit: fitRequest,
+      point: { x: -sheet.x, y: -sheet.y },
+      zoom: 1,
+      smooth: true,
+    });
     if (sheet.scale != null)
       edit((base) =>
         base.sheet
@@ -460,10 +600,13 @@ export function DesignWorkspaceCanvas({
     if (!bounds) return;
     if (existing && !point) {
       const location = imageCanvasPoint(existing);
-      setCamera({
-        x: -location.x,
-        y: bounds.height / 2 - sheetTop - location.y,
-      });
+      setCamera(
+        {
+          x: -location.x * zoom,
+          y: bounds.height / 2 - sheetTop - location.y * zoom,
+        },
+        true
+      );
     } else {
       if (!existing && items.length >= boardLimit) {
         toast.add({
@@ -475,8 +618,8 @@ export function DesignWorkspaceCanvas({
       const spots = [0.62, 0.41, 0.81].flatMap((y) =>
         [0.77, 0.5, 0.23].map((x) =>
           canvasPosition(
-            bounds.width * (x - 0.5) - camera.x,
-            bounds.height * y - sheetTop - camera.y
+            (bounds.width * (x - 0.5) - camera.x) / zoom,
+            (bounds.height * y - sheetTop - camera.y) / zoom
           )
         )
       );
@@ -509,12 +652,13 @@ export function DesignWorkspaceCanvas({
         };
       });
     }
-    setSelected(url);
+    selectObject(url);
     setImagesOpen(false);
   }
 
   return (
     <div
+      ref={area}
       className="relative min-h-0 flex-1 overflow-clip"
       onDragOver={(event) => {
         if (busy || !event.dataTransfer.types.includes(dragType)) return;
@@ -531,8 +675,9 @@ export function DesignWorkspaceCanvas({
         place(
           event.dataTransfer.getData(dragType),
           canvasPosition(
-            event.clientX - bounds.left - bounds.width / 2 - pan.position.x,
-            event.clientY - bounds.top - sheetTop - pan.position.y
+            (event.clientX - bounds.left - bounds.width / 2 - pan.position.x) /
+              zoom,
+            (event.clientY - bounds.top - sheetTop - pan.position.y) / zoom
           )
         );
       }}
@@ -540,21 +685,99 @@ export function DesignWorkspaceCanvas({
       <button
         ref={panHandle}
         type="button"
-        aria-label="Pan canvas with arrow keys or drag the background"
+        data-sight-pan
+        aria-label="Pan canvas with arrow keys or drag the background; hold Shift to select an area"
         className="absolute inset-0 cursor-grab touch-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring active:cursor-grabbing"
-        onClick={(event) => pan.click(event, () => setSelected(null))}
         {...pan.handlers}
+        onClick={(event) => {
+          if (!marqueeClick.current) pan.click(event, () => selectObject(null));
+          marqueeClick.current = false;
+        }}
+        onPointerDown={(event) => {
+          marqueeClick.current = false;
+          if (event.shiftKey && event.button === 0) {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const x = event.clientX - bounds.left;
+            const y = event.clientY - bounds.top;
+            marqueeStart.current = { x, y, pointer: event.pointerId };
+            setMarquee({ x, y, endX: x, endY: y });
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } else {
+            if (event.button === 1) event.preventDefault();
+            pan.handlers.onPointerDown(event);
+          }
+        }}
+        onPointerMove={(event) => {
+          const start = marqueeStart.current;
+          if (start?.pointer === event.pointerId) {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            setMarquee({
+              ...start,
+              endX: event.clientX - bounds.left,
+              endY: event.clientY - bounds.top,
+            });
+          } else pan.handlers.onPointerMove(event);
+        }}
+        onPointerUp={(event) => {
+          const start = marqueeStart.current;
+          if (start?.pointer !== event.pointerId) {
+            pan.handlers.onPointerUp(event);
+            return;
+          }
+          marqueeStart.current = null;
+          setMarquee(null);
+          marqueeClick.current = true;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const x = bounds.left + start.x;
+          const y = bounds.top + start.y;
+          const hits = [
+            ...(area.current?.querySelectorAll<HTMLElement>(
+              '[data-sight-object]'
+            ) ?? []),
+          ].flatMap((item) => {
+            const rect = item.getBoundingClientRect();
+            const hit =
+              rect.left <= Math.max(x, event.clientX) &&
+              rect.right >= Math.min(x, event.clientX) &&
+              rect.top <= Math.max(y, event.clientY) &&
+              rect.bottom >= Math.min(y, event.clientY);
+            return hit && item.dataset.sightObject
+              ? [item.dataset.sightObject]
+              : [];
+          });
+          setSelected(hits[0] ?? null);
+          setExtra(hits.slice(1));
+        }}
+        onLostPointerCapture={(event) => {
+          if (marqueeStart.current?.pointer === event.pointerId) {
+            marqueeStart.current = null;
+            setMarquee(null);
+          }
+          pan.handlers.onLostPointerCapture(event);
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="sight-moving-grid pointer-events-none absolute inset-0"
+        style={{
+          backgroundPosition: `${pan.position.x}px ${pan.position.y}px`,
+          opacity: Math.min(1, zoom * 1.4),
+        }}
       />
       <div
         ref={bindAnchor}
-        className="pointer-events-none absolute inset-0 lg:left-[22rem] lg:group-data-[conversation=closed]/workspace:left-0"
+        className="sight-canvas-anchor pointer-events-none absolute right-0"
       />
-      <div className="pointer-events-none absolute inset-0 lg:left-[22rem] lg:group-data-[conversation=closed]/workspace:left-0">
+      <div className="sight-canvas-anchor pointer-events-none absolute right-0">
         <div
-          className="absolute left-1/2"
+          className={cn(
+            'absolute left-1/2 origin-top-left',
+            view.smooth && pan.position === camera && 'sight-camera-ease'
+          )}
           style={{
             top: sheetTop,
             translate: `${pan.position.x}px ${pan.position.y}px`,
+            scale: zoom,
           }}
         >
           <div
@@ -565,38 +788,56 @@ export function DesignWorkspaceCanvas({
               width: sheetWidth,
             }}
           >
-            <button
-              type="button"
-              aria-label="Select or move design sheet"
-              aria-pressed={sheetSelected}
-              aria-disabled={busy}
-              title="Select the sheet, or move it by dragging this handle or using the arrow keys"
-              className={cn(
-                'pointer-events-auto absolute bottom-full left-0 mb-1 flex h-7 cursor-grab touch-none items-center gap-1.5 rounded-md bg-card px-2 text-xs font-medium text-card-foreground shadow-sm active:cursor-grabbing',
-                { 'ring-2 ring-primary': sheetSelected }
-              )}
-              onClick={() => setSelected('sheet')}
-              {...move.handlers}
-            >
-              <GripHorizontal className="size-4" /> Design
-            </button>
+            {frameContext(
+              <button
+                type="button"
+                aria-label="Select or move design sheet"
+                aria-pressed={sheetSelected}
+                aria-disabled={busy}
+                title="Select the sheet, or move it by dragging this handle or using the arrow keys"
+                className={cn(
+                  'pointer-events-auto absolute bottom-full left-0 mb-1 flex h-7 cursor-grab touch-none items-center gap-1.5 rounded-md bg-card px-2 text-xs font-medium text-card-foreground shadow-sm active:cursor-grabbing',
+                  { 'ring-2 ring-primary': sheetSelected }
+                )}
+                onClick={(event) => selectObject('sheet', event.shiftKey)}
+                {...move.handlers}
+              >
+                <GripHorizontal className="size-4" /> {frameLabel}
+              </button>
+            )}
             <div
-              className={cn('shadow-sight-surface', {
+              data-sight-object="sheet"
+              className={cn('sight-artboard shadow-sight-surface', {
                 'pointer-events-auto': !libraryDrag,
                 'ring-2 ring-primary': sheetSelected,
+                'sight-artboard-busy': pending,
+                'sight-artboard-reveal': reveal,
               })}
             >
-              {renderSheet(sheetScale, move.surface)}
+              {renderSheet(sheetScale, sheetSurface)}
             </div>
+            {sheetSelected && objectSelected ? (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="sight-selection-handles"
+                  style={{ height: viewportHeight * sheetScale }}
+                />
+                <div className="sight-frame-actions pointer-events-auto absolute top-full left-1/2 z-20 mt-2 w-max -translate-x-1/2">
+                  {frameTools}
+                </div>
+              </>
+            ) : null}
           </div>
           {items.map((item) => (
             <ImageTile
               key={item.url}
               item={item}
               title={assets.get(item.url) || 'Generated image'}
-              active={item === active}
+              active={item === active || extra.includes(item.url)}
               busy={busy}
-              select={() => setSelected(item.url)}
+              zoom={zoom}
+              select={(extend) => selectObject(item.url, extend)}
               move={(next) =>
                 editPhoto(item.url, (photo) => ({
                   ...photo,
@@ -608,7 +849,19 @@ export function DesignWorkspaceCanvas({
           ))}
         </div>
       </div>
-      <div className="absolute right-3 bottom-3 z-30 flex flex-wrap items-center justify-end gap-2 sm:right-5 sm:bottom-5">
+      {marquee ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-30 border border-primary bg-primary/15"
+          style={{
+            left: Math.min(marquee.x, marquee.endX),
+            top: Math.min(marquee.y, marquee.endY),
+            width: Math.abs(marquee.endX - marquee.x),
+            height: Math.abs(marquee.endY - marquee.y),
+          }}
+        />
+      ) : null}
+      <div className="sight-canvas-controls absolute right-3 z-30 flex flex-wrap items-center justify-end gap-2 sm:right-5">
         <span
           role="status"
           className="absolute right-0 bottom-full mb-1 rounded-md bg-card px-2 py-1 text-xs whitespace-nowrap text-muted-foreground empty:sr-only"
@@ -632,7 +885,7 @@ export function DesignWorkspaceCanvas({
             Retry arrangement
           </Button>
         ) : null}
-        {active ? (
+        {active && objectSelected ? (
           <Button
             size="icon-sm"
             variant="outline"
@@ -642,14 +895,14 @@ export function DesignWorkspaceCanvas({
             disabled={busy}
             onClick={() => {
               editPhoto(active.url, () => null);
-              setSelected(null);
+              selectObject(null);
               panHandle.current?.focus({ preventScroll: true });
             }}
           >
             <X />
           </Button>
         ) : null}
-        {sheetSelected || active ? (
+        {(sheetSelected || active) && objectSelected ? (
           <div
             role="group"
             aria-label={sheetSelected ? 'Design scale' : 'Photo scale'}
@@ -689,13 +942,49 @@ export function DesignWorkspaceCanvas({
             </Button>
           </div>
         ) : null}
+        <div
+          className="flex items-center gap-0.5 rounded-lg border bg-card px-1"
+          role="group"
+          aria-label="Canvas zoom"
+        >
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={zoom <= 0.1}
+            onClick={() =>
+              zoomAt(zoom / 1.25, 0, (viewportHeight * fitScale) / 2, true)
+            }
+          >
+            <Minus />
+          </Button>
+          <output
+            className="min-w-11 text-center text-xs tabular-nums"
+            aria-label="Canvas zoom percentage"
+          >
+            {Math.round(zoom * 100)}%
+          </output>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={zoom >= 4}
+            onClick={() =>
+              zoomAt(zoom * 1.25, 0, (viewportHeight * fitScale) / 2, true)
+            }
+          >
+            <Plus />
+          </Button>
+        </div>
         <Button
           size="sm"
           variant="outline"
           className="bg-card"
           aria-label="Fit design to canvas"
           title="Fit and center the design sheet"
-          disabled={busy || waiting}
+          disabled={waiting}
           onClick={fitSheet}
         >
           Fit

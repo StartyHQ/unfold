@@ -62,7 +62,7 @@ function LandingPage() {
             to="/studio"
             className={cn(
               buttonVariants({ size: 'lg' }),
-              'mt-6 hover:bg-landing-pink-edge focus-visible:ring-landing-paper motion-reduce:transition-none sm:mt-8'
+              'mt-6 bg-landing-action text-landing-paper hover:bg-landing-pink-edge focus-visible:ring-landing-paper motion-reduce:transition-none sm:mt-8'
             )}
           >
             Build your design

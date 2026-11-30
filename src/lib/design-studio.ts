@@ -109,6 +109,10 @@ export function designConversationTitle(
     } else if (!prompt) {
       const brief = designStudioUserMessage(message.content)
         .replace(/^Target viewport: (?:desktop|mobile)\.\s*/i, '')
+        .replace(
+          /^Start by proposing a short plan for this brief\. Do not output HTML until I ask\.\s*/,
+          ''
+        )
         .trim();
       const line = brief.split(/[\r\n]+/, 1)[0] ?? '';
       const subject = line.replace(
@@ -156,12 +160,16 @@ const targetGuidance =
   '. Locate the matching element in the latest design, including prior image-only changes. ' +
   'Apply the requested change to that element and keep unrelated elements, copy, styles and filled images unchanged. ' +
   'If the target is ambiguous, ask before changing the design.';
+export const planFirst =
+  'Start by proposing a short plan for this brief. Do not output HTML until I ask.\n\n';
 
 export function withDesignTarget(prompt: string, target: DesignElementTarget) {
   return prompt + targetMarker + JSON.stringify(target) + targetGuidance;
 }
 
 export function displayDesignPrompt(prompt: string) {
+  prompt = prompt.replace(/^Target viewport: (?:desktop|mobile)\.\n\n/, '');
+  if (prompt.startsWith(planFirst)) prompt = prompt.slice(planFirst.length);
   const marker = prompt.lastIndexOf(targetMarker);
   if (marker === -1 || !prompt.endsWith(targetGuidance)) return prompt;
   const text = prompt.slice(0, marker);

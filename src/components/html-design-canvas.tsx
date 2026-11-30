@@ -1,6 +1,12 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { ClientOnly, Link } from '@tanstack/react-router';
-import { Monitor, MousePointer2, Smartphone } from 'lucide-react';
+import {
+  Ellipsis,
+  Monitor,
+  MousePointer2,
+  Play,
+  Smartphone,
+} from 'lucide-react';
 import { cn } from 'cn';
 import {
   useCallback,
@@ -18,6 +24,24 @@ import {
 } from '@/components/design-workspace-canvas';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -27,6 +51,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatMessage } from '@/hooks/use-agent-chat';
 import { boardImages } from '@/lib/design-board';
+import { downloadDesignFile } from '@/lib/design-export';
 import {
   designImageUrls,
   loadDesignImage,
@@ -62,6 +87,14 @@ export function HtmlDesignCanvas({
   onTarget,
   onCanvasState,
   openId,
+  prototype,
+  onClosePrototype,
+  onOpenPrototype,
+  onShowConversation,
+  title,
+  format,
+  onFramePrompt,
+  onEditPrompt,
 }: {
   messages: ChatMessage[];
   writing: boolean;
@@ -74,6 +107,14 @@ export function HtmlDesignCanvas({
   onTarget: (target: DesignElementTarget | null) => void;
   onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
   openId: string | null;
+  prototype: boolean;
+  onClosePrototype: () => void;
+  onOpenPrototype: () => void;
+  onShowConversation: () => void;
+  title: string;
+  format: Viewport;
+  onFramePrompt: (text: string) => void;
+  onEditPrompt: () => void;
 }) {
   const [selection, setSelection] = useState<{
     value: string;
@@ -130,6 +171,20 @@ export function HtmlDesignCanvas({
   }, [messages, writing, failed]);
   const latest = versions.at(-1);
   const hasDesign = Boolean(latest);
+  const [arrival, setArrival] = useState<{
+    pending: boolean;
+    latest?: string;
+    reveal?: string;
+  }>({ pending, latest: latest?.id });
+  if (arrival.pending !== pending || arrival.latest !== latest?.id)
+    setArrival({
+      pending,
+      latest: latest?.id,
+      reveal:
+        !pending && arrival.pending && arrival.latest !== latest?.id
+          ? latest?.id
+          : undefined,
+    });
   useEffect(() => {
     onCanvasState(chatId, hasDesign, loading);
   }, [chatId, hasDesign, loading, onCanvasState]);
@@ -205,11 +260,31 @@ export function HtmlDesignCanvas({
         {!workbench ? versionPicker : null}
       </div>
       {pending && !chosen ? (
-        <div className="grid min-h-64 place-items-center px-3 py-5 text-center">
-          <DesignWait
-            title="Working on your design"
-            description="You can return to this conversation later."
-          />
+        <div
+          data-boo-working
+          className="sight-generating grid min-h-64 flex-1 place-items-center pr-6"
+        >
+          <div className="flex w-full max-w-xl flex-col items-center gap-4 text-center">
+            <div
+              data-format={format}
+              className="sight-generating-frame w-full rounded-xl border bg-card p-4 sm:p-6"
+              aria-hidden="true"
+            >
+              <div className="h-4 w-1/3 rounded-md bg-muted" />
+              <div className="mt-5 h-12 w-3/4 rounded-md bg-muted" />
+              <div className="mt-4 grid grid-cols-3 items-stretch gap-2">
+                <div className="aspect-square rounded-md bg-muted" />
+                <div className="aspect-square rounded-md bg-muted" />
+                <div className="aspect-square rounded-md bg-muted" />
+              </div>
+            </div>
+            <p role="status" className="text-sm text-muted-foreground">
+              {messages.at(-1)?.role === 'assistant' &&
+              /```html\b/i.test(messages.at(-1)?.content ?? '')
+                ? 'Writing the HTML…'
+                : 'Working on your prompt…'}
+            </p>
+          </div>
         </div>
       ) : null}
       {pending && chosen ? (
@@ -217,7 +292,7 @@ export function HtmlDesignCanvas({
           className={cn(
             'rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground',
             workbench
-              ? 'absolute top-20 right-3 z-30 max-w-[calc(100%-1.5rem)] shadow-sm lg:top-10'
+              ? 'absolute top-12 right-3 z-30 max-w-[calc(100%-1.5rem)] shadow-sm'
               : 'mx-3 mb-2'
           )}
         >
@@ -247,12 +322,20 @@ export function HtmlDesignCanvas({
             canEdit={chosen.id === latest?.id && !writing && !pending}
             target={target}
             onTarget={onTarget}
+            prototype={prototype}
+            onClosePrototype={onClosePrototype}
+            onOpenPrototype={onOpenPrototype}
+            title={title}
+            pending={pending}
+            onFramePrompt={onFramePrompt}
+            onEditPrompt={onEditPrompt}
+            reveal={arrival.reveal === chosen.id}
           />
         </ClientOnly>
       ) : !pending && loading ? (
         <Skeleton className="h-64 w-full rounded-2xl bg-card/70" />
       ) : !pending ? (
-        <div className="grid min-h-40 place-items-center px-3 py-5 text-center">
+        <div className="sight-canvas-empty grid min-h-40 flex-1 place-items-center pr-6 text-center">
           <div>
             <p className="font-heading text-xl font-medium">
               {workbench && failed
@@ -261,9 +344,19 @@ export function HtmlDesignCanvas({
             </p>
             <p className="mx-auto mt-1 max-w-64 text-sm text-muted-foreground">
               {workbench
-                ? 'Open another conversation from History, or return to the studio.'
+                ? 'Continue in the prompt, or open the conversation to read the reply.'
                 : 'Describe a screen in the prompt or start with an idea below.'}
             </p>
+            {workbench ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={onShowConversation}
+              >
+                Open conversation
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -296,6 +389,14 @@ function HtmlPreview({
   canEdit,
   target,
   onTarget,
+  prototype,
+  onClosePrototype,
+  onOpenPrototype,
+  title,
+  pending,
+  onFramePrompt,
+  onEditPrompt,
+  reveal,
 }: {
   source: string;
   initialViewport: Viewport;
@@ -308,6 +409,14 @@ function HtmlPreview({
   canEdit: boolean;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
+  prototype: boolean;
+  onClosePrototype: () => void;
+  onOpenPrototype: () => void;
+  title: string;
+  pending: boolean;
+  onFramePrompt: (text: string) => void;
+  onEditPrompt: () => void;
+  reveal: boolean;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
   const [fitRequest, requestFit] = useState(0);
@@ -344,14 +453,14 @@ function HtmlPreview({
         : prepareDesignImages(source, edits, images, loaded).input;
     return staticDesignDocument(input, loaded);
   }, [prepared, picture.data, source, edits, images]);
-  const width = viewport === 'desktop' ? 1024 : 375;
+  const width = viewport === 'desktop' ? 1440 : 390;
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
-  const designHeight = viewport === 'desktop' ? 720 : 812;
+  const designHeight = viewport === 'desktop' ? 900 : 844;
   const fitScale = size.width
     ? Math.min(
         1,
         fitWidth / width,
-        workbench ? Math.max(120, size.height - 88) / designHeight : 1
+        workbench ? Math.max(120, size.height - 230) / designHeight : 1
       )
     : 1;
   // Keep the design's responsive viewport and export dimensions independent of zoom.
@@ -380,6 +489,22 @@ function HtmlPreview({
     onTarget(null);
   }
 
+  const actionEdit = () => {
+    setEditing(true);
+    onEditPrompt();
+  };
+  const actionVariation = () =>
+    onFramePrompt(
+      'Create a variation of the latest design with the same goal and content, but a different visual direction. '
+    );
+  const actionRegenerate = () =>
+    onFramePrompt('Regenerate the latest design using the same brief. ');
+  const actionExport = () =>
+    downloadDesignFile(
+      new Blob([html], { type: 'text/html;charset=utf-8' }),
+      'sightline-design.html'
+    );
+
   const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (
     <EditableDesignFrame
       html={html}
@@ -407,8 +532,7 @@ function HtmlPreview({
       <div
         className={cn(
           'mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2',
-          workbench &&
-            'mx-3 sm:mx-5 lg:ml-[22rem] lg:group-data-[conversation=closed]/workspace:ml-5'
+          workbench && 'sight-canvas-toolbar mr-3 pt-2 sm:mr-5'
         )}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -469,7 +593,7 @@ function HtmlPreview({
           role="status"
           className={cn(
             'mb-2 px-1 text-sm text-muted-foreground',
-            workbench && 'mx-3 lg:ml-[22rem]'
+            workbench && 'sight-canvas-toolbar mr-3'
           )}
         >
           {prepared.urls.length === 1
@@ -480,7 +604,7 @@ function HtmlPreview({
         <div
           className={cn(
             'mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1',
-            workbench && 'mx-3 lg:ml-[22rem]'
+            workbench && 'sight-canvas-toolbar mr-3'
           )}
         >
           <p role="status" className="text-sm text-muted-foreground">
@@ -508,13 +632,170 @@ function HtmlPreview({
           viewportWidth={width}
           fitScale={fitScale}
           editing={editActive}
-          sheetTop={Math.max(42, (size.height - viewportHeight * fitScale) / 2)}
+          sheetTop={Math.max(
+            42,
+            (size.height - 150 - viewportHeight * fitScale) / 2
+          )}
           waiting={waiting}
           renderSheet={frame}
+          viewportHeight={viewportHeight}
+          frameLabel={`${viewport === 'desktop' ? 'Web' : 'App'} · ${width} × ${designHeight}`}
+          frameContext={(handle) => (
+            <ContextMenu>
+              <ContextMenuTrigger render={handle} />
+              <ContextMenuContent>
+                <ContextMenuItem
+                  disabled={!canEdit || waiting}
+                  onClick={actionEdit}
+                >
+                  Target an element
+                </ContextMenuItem>
+                <ContextMenuItem disabled={!canEdit} onClick={actionRegenerate}>
+                  Draft a regeneration prompt
+                </ContextMenuItem>
+                <ContextMenuItem disabled={waiting} onClick={actionExport}>
+                  Download HTML
+                </ContextMenuItem>
+                <ContextMenuItem disabled={waiting} onClick={onOpenPrototype}>
+                  View prototype
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          )}
+          frameTools={
+            !waiting ? (
+              <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!canEdit || !frameReady}
+                  onClick={actionEdit}
+                >
+                  Edit with prompt
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!canEdit}
+                  onClick={actionVariation}
+                >
+                  Variations
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  title="View prototype"
+                  aria-label="View prototype"
+                  onClick={onOpenPrototype}
+                >
+                  <Play />
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="More frame actions"
+                        aria-label="More frame actions"
+                      />
+                    }
+                  >
+                    <Ellipsis />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem
+                      disabled={!canEdit}
+                      onClick={actionRegenerate}
+                    >
+                      Draft a regeneration prompt
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={actionExport}>
+                      Download HTML
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : null
+          }
+          pending={pending}
+          reveal={reveal}
         />
       ) : (
         frame(fitScale)
       )}
+      <Dialog
+        open={prototype && !waiting}
+        onOpenChange={(open) => {
+          if (!open) onClosePrototype();
+        }}
+      >
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col sm:max-w-[min(92vw,90rem)]">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            Prototype preview · {width} × {designHeight}
+          </DialogDescription>
+          <PrototypeFrame
+            html={html}
+            width={width}
+            height={designHeight}
+            onClose={onClosePrototype}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function PrototypeFrame({
+  html,
+  width,
+  height,
+  onClose,
+}: {
+  html: string;
+  width: number;
+  height: number;
+  onClose: () => void;
+}) {
+  const [scale, setScale] = useState(0);
+  const measure = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry) setScale(Math.min(1, entry.contentRect.width / width));
+      });
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [width]
+  );
+  return (
+    <div ref={measure} className="min-h-0 overflow-auto overscroll-contain">
+      {scale > 0 ? (
+        <div
+          className="relative mx-auto overflow-hidden"
+          style={{ width: width * scale, height: height * scale }}
+        >
+          <iframe
+            title="Prototype preview"
+            sandbox="allow-same-origin"
+            referrerPolicy="no-referrer"
+            srcDoc={html}
+            width={width}
+            height={height}
+            className="absolute top-0 left-0 max-w-none origin-top-left border-0 bg-card"
+            style={{ scale }}
+            onLoad={(event) => {
+              const doc = event.currentTarget.contentDocument;
+              if (doc?.URL !== 'about:srcdoc') return;
+              doc.addEventListener('keydown', (key) => {
+                if (key.key === 'Escape') onClose();
+              });
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

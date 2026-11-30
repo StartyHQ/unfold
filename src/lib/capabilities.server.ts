@@ -7,11 +7,15 @@ import {
   type ChatStep,
 } from '@/lib/agent-stream';
 import { trackServer } from '@/lib/analytics.server';
+import { projectTitles } from '@/lib/design-projects.server';
 import { designImageUrls } from '@/lib/design-image';
 import {
   designConversationTitle,
+  designImagePlacements,
   designStudioReply,
   designStudioUserMessage,
+  htmlDesignOf,
+  isDesignImageReply,
   guideDesignStudio,
 } from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
@@ -791,6 +795,15 @@ export type ChatSummary = {
   chat: string;
   title: string;
   updatedAt: string | null;
+  cover?: {
+    html: string;
+    viewport: 'desktop' | 'mobile';
+    images: string[];
+    edits: {
+      placements: ReturnType<typeof designImagePlacements>;
+      images: string[];
+    }[];
+  };
 };
 
 /** The person's chats with one AI agent (its capability id), newest first. */
@@ -802,12 +815,13 @@ export async function listChats(
   const found = await call<{
     chats?: { chat: string; title: string; updated_at: string | null }[];
   }>(`/agents/capability/chats?${params}`, { method: 'GET' });
-  const chats = (found.chats ?? []).map((c) => ({
+  const chats: ChatSummary[] = (found.chats ?? []).map((c) => ({
     chat: c.chat,
     title: c.title,
     updatedAt: c.updated_at,
   }));
   if (agent !== 'conversational_agent') return chats;
+  const titles = await projectTitles(userId);
 
   // Derive labels from the saved conversation, not the service's title for the
   // instruction-wrapped prompt. Never write to existing conversations.
@@ -815,11 +829,50 @@ export async function listChats(
     await Promise.all(
       chats.slice(i, i + 8).map(async (entry) => {
         try {
-          const { messages } = await readStoredChat(entry.chat, userId);
+          const { messages, running } = await readStoredChat(
+            entry.chat,
+            userId,
+            true
+          );
+          const stored = storedMessages(messages);
           entry.title =
-            designConversationTitle(
-              storedMessages(messages).flatMap(titleMessage)
-            ) || entry.title;
+            titles.get(entry.chat) ||
+            designConversationTitle(stored.flatMap(titleMessage)) ||
+            entry.title;
+          let viewport: 'desktop' | 'mobile' = 'desktop';
+          const images = new Set<string>();
+          stored.forEach((message, index) => {
+            if (typeof message.content !== 'string') return;
+            if (message.role === 'user') {
+              const prompt = designStudioUserMessage(message.content);
+              if (prompt.startsWith('Target viewport: mobile.'))
+                viewport = 'mobile';
+              if (prompt.startsWith('Target viewport: desktop.'))
+                viewport = 'desktop';
+            }
+            if (
+              message.role !== 'assistant' ||
+              message.status === 'failed' ||
+              message.status === 'stopped' ||
+              (running && index === stored.length - 1)
+            )
+              return;
+            const newImages = designImageUrls(
+              historyOf(message, true)[0]?.files
+            );
+            for (const image of newImages) images.add(image);
+            if (isDesignImageReply(message.content) && entry.cover) {
+              entry.cover.images = [...images];
+              entry.cover.edits.push({
+                placements: designImagePlacements(message.content),
+                images: [...newImages],
+              });
+              return;
+            }
+            const html = htmlDesignOf(message.content);
+            if (html)
+              entry.cover = { html, viewport, images: [...images], edits: [] };
+          });
         } catch {
           // A conversation can disappear between the list and this read.
           // Keep the remaining History entries usable if one label fails.

@@ -59,9 +59,11 @@ export function useAgentChat(
   {
     onSignedOut,
     requestedChat,
+    dashboard = false,
   }: {
     onSignedOut?: (message: string | null) => void;
     requestedChat?: string;
+    dashboard?: boolean;
   } = {}
 ) {
   const id = agent.split('@')[0] ?? agent;
@@ -374,13 +376,18 @@ export function useAgentChat(
   });
   useEffect(() => {
     opened.current = null;
-    if (requested.current) return;
+    if (requested.current || dashboard) return;
     const saved = remembered(viewerId, id);
     if (saved) void reopen.current(saved, true);
-  }, [agent, id, viewerId]);
+  }, [agent, dashboard, id, viewerId]);
   useEffect(() => {
     if (requestedChat && viewerId) void reopen.current(requestedChat);
   }, [requestedChat, viewerId]);
+  const previousRequested = useRef(requestedChat);
+  useEffect(() => {
+    if (dashboard && previousRequested.current && !requestedChat) startNew();
+    previousRequested.current = requestedChat;
+  }, [dashboard, requestedChat, startNew]);
 
   return {
     chat,

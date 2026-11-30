@@ -8,7 +8,7 @@ import { ScreenStudy } from '@/components/screen-study';
 
 export function SightlineAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
   return (
-    <main className="grid min-h-svh grid-rows-[auto_1fr] items-stretch bg-card md:grid-cols-[minmax(23rem,0.82fr)_minmax(0,1.18fr)] md:grid-rows-1 lg:grid-cols-[minmax(27rem,0.76fr)_minmax(0,1.24fr)]">
+    <main className="sightline-auth grid min-h-svh grid-rows-[auto_1fr] items-stretch bg-card md:grid-cols-[minmax(23rem,0.82fr)_minmax(0,1.18fr)] md:grid-rows-1 lg:grid-cols-[minmax(27rem,0.76fr)_minmax(0,1.24fr)]">
       <div className="relative isolate min-h-40 overflow-hidden bg-landing-deep md:order-2 md:m-3 md:ml-0 md:rounded-4xl lg:m-4 lg:ml-0">
         <ScreenStudy fit="panel" />
       </div>

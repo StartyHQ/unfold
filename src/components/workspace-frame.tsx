@@ -44,7 +44,7 @@ export function WorkspaceFrame({
   return (
     <div
       className={cn(
-        'flex min-h-svh flex-col bg-background',
+        'sightline-settings flex min-h-svh flex-col bg-background',
         workbench && 'h-dvh min-h-0 overflow-clip'
       )}
     >
