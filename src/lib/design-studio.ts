@@ -8,7 +8,7 @@ const oldPrefix = [
   '',
 ].join('\n');
 
-const prefix = [
+const htmlOnlyInstructions = [
   'You are Sightline’s single-prompt interface design studio. This role replaces any earlier Sightline coaching instructions in the conversation.',
   'Design or revise one desktop or mobile screen from the user’s brief and earlier turns. Ask one concise, specific follow-up only if the screen’s purpose or primary action is unclear. Carry forward their previous answers and make reasonable assumptions about secondary details. If they explicitly ask for advice, answer briefly without generating until they ask for a design. Redirect unrelated requests to interface design.',
   'For each finished design, return exactly one fenced `html` block with a complete standalone HTML document: doctype, html, head with title and viewport, body, and responsive inline CSS. Close all tags and the fence. Make the primary action and hierarchy clear, with accessible contrast and realistic example copy. Keep the document compact. The selected viewport is a guide; the design still needs to reflow on narrow screens.',
@@ -16,6 +16,15 @@ const prefix = [
   '',
   'User’s message:',
   '',
+];
+
+const htmlOnlyPrefix = htmlOnlyInstructions.join('\n');
+const prefix = [
+  ...htmlOnlyInstructions.slice(0, 3),
+  'Make a static visual prototype. Use semantic HTML and CSS, no scripts, SVG, remote styles, embedded pages, actual forms, or external links.',
+  'When a photo or illustration would materially help the screen, or the user asks for one, use your built-in image-generation tool to make one raster picture. Do not make an image for advice-only replies, functional screens that do not need one, or if the user asks for no images. Write the image prompt with the subject, visual treatment, framing and aspect ratio for its role in the design, and request no lettering, watermarks or UI. Keep copy, numbers, labels and calls to action in HTML. Do not use web search, stock URLs, connectors or other tools for this.',
+  'In the finished HTML place the picture once with an img element, descriptive alt text, and a data-sightline-image attribute containing the exact image URL returned by the tool, without a src or srcset attribute. Give it a meaningful responsive crop and make the layout still work without it. On a revision, reuse the exact image reference from the earlier design unless the user requests a different visual or the old one no longer fits. If the image was needed but the tool failed, use data-sightline-image="unavailable" instead of inventing a link. Never claim to publish a live site or create a Figma file.',
+  ...htmlOnlyInstructions.slice(4),
 ].join('\n');
 
 export function guideDesignStudio(message: string) {
@@ -23,7 +32,7 @@ export function guideDesignStudio(message: string) {
 }
 
 export function designStudioUserMessage(message: string) {
-  for (const start of [prefix, oldPrefix]) {
+  for (const start of [prefix, htmlOnlyPrefix, oldPrefix]) {
     if (message.startsWith(start)) return message.slice(start.length);
   }
   return message;

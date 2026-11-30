@@ -7,6 +7,7 @@ import {
   type ChatStep,
 } from '@/lib/agent-stream';
 import { trackServer } from '@/lib/analytics.server';
+import { designImageUrls } from '@/lib/design-image';
 import {
   designStudioUserMessage,
   guideDesignStudio,
@@ -725,10 +726,21 @@ export async function streamAgentTurn(
     onCompleted:
       designMessage === null
         ? undefined
-        : () =>
-            trackServer(options.userId, 'design_prompt_replied', {
-              message_length: designMessage.length,
-            }),
+        : async (files) => {
+            const imageCount = new Set(designImageUrls(files)).size;
+            await Promise.all([
+              trackServer(options.userId, 'design_prompt_replied', {
+                message_length: designMessage.length,
+              }),
+              ...(imageCount
+                ? [
+                    trackServer(options.userId, 'design_image_generated', {
+                      image_count: imageCount,
+                    }),
+                  ]
+                : []),
+            ]);
+          },
   });
 }
 

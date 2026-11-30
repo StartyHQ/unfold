@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { ClientOnly } from '@tanstack/react-router';
 import { Download, Monitor, Smartphone } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -13,8 +14,12 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatMessage } from '@/hooks/use-agent-chat';
+import { designImageUrls, loadDesignImage } from '@/lib/design-image';
 import { htmlDesignOf } from '@/lib/design-studio';
-import { staticDesignDocument } from '@/lib/static-design-document';
+import {
+  designImageReference,
+  staticDesignDocument,
+} from '@/lib/static-design-document';
 
 type Viewport = 'desktop' | 'mobile';
 
@@ -37,7 +42,13 @@ export function HtmlDesignCanvas({
   }>();
   const versions = useMemo(() => {
     let viewport: Viewport = 'desktop';
-    const collected: { html: string; viewport: Viewport; id: string }[] = [];
+    const images = new Set<string>();
+    const collected: {
+      html: string;
+      viewport: Viewport;
+      id: string;
+      images: Set<string>;
+    }[] = [];
     for (const [index, message] of messages.entries()) {
       if (message.role === 'user') {
         if (message.content.startsWith('Target viewport: mobile.'))
@@ -52,8 +63,15 @@ export function HtmlDesignCanvas({
         (index === messages.length - 1 && (writing || failed))
       )
         continue;
+      for (const url of designImageUrls(message.files)) images.add(url);
       const html = htmlDesignOf(message.content);
-      if (html) collected.push({ html, viewport, id: String(index) });
+      if (html)
+        collected.push({
+          html,
+          viewport,
+          id: String(index),
+          images: new Set(images),
+        });
     }
     return collected;
   }, [messages, writing, failed]);
@@ -110,6 +128,7 @@ export function HtmlDesignCanvas({
             key={`${chosen.id}:${chosen.viewport}`}
             source={chosen.html}
             initialViewport={chosen.viewport}
+            images={chosen.images}
           />
         </ClientOnly>
       ) : !pending && loading ? (
@@ -133,13 +152,37 @@ export function HtmlDesignCanvas({
 function HtmlPreview({
   source,
   initialViewport,
+  images,
 }: {
   source: string;
   initialViewport: Viewport;
+  images: ReadonlySet<string>;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
   const [available, setAvailable] = useState(0);
-  const html = useMemo(() => staticDesignDocument(source), [source]);
+  const reference = useMemo(() => designImageReference(source), [source]);
+  const imageUrl = reference && images.has(reference) ? reference : null;
+  const image = useQuery({
+    queryKey: ['sightline-design-image', imageUrl],
+    queryFn: ({ signal }) => loadDesignImage(imageUrl ?? '', signal),
+    enabled: imageUrl !== null,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const loadingImage = Boolean(
+    imageUrl && !image.data && (image.isPending || image.isFetching)
+  );
+  const missingImage = reference !== null && !image.data && !loadingImage;
+  const html = useMemo(
+    () =>
+      staticDesignDocument(
+        source,
+        image.data && reference ? { ...image.data, reference } : undefined
+      ),
+    [source, image.data, reference]
+  );
   const width = viewport === 'desktop' ? 1024 : 375;
   const scale = Math.min(1, (available || width) / width);
   const height = Math.max(300, Math.min(520, available * 0.8));
@@ -190,16 +233,46 @@ function HtmlPreview({
             <Smartphone aria-hidden="true" />
           </Button>
         </div>
-        <Button size="sm" variant="outline" onClick={download}>
-          <Download aria-hidden="true" /> Download HTML
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={download}
+          loading={loadingImage}
+        >
+          <Download aria-hidden="true" />
+          {missingImage ? 'Download without image' : 'Download HTML'}
         </Button>
       </div>
+      {loadingImage ? (
+        <p role="status" className="mb-2 px-1 text-sm text-muted-foreground">
+          Embedding the generated image…
+        </p>
+      ) : missingImage ? (
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
+          <p role="status" className="text-sm text-muted-foreground">
+            {imageUrl
+              ? 'The generated image couldn’t be loaded.'
+              : 'The design has no usable image. Ask for one again in the prompt.'}
+          </p>
+          {imageUrl ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void image.refetch()}
+            >
+              Retry image
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div ref={measure} className="overflow-hidden rounded-lg bg-muted">
         <div
           className="relative mx-auto max-w-full"
           style={{ width: width * scale, height }}
         >
-          {available > 0 ? (
+          {loadingImage ? (
+            <Skeleton className="size-full" />
+          ) : available > 0 ? (
             <iframe
               title="Generated HTML design preview"
               sandbox=""

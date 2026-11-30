@@ -125,7 +125,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 description="Design a screen in HTML and return to your conversations."
               />
             )}
-            aiNote="AI can ask a follow-up here before generating. Review designs before using them."
+            aiNote="AI can ask a follow-up and generate a photo or illustration for your design. Review the result before using it."
             studio={{
               draft: prompt,
               setDraft: (text) => {
@@ -162,7 +162,7 @@ function DesignWorkspace({ signedIn }: { signedIn: boolean }) {
                 if (writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                   return 'Writing HTML…';
                 if (!writing && htmlDesignOf(message.content))
-                  return 'HTML design ready in the canvas.';
+                  return 'See your HTML design in the canvas.';
                 if (!writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                   return 'This reply didn’t include a complete design. Ask for the full HTML again.';
                 return null;

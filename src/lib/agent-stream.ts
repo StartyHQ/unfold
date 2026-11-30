@@ -37,7 +37,7 @@ export type RelayOptions = {
   failed: string; // what the person reads when the turn fails
   approvalOf: (event: AgnoEvent & { status: string }) => unknown; // a paused run → what to approve
   connectOf: (tool: unknown) => unknown; // a finished tool call → an account to connect, if it asked
-  onCompleted?: () => Promise<void>;
+  onCompleted?: (files: ChatFile[]) => Promise<void>;
 };
 
 export const SSE_HEADERS = {
@@ -78,6 +78,7 @@ export function relayAgentStream(
       };
       announce(options.runId);
       let completion: Promise<void> | undefined;
+      let finishedFiles: ChatFile[] = [];
       const handle = (block: string) => {
         const name = /^event: *(.+)$/m.exec(block)?.[1]?.trim();
         const data = /^data: *(.+)$/m.exec(block)?.[1];
@@ -97,7 +98,10 @@ export function relayAgentStream(
           const connect = options.connectOf(event.tool);
           if (connect) emit({ type: 'connect', connect });
           const { failed, files } = toolOutcome(event.tool, connect);
-          if (files.length) emit({ type: 'files', files });
+          if (files.length) {
+            finishedFiles = withFiles(finishedFiles, files);
+            emit({ type: 'files', files });
+          }
           if (tool)
             emit({
               type: 'tool',
@@ -114,9 +118,20 @@ export function relayAgentStream(
           ended = true;
         } else if (name === 'RunCompleted') {
           const full = typeof event.content === 'string' ? event.content : '';
+          const tools = Array.isArray(event.tools)
+            ? event.tools.filter(
+                (item): item is AgnoTool =>
+                  Boolean(item) && typeof item === 'object'
+              )
+            : [];
+          const { files } = workOf(tools, options.connectOf);
+          if (files.length) {
+            finishedFiles = withFiles(finishedFiles, files);
+            emit({ type: 'files', files });
+          }
           emit({ type: 'done', reply: full || reply });
           ended = true;
-          completion = options.onCompleted?.();
+          completion = options.onCompleted?.(finishedFiles);
         } else if (name === 'RunCancelled') {
           // Stopped (here or in another tab): what it wrote stays, like a reply that ended.
           emit({ type: 'done', reply });
