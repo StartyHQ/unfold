@@ -34,6 +34,7 @@ import {
 } from 'react';
 
 import type { ChatFile } from '@/lib/chat-files';
+import { errorMessage } from '@/lib/public-error';
 import { ApprovePrompt } from '@/components/approve-prompt';
 import {
   AttachButton,
@@ -69,6 +70,7 @@ import {
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
@@ -437,6 +439,9 @@ function PageChat({
   const chat = useAgentChat(agent, { onSignedOut: (m) => gate.expire(m) });
   const files = useOpenFile(chat.chat, onOpenFile, chatsIn === 'side');
   const [listOpen, setListOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyDelete, setHistoryDelete] = useState<ChatEntry | null>(null);
+  const historyTrigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const { thread, content, away, follow, onScroll, toBottom } = useFollow();
   const attachments = useAttachments();
@@ -717,6 +722,105 @@ function PageChat({
               </Sheet>
               {sideHeader}
             </div>
+          ) : studio ? (
+            <Popover open={historyOpen} onOpenChange={setHistoryOpen}>
+              <PopoverTrigger
+                ref={historyTrigger}
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto text-muted-foreground"
+                  />
+                }
+              >
+                History
+                <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-72 max-w-[calc(100vw-2rem)] gap-1"
+                finalFocus={historyDelete ? false : undefined}
+              >
+                <PopoverTitle className="sr-only">
+                  Design chat history
+                </PopoverTitle>
+                {chat.historyLoading && chat.chats.length === 0 ? (
+                  <div
+                    aria-label="Loading design chats"
+                    role="status"
+                    className="grid gap-2 p-2"
+                  >
+                    <Skeleton className="h-6 w-4/5" />
+                    <Skeleton className="h-6 w-3/5" />
+                  </div>
+                ) : chat.historyFailed && chat.chats.length === 0 ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className="px-2 text-sm text-muted-foreground">
+                      Couldn’t load History.
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={chat.retryHistory}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : chat.chats.length === 0 ? (
+                  <p className="px-2 py-1.5 text-muted-foreground">
+                    No earlier design chats yet.
+                  </p>
+                ) : (
+                  <ul className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
+                    {chat.chats.map((entry) => {
+                      const label = entry.title || 'Design chat';
+                      const active = entry.chat === chat.chat;
+                      const working =
+                        active && (chat.streaming || chat.loading);
+                      return (
+                        <li
+                          key={entry.chat}
+                          className="flex min-w-0 items-center rounded-md aria-[current=true]:bg-accent"
+                          aria-current={active || undefined}
+                        >
+                          <button
+                            type="button"
+                            title={label}
+                            onClick={() => {
+                              setHistoryOpen(false);
+                              openChat(entry.chat);
+                            }}
+                            className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {label}
+                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0 text-muted-foreground hover:text-destructive"
+                            aria-label={`Delete ${label}`}
+                            title={
+                              working
+                                ? 'Wait for this chat to finish'
+                                : 'Delete chat'
+                            }
+                            disabled={working}
+                            onClick={() => {
+                              chat.remove.reset();
+                              setHistoryDelete({ ...entry, title: label });
+                              setHistoryOpen(false);
+                            }}
+                          >
+                            <Trash2Icon aria-hidden="true" />
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </PopoverContent>
+            </Popover>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -724,13 +828,11 @@ function PageChat({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={cn('text-muted-foreground', {
-                      'ml-auto': Boolean(studio),
-                    })}
+                    className="text-muted-foreground"
                   />
                 }
               >
-                {studio ? 'History' : 'Chats'}
+                Chats
                 <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
@@ -769,6 +871,26 @@ function PageChat({
             <SquarePenIcon strokeWidth={1.5} />
           </Button>
         </header>
+        {studio ? (
+          <DeleteChat
+            title={historyDelete?.title ?? ''}
+            open={historyDelete !== null}
+            onOpenChange={(open) => {
+              if (!open && !chat.remove.isPending) setHistoryDelete(null);
+            }}
+            onDelete={() => {
+              if (!historyDelete) return;
+              chat.remove.mutate(historyDelete.chat, {
+                onSuccess: () => setHistoryDelete(null),
+              });
+            }}
+            busy={chat.remove.isPending}
+            error={
+              chat.remove.isError ? errorMessage(chat.remove.error) : undefined
+            }
+            returnTo={historyTrigger}
+          />
+        ) : null}
 
         {/* The composer keeps one place in the tree, so the first send never takes its focus away. */}
         {started ? (
@@ -1572,12 +1694,16 @@ function DeleteChat({
   onOpenChange,
   onDelete,
   returnTo,
+  busy,
+  error,
 }: {
   title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDelete: () => void;
   returnTo: RefObject<HTMLButtonElement | null>;
+  busy?: boolean;
+  error?: string;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -1586,14 +1712,24 @@ function DeleteChat({
           <AlertDialogTitle className="break-words">
             Delete “{title}”?
           </AlertDialogTitle>
-          <AlertDialogDescription>This can’t be undone.</AlertDialogDescription>
+          <AlertDialogDescription>
+            {busy !== undefined
+              ? 'This permanently removes this conversation and its design versions from History. It can’t be undone.'
+              : 'This can’t be undone.'}
+          </AlertDialogDescription>
         </AlertDialogHeader>
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
+            loading={busy}
             onClick={() => {
-              onOpenChange(false);
+              if (busy === undefined) onOpenChange(false);
               onDelete();
             }}
           >

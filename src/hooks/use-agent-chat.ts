@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ApprovalView } from '@/components/approve-prompt';
 import type { ConnectPromptView } from '@/components/connect-prompt';
+import { toast } from '@/components/ui/toast';
 import {
   readChatStream,
   type ChatStep,
@@ -17,6 +18,8 @@ import {
   myChats,
   stopChatTurn,
 } from '@/lib/chats.functions';
+import { designStudioReply } from '@/lib/design-studio';
+import { errorMessage } from '@/lib/public-error';
 import { uuidv7 } from '@/lib/uuidv7';
 
 export type { ChatStep };
@@ -149,7 +152,14 @@ export function useAgentChat(
             ? [...all.slice(0, -1), edit(last)]
             : all;
         });
-      const grow = (content: string) => change((m) => ({ ...m, content }));
+      const grow = (content: string) =>
+        change((m) => ({
+          ...m,
+          content:
+            agent === 'conversational_agent@14'
+              ? designStudioReply(content)
+              : content,
+        }));
       const message = typeof body.message === 'string' ? body.message : null;
       let text = '';
       let ended = false;
@@ -271,9 +281,23 @@ export function useAgentChat(
 
   const remove = useMutation({
     mutationFn: (gone: string) => forgetChat({ data: { chat: gone } }),
-    onSuccess: (_, gone) => {
-      if (gone === chat) startNew();
-      void client.invalidateQueries({ queryKey: ['chats', id] });
+    onSuccess: async (_, gone) => {
+      const key = ['chats', id, viewerId];
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<Awaited<ReturnType<typeof myChats>>>(key, (entries) =>
+        entries?.filter((entry) => entry.chat !== gone)
+      );
+      if (gone === shown.current) startNew();
+      toast.add({ title: 'Chat deleted' });
+      void client.invalidateQueries({ queryKey: key, exact: true });
+    },
+    onError: (error) => {
+      if (agent !== 'conversational_agent@14')
+        toast.add({
+          title: 'Couldn’t delete chat',
+          description: errorMessage(error),
+          type: 'error',
+        });
     },
   });
 
@@ -349,6 +373,9 @@ export function useAgentChat(
   return {
     chat,
     chats: chats.data ?? [],
+    historyLoading: chats.isPending,
+    historyFailed: chats.isError,
+    retryHistory: () => void chats.refetch(),
     messages,
     streaming,
     runPending,

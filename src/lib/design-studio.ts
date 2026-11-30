@@ -19,7 +19,7 @@ const htmlOnlyInstructions = [
 ];
 
 const htmlOnlyPrefix = htmlOnlyInstructions.join('\n');
-const prefix = [
+const imagePrefix = [
   ...htmlOnlyInstructions.slice(0, 3),
   'Make a static visual prototype. Use semantic HTML and CSS, no scripts, SVG, remote styles, embedded pages, actual forms, or external links.',
   'When a photo or illustration would materially help the screen, or the user asks for one, use your built-in image-generation tool to make one raster picture. Do not make an image for advice-only replies, functional screens that do not need one, or if the user asks for no images. Write the image prompt with the subject, visual treatment, framing and aspect ratio for its role in the design, and request no lettering, watermarks or UI. Keep copy, numbers, labels and calls to action in HTML. Do not use web search, stock URLs, connectors or other tools for this.',
@@ -27,15 +27,72 @@ const prefix = [
   ...htmlOnlyInstructions.slice(4),
 ].join('\n');
 
+const prefix = [
+  'On your first reply in this chat, and again when you deliver the first design after a clarification, begin with a single metadata line in the format [chat_title: Pottery Class Booking]. Use 3–7 words naming the actual subject and screen in this conversation, never Sightline, Design Studio, or your role. Follow the metadata line with your normal reply.',
+  imagePrefix,
+].join('\n');
+
 export function guideDesignStudio(message: string) {
   return prefix + message;
 }
 
 export function designStudioUserMessage(message: string) {
-  for (const start of [prefix, htmlOnlyPrefix, oldPrefix]) {
+  for (const start of [prefix, imagePrefix, htmlOnlyPrefix, oldPrefix]) {
     if (message.startsWith(start)) return message.slice(start.length);
   }
   return message;
+}
+
+const titleTag = '[chat_title:';
+const titleLine = /^\s*\[chat_title:\s*([^\]\r\n]*)\][ \t]*(?:\r?\n|$)/i;
+
+// Keep the agent's metadata out of the thread, even when it streams in pieces.
+export function designStudioReply(reply: string) {
+  const start = reply.trimStart().toLowerCase();
+  if (titleTag.startsWith(start)) return '';
+  if (start.startsWith(titleTag) && !/[\]\r\n]/.test(start)) return '';
+  return reply.replace(titleLine, '');
+}
+
+function conciseTitle(text: string, maxWords: number) {
+  const words = text.trim().split(/\s+/);
+  const short = words.slice(0, maxWords).join(' ');
+  if (short.length <= 68 && words.length <= maxWords) return short;
+  const clipped = Array.from(short).slice(0, 67).join('');
+  return `${clipped.trimEnd()}…`;
+}
+
+export function designConversationTitle(
+  messages: readonly { role: 'user' | 'assistant'; content: string }[]
+) {
+  let suggested = '';
+  let prompt = '';
+  for (const message of messages) {
+    if (message.role === 'assistant') {
+      const proposed = titleLine.exec(message.content)?.[1]?.trim();
+      if (
+        proposed &&
+        !/^(?:sightline\b|(?:new|untitled)\s|design\s+(?:studio|prompt|conversation)$)/i.test(
+          proposed
+        )
+      ) {
+        suggested = conciseTitle(proposed, 7);
+        if (htmlDesignOf(message.content)) return suggested;
+      }
+    } else if (!prompt) {
+      const brief = designStudioUserMessage(message.content)
+        .replace(/^Target viewport: (?:desktop|mobile)\.\s*/i, '')
+        .trim();
+      const line = brief.split(/[\r\n]+/, 1)[0] ?? '';
+      const subject = line.replace(
+        /^(?:please\s+)?(?:(?:design|create|build|make|prototype)\s+)(?:(?:an?|the)\s+)?/i,
+        ''
+      );
+      const title = conciseTitle(subject || line, 9);
+      prompt = title.charAt(0).toUpperCase() + title.slice(1);
+    }
+  }
+  return suggested || prompt;
 }
 
 export function htmlDesignOf(reply: string) {

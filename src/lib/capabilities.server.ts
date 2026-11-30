@@ -9,6 +9,8 @@ import {
 import { trackServer } from '@/lib/analytics.server';
 import { designImageUrls } from '@/lib/design-image';
 import {
+  designConversationTitle,
+  designStudioReply,
   designStudioUserMessage,
   guideDesignStudio,
 } from '@/lib/design-studio';
@@ -800,11 +802,32 @@ export async function listChats(
   const found = await call<{
     chats?: { chat: string; title: string; updated_at: string | null }[];
   }>(`/agents/capability/chats?${params}`, { method: 'GET' });
-  return (found.chats ?? []).map((c) => ({
+  const chats = (found.chats ?? []).map((c) => ({
     chat: c.chat,
     title: c.title,
     updatedAt: c.updated_at,
   }));
+  if (agent !== 'conversational_agent') return chats;
+
+  // Derive labels from the saved conversation, not the service's title for the
+  // instruction-wrapped prompt. Never write to existing conversations.
+  for (let i = 0; i < chats.length; i += 8) {
+    await Promise.all(
+      chats.slice(i, i + 8).map(async (entry) => {
+        try {
+          const { messages } = await readStoredChat(entry.chat, userId);
+          entry.title =
+            designConversationTitle(
+              storedMessages(messages).flatMap(titleMessage)
+            ) || entry.title;
+        } catch {
+          // A conversation can disappear between the list and this read.
+          // Keep the remaining History entries usable if one label fails.
+        }
+      })
+    );
+  }
+  return chats;
 }
 
 /** A message of an earlier chat, as the live turn showed it: the tools' steps and files, never their results. */
@@ -826,6 +849,33 @@ type StoredMessage = {
   status?: unknown;
 };
 
+function readStoredChat(chat: string, userId: string, tools = false) {
+  const params = new URLSearchParams({ user_id: tenant(userId) });
+  if (tools) params.set('tools', 'true');
+  return call<{
+    messages?: unknown;
+    approval?: ApprovalRequest | null;
+    running?: { runId?: unknown } | null;
+  }>(`/agents/capability/chats/${encodeURIComponent(chat)}?${params}`, {
+    method: 'GET',
+  });
+}
+
+function storedMessages(value: unknown): StoredMessage[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (m): m is StoredMessage => Boolean(m) && typeof m === 'object'
+      )
+    : [];
+}
+
+function titleMessage({ role, content }: StoredMessage) {
+  return (role === 'user' || role === 'assistant') &&
+    typeof content === 'string'
+    ? [{ role, content } as const]
+    : [];
+}
+
 /** A chat's messages so far, what it still waits to have approved, and the turn still going, if any
  * (`running`: follow it with resumeAgentTurn). */
 export async function openChat(
@@ -836,33 +886,16 @@ export async function openChat(
   approval: ApprovalRequest | null;
   running: { runId: string } | null;
 }> {
-  const params = new URLSearchParams({
-    user_id: tenant(userId),
-    tools: 'true',
-  });
-  let found: {
-    messages?: unknown;
-    approval?: ApprovalRequest | null;
-    running?: { runId?: unknown } | null;
-  };
+  let found: Awaited<ReturnType<typeof readStoredChat>>;
   try {
-    found = await call(
-      `/agents/capability/chats/${encodeURIComponent(chat)}?${params}`,
-      { method: 'GET' }
-    );
+    found = await readStoredChat(chat, userId, true);
   } catch {
     return { messages: [], approval: null, running: null }; // a new chat has nothing yet
   }
-  const stored = Array.isArray(found.messages) ? found.messages : [];
   const runId = found.running?.runId;
   return {
-    messages: stored.flatMap((m) =>
-      m && typeof m === 'object'
-        ? historyOf(
-            m as StoredMessage,
-            chat.startsWith('conversational_agent:')
-          )
-        : []
+    messages: storedMessages(found.messages).flatMap((m) =>
+      historyOf(m, chat.startsWith('conversational_agent:'))
     ),
     approval: found.approval ?? null,
     running: typeof runId === 'string' && runId ? { runId } : null,
@@ -874,15 +907,16 @@ function historyOf(
   stored: StoredMessage,
   isDesignStudio: boolean
 ): ChatHistoryMessage[] {
-  const content = typeof stored.content === 'string' ? stored.content : '';
+  const raw = typeof stored.content === 'string' ? stored.content : '';
   if (stored.role === 'user')
     return [
       {
         role: 'user',
-        content: isDesignStudio ? designStudioUserMessage(content) : content,
+        content: isDesignStudio ? designStudioUserMessage(raw) : raw,
       },
     ];
   if (stored.role !== 'assistant') return [];
+  const content = isDesignStudio ? designStudioReply(raw) : raw;
   const tools = (Array.isArray(stored.tools) ? stored.tools : []).filter(
     (t): t is AgnoTool => Boolean(t) && typeof t === 'object'
   );
