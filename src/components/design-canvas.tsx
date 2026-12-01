@@ -70,24 +70,15 @@ export function DesignCanvas({
           )}
         </div>
         {image ? (
-          <div className="flex flex-1 flex-col gap-3">
-            <div className="flex flex-1 items-center justify-center rounded-3xl border bg-sky-board sight-grid p-3 shadow-sight-bezel sm:p-5">
-              <img
-                key={image.url}
-                src={image.url}
-                width={image.width}
-                height={image.height}
-                alt="Interface mockup generated from your design prompt"
-                className="h-auto max-h-[68svh] w-auto max-w-full rounded-lg border bg-card object-contain"
-              />
-            </div>
-            <p
-              role="status"
-              className="text-center text-xs text-muted-foreground"
-            >
-              To use an earlier mockup in Figma, save the PNG and place it as an
-              image.
-            </p>
+          <div className="flex flex-1 items-center justify-center rounded-3xl border bg-sky-board sight-grid p-3 shadow-sight-bezel sm:p-5">
+            <img
+              key={image.url}
+              src={image.url}
+              width={image.width}
+              height={image.height}
+              alt="Interface mockup generated from your design prompt"
+              className="h-auto max-h-[68svh] w-auto max-w-full rounded-lg border bg-card object-contain"
+            />
           </div>
         ) : (
           <div className="grid min-h-52 flex-1 place-items-center px-4 py-8 text-center sm:min-h-64">
