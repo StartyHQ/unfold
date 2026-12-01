@@ -76,6 +76,7 @@ import { EditableDesignFrame } from './editable-design-frame';
 type Viewport = 'desktop' | 'mobile';
 
 export function HtmlDesignCanvas({
+  previewControls,
   messages,
   writing,
   pending,
@@ -107,6 +108,7 @@ export function HtmlDesignCanvas({
   onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
   openId: string | null;
   prototype: boolean;
+  previewControls?: ReactNode;
   onClosePrototype: () => void;
   onOpenPrototype: () => void;
   title: string;
@@ -320,6 +322,7 @@ export function HtmlDesignCanvas({
             chatId={chatId}
             assets={assets}
             versionPicker={workbench ? versionPicker : null}
+            previewControls={previewControls}
             canEdit={chosen.id === latest?.id && !writing && !pending}
             target={target}
             onTarget={onTarget}
@@ -369,6 +372,7 @@ function combineImages(results: UseQueryResult<EmbeddedDesignImage>[]) {
 }
 
 function HtmlPreview({
+  previewControls,
   source,
   initialViewport,
   images,
@@ -397,6 +401,7 @@ function HtmlPreview({
   chatId: string;
   assets: ReadonlyMap<string, string>;
   versionPicker: ReactNode;
+  previewControls?: ReactNode;
   canEdit: boolean;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
@@ -531,29 +536,32 @@ function HtmlPreview({
         )}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div
-            className="flex items-center gap-1"
-            role="group"
-            aria-label="Preview width"
-          >
-            <Button
-              variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
-              size="icon-sm"
-              aria-label="Wide preview"
-              aria-pressed={viewport === 'desktop'}
-              onClick={() => showViewport('desktop')}
+          <div className="flex items-center gap-1">
+            {previewControls}
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-label="Preview width"
             >
-              <Monitor aria-hidden="true" />
-            </Button>
-            <Button
-              variant={viewport === 'mobile' ? 'secondary' : 'ghost'}
-              size="icon-sm"
-              aria-label="Phone preview"
-              aria-pressed={viewport === 'mobile'}
-              onClick={() => showViewport('mobile')}
-            >
-              <Smartphone aria-hidden="true" />
-            </Button>
+              <Button
+                variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label="Wide preview"
+                aria-pressed={viewport === 'desktop'}
+                onClick={() => showViewport('desktop')}
+              >
+                <Monitor aria-hidden="true" />
+              </Button>
+              <Button
+                variant={viewport === 'mobile' ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label="Phone preview"
+                aria-pressed={viewport === 'mobile'}
+                onClick={() => showViewport('mobile')}
+              >
+                <Smartphone aria-hidden="true" />
+              </Button>
+            </div>
           </div>
           {versionPicker}
         </div>

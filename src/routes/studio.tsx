@@ -149,6 +149,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   }>();
   const composer = useRef<HTMLDivElement>(null);
   const chatToggle = useRef<HTMLButtonElement>(null);
+  const canvasChatToggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const mobileSearch = useRef<HTMLInputElement>(null);
   const promptOpen =
@@ -159,6 +160,24 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     () => false
   );
   const conversationOpen = promptOpen ?? wide;
+  const chatToggleLabel = conversationOpen ? 'Collapse chat' : 'Expand chat';
+  const chatToggleProps = {
+    variant: 'outline',
+    'aria-label': chatToggleLabel,
+    'aria-controls': 'design-conversation',
+    'aria-expanded': conversationOpen,
+    'aria-keyshortcuts': 'H',
+    title: `${chatToggleLabel} (H)`,
+    onClick: () => {
+      if (requestedChat)
+        setConversation({ chat: requestedChat, open: !conversationOpen });
+    },
+  } as const;
+  const chatToggleIcon = conversationOpen ? (
+    <PanelLeftClose aria-hidden="true" />
+  ) : (
+    <PanelLeft aria-hidden="true" />
+  );
   const canPresent =
     available?.chat === requestedChat && available?.hasDesign === true;
   const prototype = Boolean(requestedChat && presentation === requestedChat);
@@ -242,8 +261,13 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         if (
           element instanceof Element &&
           element.closest('.sight-workbench-chat')
-        )
-          chatToggle.current?.focus({ preventScroll: true });
+        ) {
+          const canvasToggle = canvasChatToggle.current;
+          const visibleToggle = canvasToggle?.offsetWidth
+            ? canvasToggle
+            : chatToggle.current;
+          visibleToggle?.focus({ preventScroll: true });
+        }
         setConversation({
           chat: requestedChat,
           open: !conversationOpen,
@@ -400,7 +424,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         className={cn(
           'min-w-0',
           workbench
-            ? 'sight-workspace-main flex min-h-0 flex-col'
+            ? 'sight-workspace-main group/design flex min-h-0 flex-col'
             : 'sight-dash-main'
         )}
       >
@@ -425,28 +449,12 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 </PendingIcon>
               </Link>
               <Button
+                {...chatToggleProps}
                 ref={chatToggle}
-                variant="outline"
                 size="sm"
-                aria-label={conversationOpen ? 'Collapse chat' : 'Expand chat'}
-                aria-controls="design-conversation"
-                aria-expanded={conversationOpen}
-                aria-keyshortcuts="H"
-                title={
-                  conversationOpen ? 'Collapse chat (H)' : 'Expand chat (H)'
-                }
-                onClick={() => {
-                  if (requestedChat)
-                    setConversation({
-                      chat: requestedChat,
-                      open: !conversationOpen,
-                    });
-                }}
+                className="md:group-has-[.sight-canvas-chat-toggle]/design:hidden"
               >
-                {conversationOpen ? <PanelLeftClose /> : <PanelLeft />}
-                <span className="max-md:sr-only">
-                  {conversationOpen ? 'Collapse chat' : 'Expand chat'}
-                </span>
+                {chatToggleIcon}
               </Button>
               {project ? (
                 <ProjectTitle
@@ -672,6 +680,18 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   {...state}
                   chatId={chatId}
                   workbench={workbench}
+                  previewControls={
+                    workbench ? (
+                      <Button
+                        {...chatToggleProps}
+                        ref={canvasChatToggle}
+                        size="icon-sm"
+                        className="sight-canvas-chat-toggle hidden items-center md:inline-flex"
+                      >
+                        {chatToggleIcon}
+                      </Button>
+                    ) : null
+                  }
                   target={target?.chat === chatId ? target.element : null}
                   onTarget={(element) => {
                     setTarget(element ? { chat: chatId, element } : null);
