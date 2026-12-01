@@ -1324,6 +1324,8 @@
   .sight-dashboard {
     display: grid;
     grid-template-columns: var(--sight-sidebar) minmax(0, 1fr);
+    /* Keep the angled drafting dots from widening the visible viewport. */
+    overflow-x: clip;
     transition: grid-template-columns var(--sight-panel)
       var(--sight-ease-in-out);
   }
@@ -1634,6 +1636,10 @@
       right: 0.5rem;
       bottom: max(0.5rem, env(safe-area-inset-bottom));
       gap: 0.25rem;
+    }
+    /* With no prompt to perch on, leave Boo a clear strip below the controls. */
+    .sight-editor-body[data-panel='closed'] .sight-canvas-controls {
+      bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 2.75rem);
     }
   }
   @media (prefers-reduced-motion: reduce) {

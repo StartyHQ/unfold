@@ -1,5 +1,5 @@
 /*!
- * Boo — the Sightline mascot: a little lilac ghost that lives on the prompt box.
+ * Boo — the Unfold mascot: a little lilac ghost that lives on the prompt box.
  * Floats and glides along the prompt box's top edge, follows your caret while you type, reacts to
  * generating / finished designs / errors, and drags each new page onto the screen on navigation.
  * Zero dependencies, client-only, renders in its own Shadow DOM, makes no network requests.
@@ -10,20 +10,29 @@
  * clear space and moves away when content appears under it), and it has no speech bubbles.
  *
  * Optional config — define BEFORE the script loads:
- *   window.SightlineMascotConfig = { watchNetwork: true, pageTransitions: true };
+ *   window.UnfoldMascotConfig = { watchNetwork: true, pageTransitions: true, zIndex: 45 };
  * Optional hooks (most things are detected automatically):
- *   SightlineMascot.working() / .done(ok) // generation started / finished
- *   SightlineMascot.ask()                 // points at the prompt with a "?"
- *   SightlineMascot.home()                // fly back to the prompt box
- *   SightlineMascot.play('celebrate')     // see SightlineMascot.gestures
- *   SightlineMascot.hide() / .show()
+ *   UnfoldMascot.working() / .done(ok) // generation started / finished
+ *   UnfoldMascot.ask()                 // points at the prompt with a "?"
+ *   UnfoldMascot.home()                // fly back to the prompt box
+ *   UnfoldMascot.play('celebrate')     // see UnfoldMascot.gestures
+ *   UnfoldMascot.hide() / .show()
+ * The old names from before the rebrand (SightlineMascot, SightlineMascotConfig, the 'sightline:mascot'
+ * event) still work as aliases.
  * Markup hints: data-boo-prompt (prompt card), data-boo-working (busy state), data-boo-canvas (preview).
  */
 (function () {
   'use strict';
-  if (typeof window === 'undefined' || window.SightlineMascot) return;
+  if (typeof window === 'undefined' || window.UnfoldMascot || window.SightlineMascot) return;
   const W = window, D = document;
-  const CFG = Object.assign({ watchNetwork: true, pageTransitions: true }, W.SightlineMascotConfig || {});
+  const CFG = Object.assign({ watchNetwork: true, pageTransitions: true, zIndex: 45 }, W.SightlineMascotConfig || {}, W.UnfoldMascotConfig || {});
+  // the visible viewport: ignores horizontal overflow (innerWidth grows with it on phones) and the on-screen keyboard
+  const VV = W.visualViewport;
+  const vwOf = () => Math.min(W.innerWidth, D.documentElement.clientWidth || W.innerWidth);
+  const vhOf = () => {
+    const h = Math.min(W.innerHeight, D.documentElement.clientHeight || W.innerHeight);
+    return VV && VV.height > 100 ? Math.min(h, VV.offsetTop + VV.height) : h;
+  };
   const RM = !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const M = RM ? 0.35 : 1;
   const PI = Math.PI, PI2 = PI * 2;
@@ -36,14 +45,20 @@
   const env = (p, a, b) => (p < a ? ease(p / a) : p > 1 - b ? ease(clamp((1 - p) / b, 0, 1)) : 1);
   const now = () => performance.now() / 1000;
   const store = {
-    get(k, d) { try { const v = localStorage.getItem('sightline-boo:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('sightline-boo:' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+    get(k, d) {
+      try {
+        let v = localStorage.getItem('unfold-boo:' + k);
+        if (v == null) v = localStorage.getItem('sightline-boo:' + k); // saved before the rebrand
+        return v == null ? d : JSON.parse(v);
+      } catch (e) { return d; }
+    },
+    set(k, v) { try { localStorage.setItem('unfold-boo:' + k, JSON.stringify(v)); localStorage.removeItem('sightline-boo:' + k); } catch (e) { /* private mode */ } },
   };
 
   /* ---------------------------------------------------------------- palette */
   const C = {
-    body: '#ff77b2', shade: '#f0579c', belly: '#ffd6e8', cheek: '#ff3d8b', ink: '#1d2a44',
-    tip: '#7fc7f1', tipRing: '#4ea6d8', heart: '#e8175d', tongue: '#ff9cc2',
+    body: '#ff77b2', shade: '#f0579c', belly: '#ffd6e8', cheek: '#ff4296', ink: '#22121c',
+    tip: '#f29bbb', tipRing: '#8a1b4b', heart: '#ff4296', tongue: '#f29bbb',
     ghost: '#efe9ff', ghostLine: '#c4b6f3', glow: '#d9ccff',
   };
 
@@ -73,24 +88,24 @@
   /* ---------------------------------------------------------------- DOM */
   const VB = { x: -10, y: 0, w: 120, h: 128 }, GROUND = 100;
   const host = D.createElement('div');
-  host.setAttribute('data-sightline-mascot', '');
+  host.setAttribute('data-unfold-mascot', '');
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
 <style>
-:host{all:initial}
+:host{all:initial;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 *{box-sizing:border-box}
-.stage{position:absolute;inset:0;pointer-events:none}
-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
-.hit{pointer-events:auto;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+.stage{position:absolute;inset:0;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hit{pointer-events:auto;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .drag .hit{cursor:grabbing}
 .fx{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none;overflow:visible}
 .p{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;line-height:0}
-.glyph{font:800 17px/1 ${FONT};color:var(--primary,#b90057);line-height:1}
-.zz{font:700 12px/1 ${FONT};color:#4ea6d8;line-height:1}
+.glyph{font:800 17px/1 ${FONT};color:var(--primary,#ff4296);line-height:1}
+.zz{font:700 12px/1 ${FONT};color:#c4b6f3;line-height:1}
 </style>
 <div class="stage">
 <svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" aria-hidden="true">
- <ellipse id="shadow" cx="50" cy="101" rx="21" ry="3.2" fill="#172c40" opacity=".13"/>
+ <ellipse id="shadow" cx="50" cy="101" rx="21" ry="3.2" fill="#22121c" opacity=".13"/>
  <g id="all">
   <g id="body" class="hit">
    <circle id="halo" cx="50" cy="66" r="36" fill="${C.glow}" opacity="0"/>
@@ -181,14 +196,14 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
   const elIds = new WeakMap(); let elSeq = 0;
   const elId = (el) => { if (!elIds.has(el)) elIds.set(el, ++elSeq); return elIds.get(el); };
 
-  const size = () => (W.innerWidth < 640 ? 70 : 84);
+  const size = () => { const w = vwOf(); return w < 400 ? 64 : w < 640 ? 70 : 84; };
   let SW = size(), SH = (SW * VB.h) / VB.w, FEET = (SH * (GROUND - VB.y)) / VB.h;
   function applySize() {
     SW = size(); SH = (SW * VB.h) / VB.w; FEET = (SH * (GROUND - VB.y)) / VB.h;
     Object.assign(host.style, { width: SW + 'px', height: SH + 'px' });
   }
   Object.assign(host.style, {
-    position: 'fixed', left: '0', top: '0', zIndex: '2147483000', pointerEvents: 'none', margin: '0', padding: '0', border: '0',
+    position: 'fixed', left: '0', top: '0', zIndex: String(CFG.zIndex), pointerEvents: 'none', margin: '0', padding: '0', border: '0',
     display: hidden ? 'none' : 'block', willChange: 'transform',
   });
   applySize();
@@ -220,7 +235,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
       }
     }
   }
-  const visibleTop = (r) => r.top > FEET * 0.8 && r.top < W.innerHeight - 30 && r.right > 20 && r.left < W.innerWidth - 20;
+  const visibleTop = (r) => r.top > FEET * 0.8 && r.top < vhOf() - 30 && r.right > 20 && r.left < vwOf() - 20;
   function edgeAnchor(r, kind, el) {
     const inset = Math.min(22, r.width * 0.1);
     let left = r.left + inset, width = r.width - inset * 2;
@@ -229,9 +244,10 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
   }
   /* keeping clear of content: Boo never settles on top of text, images, controls or the design */
   let blockers = [], blockersAt = -9, blockersDirty = true, lastPlace = -9;
-  const MEDIA = 'img,picture,video,canvas,iframe,svg,input,textarea,select,button,[role="img"],[style*="background-image"]';
+  const MEDIA = 'img,picture,video,canvas,iframe,svg,input,textarea,select,button,[role="img"],[style*="background-image"],' +
+    '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper],dialog[open]';
   function collectBlockers() {
-    const out = [], vw = W.innerWidth, vh = W.innerHeight;
+    const out = [], vw = vwOf(), vh = vhOf();
     const add = (r) => { if (r.width > 1 && r.height > 1 && r.bottom > -60 && r.top < vh + 60 && r.right > 0 && r.left < vw) out.push(r); };
     if (D.body) {
       const walker = D.createTreeWalker(D.body, NodeFilter.SHOW_TEXT), range = D.createRange();
@@ -244,16 +260,22 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) add(r);
       }
+      const huge = vw * vh * 0.25;
       for (const el of D.querySelectorAll(MEDIA)) {
         if (el.parentElement && el.parentElement.closest('svg')) continue; // parts of an icon
-        add(el.getBoundingClientRect());
+        const r = el.getBoundingClientRect();
+        // a page-sized invisible control (e.g. a pan/drag surface behind a canvas) is background, not content;
+        // its text and children still count
+        if (el.tagName === 'BUTTON' && r.width * r.height > huge) continue;
+        add(r);
       }
     }
     blockers = out; blockersAt = t; blockersDirty = false;
   }
-  function ensureBlockers(force) { if (force || (blockersDirty && t - blockersAt > 0.25)) collectBlockers(); }
+  // rescan when the page changed (at most 4×/s), and every 2 s anyway to catch CSS-only moves (menus sliding away, etc.)
+  function ensureBlockers(force) { if (force || (blockersDirty && t - blockersAt > 0.25) || t - blockersAt > 2) collectBlockers(); }
   function clearAt(x, y, clip) {
-    const k = SH / VB.h, vw = W.innerWidth;
+    const k = SH / VB.h, vw = vwOf();
     let l = x - 30 * k, r = x + 30 * k;
     const top = y - 80 * k, bot = y - 1;
     if (clip) { l = Math.max(l, 0); r = Math.min(r, vw); if (r - l < 8) return false; }
@@ -277,7 +299,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
   const pointAnchor = (kind, x, y, key) => ({ kind, left: x - 16, top: y, width: 32, key });
   // places Boo may live, best first: its chosen home, then fallbacks that are always out of the way
   function candidates(h) {
-    const vw = W.innerWidth, vh = W.innerHeight, k = SH / VB.h, list = [];
+    const vw = vwOf(), vh = vhOf(), k = SH / VB.h, list = [];
     if (h.type === 'free') list.push(pointAnchor('free', clamp(h.fx * vw, 30 * k, vw - 30 * k), clamp(h.fy * vh, FEET + 6, vh - 6), 'free'));
     else if (h.type === 'perch' && h.el && h.el.isConnected) {
       const r = h.el.getBoundingClientRect();
@@ -294,15 +316,33 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     }
     const w = 160;
     list.push({ kind: 'dock', left: vw - w - 10, top: vh - 8, width: w, key: 'dockR' }, { kind: 'dock', left: 10, top: vh - 8, width: w, key: 'dockL' });
-    list.push(pointAnchor('peekR', vw + 4 * k, py, 'peekR'), pointAnchor('peekL', -4 * k, py, 'peekL'));
+    [py, vh * 0.72, vh * 0.45, vh * 0.86, vh * 0.3].forEach((y, i) => {
+      const yy = clamp(y, FEET + 6, vh - 6);
+      list.push(pointAnchor('peekR', vw + 4 * k, yy, 'peekR' + i), pointAnchor('peekL', -4 * k, yy, 'peekL' + i));
+    });
+    list.push({ kind: 'roam', lazy: true }); // computed only if everything above is taken
     return list;
+  }
+  // last resort before tucking away: the clear empty spot closest to the bottom-right (e.g. an empty canvas)
+  function roamAnchor() {
+    const vw = vwOf(), vh = vhOf(), k = SH / VB.h;
+    if (anc && anc.kind === 'roam' && anc.top < vh - 6 && clearAt(anc.left + 16, anc.top)) return pointAnchor('roam', anc.left + 16, anc.top, anc.key);
+    const step = Math.max(24, Math.round(Math.min(vw, vh) / 14));
+    for (let y = vh - 12; y > Math.max(FEET + 6, vh * 0.25); y -= step) {
+      for (let x = vw - 34 * k; x > 34 * k; x -= step) if (clearAt(x, y)) return pointAnchor('roam', x, y, 'roam:' + Math.round(x) + ',' + Math.round(y));
+    }
+    return pointAnchor('roam', -999, -999, 'roam');
   }
   function placement(h) {
     if (t - lastFind > 1 || (cardEl && !cardEl.isConnected)) findPrompt();
     if (h.type === 'perch' && (!h.el || !h.el.isConnected)) { home = h = { type: 'box' }; }
     ensureBlockers();
-    for (const a of candidates(h)) { const spots = clearSpots(a); if (spots.length) { a.clear = spots; return a; } }
-    const k = SH / VB.h, a = pointAnchor('tuck', W.innerWidth - 40 * k, W.innerHeight + FEET * 0.55, 'tuck');
+    for (let a of candidates(h)) {
+      if (a.lazy) a = roamAnchor();
+      const spots = clearSpots(a);
+      if (spots.length) { a.clear = spots; return a; }
+    }
+    const k = SH / VB.h, a = pointAnchor('tuck', vwOf() - 40 * k, vhOf() + FEET * 0.55, 'tuck');
     a.clear = [16];
     return a;
   }
@@ -317,7 +357,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
           seen.add(e);
           const r = e.getBoundingClientRect();
           if (r.width < 40 || r.height < 14) continue;
-          if (r.width > W.innerWidth * 0.92 && r.height > W.innerHeight * 0.6) continue; // page-sized wrappers
+          if (r.width > vwOf() * 0.92 && r.height > vhOf() * 0.6) continue; // page-sized wrappers
           if (r.top < y - 28 || r.top > y + 60) continue;
           const cs = getComputedStyle(e);
           const solid = isOpaque(cs.backgroundColor) || parseFloat(cs.borderTopWidth) >= 1 || cs.boxShadow !== 'none' ||
@@ -356,7 +396,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     const an = el.animate(frames, { duration: dur, easing: easing || 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
     an.onfinish = () => el.remove();
   }
-  const CONF = ['#ff4296', '#85caef', '#b90057', '#ffbbd8', '#ffd166', '#7ee0b8'];
+  const CONF = ['#ff4296', '#f29bbb', '#8a1b4b', '#ffbbd8', '#c4b6f3', '#ffd166'];
   function confetti(n) {
     const k = SW / 84;
     for (let i = 0; i < (RM ? 6 : n); i++) {
@@ -427,6 +467,13 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
 
   /* ---------------------------------------------------------------- gestures */
   function jump(p) { overlay('crouch', { p: p || 1 }); }
+  // how high Boo can hop (svg units) without its head bumping into text or media above it
+  function headroom() {
+    const k = SH / VB.h, l = X - 30 * k, r = X + 30 * k, top = Y - 80 * k;
+    let room = Math.max(0, top);
+    for (const b of blockers) if (b.left < r && b.right > l && b.bottom <= top + 2) room = Math.min(room, top - b.bottom);
+    return Math.max(0, room) / k;
+  }
   function armToward(px, py, side) {
     // arm angle (0 = hanging down, + = outward/up) that points at a page coordinate
     const k = SH / VB.h, sx = X + ((side < 0 ? 27.5 : 72.5) - 50) * k, sy = Y - (GROUND - 64) * k - hy * k;
@@ -544,7 +591,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     flinch: { dur: 0.7, prio: 2, start() { kick('sy', -2.5); }, fn(p, T) { T.eyes = 'squint'; T.mouth = 'o'; T.armL = 100; T.armR = 100; } },
   };
   const O = {
-    crouch: { dur: 0.11, fn(p, T) { T.sy *= 0.84; T.sx *= 1.12; }, end(o) { hv = 300 * Math.sqrt(o.p) * (RM ? 0.5 : 1); kick('sy', 2.8 * o.p); kick('sx', -2 * o.p); } },
+    crouch: { dur: 0.11, fn(p, T) { T.sy *= 0.84; T.sx *= 1.12; }, end(o) { hv = Math.min(300 * Math.sqrt(o.p) * (RM ? 0.5 : 1), Math.sqrt(2 * G * Math.max(0, headroom() - 4))); kick('sy', 2.8 * o.p); kick('sx', -2 * o.p); } },
     nod: { dur: 0.75, fn(p, T) { const v = Math.sin(p * PI2) * (1 - p); T.faceY += v * 3.4; T.lookY += v * 0.3; } },
     tick: { dur: 0.22, fn(p, T) { T.faceY += Math.sin(p * PI) * 1.4; } },
   };
@@ -871,13 +918,17 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
   svg.addEventListener('pointerdown', (e) => {
     if (!hitOf(e) || e.button > 0) return;
     e.preventDefault();
-    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - X, oy: e.clientY - Y, moved: false, lx: e.clientX, lt: performance.now() };
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - X, oy: e.clientY - Y, moved: false, lx: e.clientX, lt: performance.now(), touch: e.pointerType !== 'mouse' };
+    if (drag.touch) {
+      const d0 = drag;
+      d0.pet = setTimeout(() => { if (drag === d0 && !d0.moved) { d0.petted = true; lastLove = now(); run('love'); } }, 550);
+    }
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
   });
   svg.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) {
-      drag.moved = true; dragging = true; stage.classList.add('drag'); act = null; tx = null; sitting = false; hy = 0; hv = 0; blink();
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (drag.touch ? 10 : 5)) {
+      clearTimeout(drag.pet); drag.moved = true; dragging = true; stage.classList.add('drag'); act = null; tx = null; sitting = false; hy = 0; hv = 0; blink();
       drag.oy = -SH * 0.12; // hold it by the head
     }
     if (drag.moved) {
@@ -887,11 +938,19 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
       dragPos = { x: e.clientX - drag.ox, y: e.clientY - drag.oy };
     }
   });
-  function endDrag() {
+  let lastTap = 0;
+  function endDrag(e) {
     if (!drag) return;
+    clearTimeout(drag.pet);
+    if (drag.petted) { try { svg.releasePointerCapture(drag.id); } catch (err) { /* noop */ } drag = null; return; }
+    const touch = drag.touch;
     try { svg.releasePointerCapture(drag.id); } catch (err) { /* noop */ }
     const moved = drag.moved; drag = null;
-    if (!moved) { poke(); return; }
+    if (!moved) {
+      const n = performance.now();
+      if (touch && e && e.type === 'pointerup' && n - lastTap < 380) { lastTap = 0; if (home.type === 'box') run('twirl'); else goHome(); return; }
+      lastTap = n; poke(); return;
+    }
     dragging = false; stage.classList.remove('drag'); dragPos = null;
     // settle where it was dropped (prompt box, on top of another element, or in the air) if that spot is clear
     ensureBlockers(true);
@@ -900,7 +959,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     if (target === 'box') h = { type: 'box' };
     else if (target) h = { type: 'perch', el: target };
     else {
-      const vw = W.innerWidth, vh = W.innerHeight;
+      const vw = vwOf(), vh = vhOf();
       outer: for (const rad of [0, 18, 36, 60, 90]) {
         for (let i = 0; i < (rad ? 8 : 1); i++) {
           const x = X + Math.cos((i / 8) * PI2) * rad, y = Y + Math.sin((i / 8) * PI2) * rad;
@@ -918,9 +977,17 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     setHome({ type: 'box' }); flyTo(0.75);
     setTimeout(() => run('wave'), 800);
   }
-  svg.addEventListener('dblclick', (e) => { if (hitOf(e)) { e.preventDefault(); goHome(); } });
+  svg.addEventListener('dblclick', (e) => { if (hitOf(e) && performance.now() - lastTap > 500) { e.preventDefault(); goHome(); } });
   svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('pointercancel', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) endDrag(e);
+    else { clearTimeout(drag.pet); drag = null; }
+  });
+  // phones: stop the browser from turning a touch on Boo into a scroll, zoom, long-press menu or text selection,
+  // which would cancel the drag/hold (touch-action alone isn't honoured on SVG content by every browser)
+  svg.addEventListener('touchstart', (e) => { if (hitOf(e)) e.preventDefault(); }, { passive: false });
+  svg.addEventListener('touchmove', (e) => { if (drag || hitOf(e)) e.preventDefault(); }, { passive: false });
   svg.addEventListener('contextmenu', (e) => { if (hitOf(e)) e.preventDefault(); });
 
   let pokes = [];
@@ -1088,7 +1155,9 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     activity(); last = now();
     if (away > 10) setTimeout(() => run('wave'), 350);
   });
-  W.addEventListener('resize', () => { applySize(); blockersDirty = true; lastPlace = -9; }, { passive: true });
+  const onViewport = () => { applySize(); blockersDirty = true; lastPlace = -9; };
+  W.addEventListener('resize', onViewport, { passive: true });
+  if (VV) VV.addEventListener('resize', onViewport, { passive: true });
 
   /* ---------------------------------------------------------------- generation awareness */
   const jobs = new Set();
@@ -1139,7 +1208,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
         run('celebrate');
         setTimeout(() => {
           const f = D.querySelector(PREVIEW_SEL), r = f && f.getBoundingClientRect();
-          if (r && r.width) run('point', { x: r.left + r.width / 2, y: clamp(r.top + 40, 0, W.innerHeight - 10) });
+          if (r && r.width) run('point', { x: r.left + r.width / 2, y: clamp(r.top + 40, 0, vhOf() - 10) });
         }, 2000);
       } else run('nod'); // the AI asked a follow-up instead of drawing
     } else run('celebrate');
@@ -1211,7 +1280,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
       clearTimeout(busyTO); busyTO = setTimeout(checkBusy, 250);
       blockersDirty = true;
       for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) watchToast(n);
-    }).observe(D.body, { subtree: true, childList: true, characterData: true });
+    }).observe(D.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-state', 'hidden', 'open', 'aria-expanded'] });
     checkBusy();
   }
 
@@ -1235,7 +1304,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     }
     // park the page off-screen right away so the old screen never slides back in
     const park = body.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(100%)' }], { duration: MAX_WAIT_MS + PULL_MS, fill: 'forwards' });
-    swipe = { start: performance.now(), park, pull: null, fx: arrival ? W.innerWidth + 60 : X, fy: arrival ? W.innerHeight * 0.62 : Y, arrival: !!arrival };
+    swipe = { start: performance.now(), park, pull: null, fx: arrival ? vwOf() + 60 : X, fy: arrival ? vhOf() * 0.62 : Y, arrival: !!arrival };
     act = null; tx = null; sitting = false; hy = 0; hv = 0; leap = null; dragging = false; drag = null;
 
     // wait until the router has actually rendered the new screen: DOM changed, then went quiet
@@ -1277,7 +1346,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     swipe.timer = setTimeout(done, MAX_WAIT_MS + PULL_MS + 800);
   }
   function swipeTick() {
-    const p = swipeProgress(), vw = W.innerWidth, vh = W.innerHeight;
+    const p = swipeProgress(), vw = vwOf(), vh = vhOf();
     let edge = vw;
     try { edge = new DOMMatrixReadOnly(getComputedStyle(D.body).transform).m41; } catch (e) { /* noop */ }
     if (!Number.isFinite(edge)) edge = p < 0.3 ? vw : 0;
@@ -1303,7 +1372,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
   W.addEventListener('popstate', onRoute);
 
   /* ---------------------------------------------------------------- public API */
-  W.SightlineMascot = {
+  const API = W.UnfoldMascot = W.SightlineMascot = {
     ask: () => invite(),
     home: () => goHome(),
     play: (name) => { if (A[name]) run(name); else if (O[name]) overlay(name); },
@@ -1313,13 +1382,15 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     show: () => { hidden = false; host.style.display = 'block'; store.set('hidden', false); hy = 120; hv = 0; run('wave'); },
     gestures: Object.keys(A),
   };
-  W.addEventListener('sightline:mascot', (e) => {
+  const onEvent = (e) => {
     const d = (e && e.detail) || {};
-    if (d.play) W.SightlineMascot.play(d.play);
+    if (d.play) API.play(d.play);
     if (d.ask) invite();
     if (d.working === true) beginWork();
-    if (d.done != null) W.SightlineMascot.done(d.done);
-  });
+    if (d.done != null) API.done(d.done);
+  };
+  W.addEventListener('unfold:mascot', onEvent);
+  W.addEventListener('sightline:mascot', onEvent);
 
   /* ---------------------------------------------------------------- boot */
   let booted = false;
