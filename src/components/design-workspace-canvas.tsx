@@ -434,9 +434,14 @@ export function DesignWorkspaceCanvas({
   const [imagesOpen, setImagesOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [libraryDrag, setLibraryDrag] = useState(false);
-  const [view, setView] = useState({
+  const [view, setView] = useState<{
+    fit: number;
+    point: CanvasPoint | null;
+    zoom: number;
+    smooth: boolean;
+  }>({
     fit: fitRequest,
-    point: zero,
+    point: null,
     zoom: 1,
     smooth: false,
   });
@@ -447,22 +452,23 @@ export function DesignWorkspaceCanvas({
   const active = items.find((item) => item.url === selected);
   const sheetSelected = selected === 'sheet' || extra.includes('sheet');
   const objectSelected = extra.length === 0;
-  const zoom = view.fit === fitRequest ? view.zoom : 1;
   const sheet: SheetPlacement = arrangement?.sheet ?? zero;
   const sheetScale = sheet.scale == null ? fitScale : sheet.scale / 100;
+  const fitZoom = fitScale / sheetScale;
+  const minZoom = Math.min(0.1, fitZoom);
+  const manual = view.fit === fitRequest ? view.point : null;
+  const zoom = manual ? view.zoom : fitZoom;
   const sheetWidth = viewportWidth * sheetScale;
   const percent = sheetSelected
     ? Math.round(sheetScale * 100)
     : (active?.scale ?? 100);
   const zoomOut = scaleStops.findLast((value) => value < percent);
   const zoomIn = scaleStops.find((value) => value > percent);
-  // A save must never move the camera. Only an explicit view action can do that.
-  const camera =
-    view.fit === fitRequest ? view.point : { x: -sheet.x, y: -sheet.y };
+  // Fit follows the available space and the saved sheet, including when the
+  // arrangement arrives after the HTML. It never writes to the arrangement.
+  const camera = manual ?? { x: -sheet.x * zoom, y: -sheet.y * zoom };
   const setCamera = (point: CanvasPoint, smooth = false) =>
     setView({ fit: fitRequest, point, zoom, smooth });
-  if (view.fit !== fitRequest)
-    setView({ fit: fitRequest, point: camera, zoom: 1, smooth: true });
   const pan = useDragPoint(camera, setCamera, false, undefined, 1, true);
   function selectObject(id: string | null, extend = false) {
     if (!id || !extend) {
@@ -482,6 +488,7 @@ export function DesignWorkspaceCanvas({
     sheet,
     (point) => {
       selectObject('sheet');
+      if (!manual) setCamera(camera);
       edit((base) => ({
         ...base,
         sheet: { ...base.sheet, ...point },
@@ -507,7 +514,7 @@ export function DesignWorkspaceCanvas({
     return (next) =>
       setView({
         fit: fitRequest,
-        ...pinchCamera(from, toOrigin(next), base),
+        ...pinchCamera(from, toOrigin(next), base, minZoom),
         smooth: false,
       });
   };
@@ -519,7 +526,7 @@ export function DesignWorkspaceCanvas({
   };
 
   function zoomAt(next: number, x = 0, y = 0, smooth = false) {
-    const value = Math.min(4, Math.max(0.1, next));
+    const value = Math.min(4, Math.max(minZoom, next));
     if (value === zoom) return;
     const ratio = value / zoom;
     setView({
@@ -610,31 +617,23 @@ export function DesignWorkspaceCanvas({
   }
 
   function scaleSelection(scale: number) {
-    if (sheetSelected)
+    if (sheetSelected) {
+      if (!manual) setCamera(camera);
       edit((base) => ({
         ...base,
         sheet: { ...zero, ...base.sheet, scale },
       }));
-    else if (active) editPhoto(active.url, (item) => ({ ...item, scale }));
+    } else if (active) editPhoto(active.url, (item) => ({ ...item, scale }));
   }
 
   function fitSheet() {
     selectObject('sheet');
     setView({
       fit: fitRequest,
-      point: { x: -sheet.x, y: -sheet.y },
+      point: null,
       zoom: 1,
       smooth: true,
     });
-    if (sheet.scale != null)
-      edit((base) =>
-        base.sheet
-          ? {
-              ...base,
-              sheet: { ...base.sheet, scale: null },
-            }
-          : base
-      );
   }
 
   function place(url: string, point?: CanvasPoint) {
@@ -816,7 +815,10 @@ export function DesignWorkspaceCanvas({
         <div
           className={cn(
             'absolute left-1/2 origin-top-left',
-            view.smooth && pan.position === camera && 'sight-camera-ease'
+            view.fit === fitRequest &&
+              view.smooth &&
+              pan.position === camera &&
+              'sight-camera-ease'
           )}
           style={{
             top: sheetTop,
@@ -996,7 +998,7 @@ export function DesignWorkspaceCanvas({
             variant="ghost"
             aria-label="Zoom out"
             title="Zoom out"
-            disabled={zoom <= 0.1}
+            disabled={zoom <= minZoom}
             onClick={() =>
               zoomAt(zoom / 1.25, 0, (viewportHeight * fitScale) / 2, true)
             }

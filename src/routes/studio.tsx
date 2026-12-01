@@ -139,6 +139,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const [drawer, setDrawer] = useState(false);
   const [filter, setFilter] = useState('');
   const [mode, setMode] = useState<Mode>('design');
+  const [reopenFitRequest, requestReopenFit] = useState(0);
   const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
   const [conversation, setConversation] = useState<{
     chat: string;
@@ -198,7 +199,11 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
 
   function openChat(chat: string) {
     const id = designPageId(chat);
-    if (!id || requestedChat === chat) return;
+    if (!id) return;
+    if (requestedChat === chat) {
+      requestReopenFit((value) => value + 1);
+      return;
+    }
     setDrawer(false);
     setTarget(null);
     setPrompt('');
@@ -677,6 +682,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   {...state}
                   chatId={chatId}
                   workbench={workbench}
+                  reopenFitRequest={reopenFitRequest}
                   target={target?.chat === chatId ? target.element : null}
                   onTarget={(element) => {
                     setTarget(element ? { chat: chatId, element } : null);

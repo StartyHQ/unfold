@@ -8,11 +8,12 @@ export type StartCanvasPinch = (
 export function pinchCamera(
   first: TouchPair,
   next: TouchPair,
-  view: { point: CanvasPoint; zoom: number }
+  view: { point: CanvasPoint; zoom: number },
+  minZoom = 0.1
 ) {
   const zoom = Math.min(
     4,
-    Math.max(0.1, (view.zoom * next.distance) / first.distance)
+    Math.max(minZoom, (view.zoom * next.distance) / first.distance)
   );
   const ratio = zoom / view.zoom;
   return {

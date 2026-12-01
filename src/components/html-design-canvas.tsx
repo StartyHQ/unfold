@@ -85,6 +85,7 @@ export function HtmlDesignCanvas({
   failed,
   chatId,
   workbench,
+  reopenFitRequest,
   target,
   onTarget,
   onCanvasState,
@@ -104,6 +105,7 @@ export function HtmlDesignCanvas({
   failed: boolean;
   chatId: string;
   workbench: boolean;
+  reopenFitRequest: number;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
   onCanvasState: (chatId: string, hasDesign: boolean, loading: boolean) => void;
@@ -320,6 +322,7 @@ export function HtmlDesignCanvas({
             edits={chosen.edits}
             workbench={workbench}
             chatId={chatId}
+            reopenFitRequest={reopenFitRequest}
             assets={assets}
             versionPicker={workbench ? versionPicker : null}
             canEdit={chosen.id === latest?.id && !writing && !pending}
@@ -377,6 +380,7 @@ function HtmlPreview({
   edits,
   workbench,
   chatId,
+  reopenFitRequest,
   assets,
   versionPicker,
   canEdit,
@@ -397,6 +401,7 @@ function HtmlPreview({
   edits: readonly DesignImageEdit[];
   workbench: boolean;
   chatId: string;
+  reopenFitRequest: number;
   assets: ReadonlyMap<string, string>;
   versionPicker: ReactNode;
   canEdit: boolean;
@@ -451,21 +456,19 @@ function HtmlPreview({
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
   const designHeight = viewport === 'desktop' ? 900 : 844;
   const compactCanvas = size.width < 600;
+  const canvasPadding = Math.min(compactCanvas ? 136 : 230, size.height * 0.6);
   const fitScale = size.width
     ? Math.min(
         1,
         fitWidth / width,
-        workbench
-          ? Math.max(120, size.height - (compactCanvas ? 136 : 230)) /
-              designHeight
-          : 1
+        workbench ? Math.max(1, size.height - canvasPadding) / designHeight : 1
       )
     : 1;
   // Keep the design's responsive viewport and export dimensions independent of zoom.
   const viewportHeight = workbench
     ? designHeight
     : Math.max(300, Math.min(520, size.width * 0.8)) / fitScale;
-  const waiting = picture.loading || !size.width;
+  const waiting = picture.loading || !size.width || (workbench && !size.height);
   const editActive = workbench && canEdit && !picture.loading && editing;
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -652,13 +655,13 @@ function HtmlPreview({
         <DesignWorkspaceCanvas
           chatId={chatId}
           assets={assets}
-          fitRequest={fitRequest}
+          fitRequest={fitRequest + reopenFitRequest}
           measure={measure}
           viewportWidth={width}
           fitScale={fitScale}
           editing={editActive}
           sheetTop={Math.max(
-            compactCanvas ? 36 : 42,
+            Math.min(compactCanvas ? 36 : 42, size.height * 0.2),
             (size.height -
               (compactCanvas ? 96 : 150) -
               viewportHeight * fitScale) /
