@@ -17,7 +17,13 @@ import {
   Search,
   Smartphone,
 } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
@@ -149,7 +155,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   }>();
   const composer = useRef<HTMLDivElement>(null);
   const chatToggle = useRef<HTMLButtonElement>(null);
-  const canvasChatToggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const mobileSearch = useRef<HTMLInputElement>(null);
   const promptOpen =
@@ -161,23 +166,13 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   );
   const conversationOpen = promptOpen ?? wide;
   const chatToggleLabel = conversationOpen ? 'Collapse chat' : 'Expand chat';
-  const chatToggleProps = {
-    variant: 'outline',
-    'aria-label': chatToggleLabel,
-    'aria-controls': 'design-conversation',
-    'aria-expanded': conversationOpen,
-    'aria-keyshortcuts': 'H',
-    title: `${chatToggleLabel} (H)`,
-    onClick: () => {
-      if (requestedChat)
-        setConversation({ chat: requestedChat, open: !conversationOpen });
-    },
-  } as const;
-  const chatToggleIcon = conversationOpen ? (
-    <PanelLeftClose aria-hidden="true" />
-  ) : (
-    <PanelLeft aria-hidden="true" />
-  );
+  const toggleConversation = useCallback(() => {
+    if (!requestedChat) return;
+    setConversation((current) => ({
+      chat: requestedChat,
+      open: !(current?.chat === requestedChat ? current.open : wide),
+    }));
+  }, [requestedChat, wide]);
   const canPresent =
     available?.chat === requestedChat && available?.hasDesign === true;
   const prototype = Boolean(requestedChat && presentation === requestedChat);
@@ -258,20 +253,13 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         return;
       if (event.key.toLowerCase() === 'h') {
         event.preventDefault();
+        if (event.repeat) return;
         if (
           element instanceof Element &&
           element.closest('.sight-workbench-chat')
-        ) {
-          const canvasToggle = canvasChatToggle.current;
-          const visibleToggle = canvasToggle?.offsetWidth
-            ? canvasToggle
-            : chatToggle.current;
-          visibleToggle?.focus({ preventScroll: true });
-        }
-        setConversation({
-          chat: requestedChat,
-          open: !conversationOpen,
-        });
+        )
+          chatToggle.current?.focus({ preventScroll: true });
+        toggleConversation();
       }
       if (event.key.toLowerCase() === 'v' && canPresent) {
         event.preventDefault();
@@ -284,7 +272,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     };
     document.addEventListener('keydown', toggle);
     return () => document.removeEventListener('keydown', toggle);
-  }, [requestedChat, workbench, conversationOpen, canPresent]);
+  }, [requestedChat, workbench, toggleConversation, canPresent]);
 
   const account = (
     <AccountButton
@@ -424,7 +412,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
         className={cn(
           'min-w-0',
           workbench
-            ? 'sight-workspace-main group/design flex min-h-0 flex-col'
+            ? 'sight-workspace-main flex min-h-0 flex-col'
             : 'sight-dash-main'
         )}
       >
@@ -449,12 +437,21 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 </PendingIcon>
               </Link>
               <Button
-                {...chatToggleProps}
                 ref={chatToggle}
+                variant="outline"
                 size="sm"
-                className="md:group-has-[.sight-canvas-chat-toggle]/design:hidden"
+                aria-label={chatToggleLabel}
+                aria-controls="design-conversation"
+                aria-expanded={conversationOpen}
+                aria-keyshortcuts="H"
+                title={`${chatToggleLabel} (H)`}
+                onClick={toggleConversation}
               >
-                {chatToggleIcon}
+                {conversationOpen ? (
+                  <PanelLeftClose aria-hidden="true" />
+                ) : (
+                  <PanelLeft aria-hidden="true" />
+                )}
               </Button>
               {project ? (
                 <ProjectTitle
@@ -680,18 +677,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   {...state}
                   chatId={chatId}
                   workbench={workbench}
-                  previewControls={
-                    workbench ? (
-                      <Button
-                        {...chatToggleProps}
-                        ref={canvasChatToggle}
-                        size="icon-sm"
-                        className="sight-canvas-chat-toggle hidden items-center md:inline-flex"
-                      >
-                        {chatToggleIcon}
-                      </Button>
-                    ) : null
-                  }
                   target={target?.chat === chatId ? target.element : null}
                   onTarget={(element) => {
                     setTarget(element ? { chat: chatId, element } : null);
