@@ -1487,9 +1487,6 @@
   .sight-editor-body[data-panel='closed'] {
     grid-template-areas: 'canvas';
     grid-template-rows: minmax(0, 1fr);
-    & > .sight-workbench-chat {
-      display: none;
-    }
   }
   .sight-workbench-chat .sight-chat-dock {
     position: relative;
@@ -1596,16 +1593,6 @@
   body:has(.sight-studio) [data-slot='tooltip-content'] {
     animation-duration: 150ms;
   }
-  @media (min-width: 1280px) {
-    .sight-editor-body[data-panel='auto'] {
-      grid-template-areas: 'chat canvas';
-      grid-template-columns: var(--sight-thread) minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr);
-    }
-    .sight-editor-body[data-panel='auto'] > .sight-workbench-chat {
-      border-right: 1px solid var(--border);
-    }
-  }
   @media (min-width: 768px) {
     .sight-editor-body[data-panel='open'] {
       grid-template-areas: 'chat canvas';
@@ -1614,15 +1601,6 @@
     }
     .sight-editor-body[data-panel='open'] > .sight-workbench-chat {
       border-right: 1px solid var(--border);
-    }
-  }
-  @media (width < 1280px) {
-    .sight-editor-body[data-panel='auto'] {
-      grid-template-areas: 'canvas';
-      grid-template-rows: minmax(0, 1fr);
-      & > .sight-workbench-chat {
-        display: none;
-      }
     }
   }
   @media (max-width: 767px) {

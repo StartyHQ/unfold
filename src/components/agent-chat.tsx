@@ -731,12 +731,16 @@ function PageChat({
     </form>
   );
 
+  const inDesignWorkspace = studio?.dashboard && studio.workbench;
+  const designChatClosed = inDesignWorkspace && !studio.conversationOpen;
   const conversation = (
     <div
       key="conversation"
       id={studio?.workbench ? 'design-conversation' : undefined}
+      hidden={designChatClosed}
       className={cn(
-        'flex min-h-0 min-w-0 items-stretch',
+        'min-h-0 min-w-0 items-stretch',
+        !designChatClosed && 'flex',
         studio?.dashboard
           ? ''
           : side
@@ -1198,15 +1202,8 @@ function PageChat({
   );
   return (
     <div
-      data-conversation={
-        studio.workbench && studio.promptOpen === false ? 'closed' : undefined
-      }
       data-panel={
-        studio.promptOpen === undefined
-          ? 'auto'
-          : studio.promptOpen
-            ? 'open'
-            : 'closed'
+        inDesignWorkspace ? (designChatClosed ? 'closed' : 'open') : undefined
       }
       className={cn(
         'min-w-0',
