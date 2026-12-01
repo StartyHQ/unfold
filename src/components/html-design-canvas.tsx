@@ -609,7 +609,8 @@ function HtmlPreview({
           >
             Upgrade your plan
           </Link>{' '}
-          to scroll through or export this design.
+          to scroll through this design or export it. Free previews show only
+          the top.
         </p>
       )}
       {picture.loading ? (
@@ -784,7 +785,7 @@ function HtmlPreview({
                 >
                   Upgrade your plan
                 </Link>{' '}
-                to scroll.
+                to scroll through this design.
               </>
             )}
           </DialogDescription>

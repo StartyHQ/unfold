@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, lte, sql } from 'drizzle-orm';
 
 import { users } from '@/db/auth-users';
 import { designCreditUsage, designTeamSeats } from '@/db/schema';
@@ -86,6 +86,12 @@ export async function planSummary(userId: string) {
 export async function reserveDesignCredits(userId: string, cost: number) {
   const { plan, seats, poolId } = await designPlanFor(userId);
   const limit = pricingPlans[plan].credits * seats;
+  const maxPreviouslySpent = limit - cost;
+  const insufficient = () =>
+    new PublicError(
+      'You don’t have enough design credits this month. Check My plan for your allowance and options.'
+    );
+  if (maxPreviouslySpent < 0) throw insufficient();
   const month = creditMonth();
   const [charged] = await db()
     .insert(designCreditUsage)
@@ -93,13 +99,11 @@ export async function reserveDesignCredits(userId: string, cost: number) {
     .onConflictDoUpdate({
       target: [designCreditUsage.userId, designCreditUsage.month],
       set: { spent: sql`${designCreditUsage.spent} + ${cost}` },
-      setWhere: gte(sql<number>`${limit} - ${cost}`, designCreditUsage.spent),
+      // Compare directly with the integer column so Postgres can type the value.
+      setWhere: lte(designCreditUsage.spent, maxPreviouslySpent),
     })
     .returning({ spent: designCreditUsage.spent });
-  if (!charged)
-    throw new PublicError(
-      'You don’t have enough design credits this month. Check My plan for your allowance and options.'
-    );
+  if (!charged) throw insufficient();
   return async () => {
     await db()
       .update(designCreditUsage)

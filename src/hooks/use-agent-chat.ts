@@ -179,7 +179,25 @@ export function useAgentChat(
           signal: controller.signal,
         });
         ended = response.status === 401;
-        if (!response.ok) throw new Error(FAILED);
+        if (!response.ok) {
+          if (!ended && !controller.signal.aborted) {
+            const failure: unknown = response.headers
+              .get('content-type')
+              ?.startsWith('application/json')
+              ? await response.json().catch(() => null)
+              : null;
+            if (turn.current === controller)
+              setError(
+                failure &&
+                  typeof failure === 'object' &&
+                  'message' in failure &&
+                  typeof failure.message === 'string'
+                  ? failure.message
+                  : FAILED
+              );
+          }
+          return;
+        }
         await readChatStream(response, (event) => {
           if (event.type === 'run') {
             current.runId = event.runId;

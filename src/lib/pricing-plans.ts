@@ -7,7 +7,8 @@ export const creditCosts = { design: 4, revision: 1 };
 export function planReturnPath(next?: string) {
   return next &&
     (/^\/\?billing=(monthly|yearly)#pricing$/.test(next) ||
-      /^\/my-plan(?:\?session_id=cs_[a-zA-Z0-9_]{1,220})?$/.test(next))
+      /^\/my-plan(?:\?session_id=cs_[a-zA-Z0-9_]{1,220})?$/.test(next) ||
+      /^\/studio\/design\/[a-zA-Z0-9_-]{1,64}$/.test(next))
     ? next
     : '/studio';
 }
