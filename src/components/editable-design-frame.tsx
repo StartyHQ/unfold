@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import type { SheetSurfaceDrag } from '@/components/design-workspace-canvas';
 import {
@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { listenCanvasPinch, type StartCanvasPinch } from '@/lib/canvas-pinch';
 import type { DesignElementTarget } from '@/lib/design-studio';
 
 function describe(element: Element): DesignElementTarget | null {
@@ -98,11 +99,12 @@ export function EditableDesignFrame({
     null
   );
   const [items, setItems] = useState<ReturnType<typeof choices>>([]);
+  const frame = useRef<HTMLIFrameElement>(null);
   const doc = workbench && !waiting && sheet?.html === html ? sheet.doc : null;
   const position = target?.path;
   const canDragSurface = !!surfaceDrag && !editing;
   const dragSheet = useEffectEvent(
-    (phase: Exclude<keyof SheetSurfaceDrag, 'select'>, event: PointerEvent) =>
+    (phase: 'begin' | 'move' | 'finish' | 'cancel', event: PointerEvent) =>
       // Frame-relative coordinates drift as the scaled sheet follows the mouse.
       surfaceDrag?.[phase]({
         pointerId: event.pointerId,
@@ -113,6 +115,25 @@ export function EditableDesignFrame({
       })
   );
   const selectSheet = useEffectEvent(() => surfaceDrag?.select());
+  const pinch: StartCanvasPinch = useEffectEvent((first) =>
+    surfaceDrag?.startPinch?.(first)
+  );
+
+  useEffect(() => {
+    const iframe = frame.current;
+    if (!doc || !iframe) return;
+    return listenCanvasPinch(
+      doc,
+      ({ clientX, clientY }) => {
+        const rect = iframe.getBoundingClientRect();
+        return {
+          x: rect.left + clientX * (rect.width / width),
+          y: rect.top + clientY * (rect.height / viewportHeight),
+        };
+      },
+      (first) => pinch(first)
+    );
+  }, [doc, width, viewportHeight]);
 
   useEffect(() => {
     if (!doc || !canDragSurface) return;
@@ -276,6 +297,7 @@ export function EditableDesignFrame({
               <Skeleton className="size-full" />
             ) : (
               <iframe
+                ref={frame}
                 key={workbench ? 'editor' : 'preview'}
                 title="Generated HTML design preview"
                 data-boo-canvas
@@ -293,7 +315,7 @@ export function EditableDesignFrame({
                     // adding workspace-only styles to the exported HTML.
                     const scroll = doc.createElement('style');
                     scroll.textContent =
-                      'html, body { overscroll-behavior: contain !important; }';
+                      'html, body { overscroll-behavior: contain !important; touch-action: pan-x pan-y !important; }';
                     doc.head.appendChild(scroll);
                     const elements = choices(doc);
                     setSheet({ doc, html });
@@ -307,6 +329,7 @@ export function EditableDesignFrame({
                 }}
                 className={cn(
                   'absolute top-0 left-0 block max-w-none origin-top-left border-0 bg-card',
+                  workbench && 'touch-pan-x touch-pan-y',
                   editing && 'cursor-crosshair'
                 )}
                 style={{

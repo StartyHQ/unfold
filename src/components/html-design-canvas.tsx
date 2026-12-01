@@ -447,11 +447,15 @@ function HtmlPreview({
   const width = viewport === 'desktop' ? 1440 : 390;
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
   const designHeight = viewport === 'desktop' ? 900 : 844;
+  const compactCanvas = size.width < 600;
   const fitScale = size.width
     ? Math.min(
         1,
         fitWidth / width,
-        workbench ? Math.max(120, size.height - 230) / designHeight : 1
+        workbench
+          ? Math.max(120, size.height - (compactCanvas ? 136 : 230)) /
+              designHeight
+          : 1
       )
     : 1;
   // Keep the design's responsive viewport and export dimensions independent of zoom.
@@ -624,8 +628,11 @@ function HtmlPreview({
           fitScale={fitScale}
           editing={editActive}
           sheetTop={Math.max(
-            42,
-            (size.height - 150 - viewportHeight * fitScale) / 2
+            compactCanvas ? 36 : 42,
+            (size.height -
+              (compactCanvas ? 96 : 150) -
+              viewportHeight * fitScale) /
+              2
           )}
           waiting={waiting}
           renderSheet={frame}
@@ -668,6 +675,7 @@ function HtmlPreview({
                   size="sm"
                   variant="ghost"
                   disabled={!canEdit}
+                  className="max-md:hidden"
                   onClick={actionVariation}
                 >
                   Variations
@@ -677,6 +685,7 @@ function HtmlPreview({
                   variant="ghost"
                   title="View prototype"
                   aria-label="View prototype"
+                  className="max-md:hidden"
                   onClick={onOpenPrototype}
                 >
                   <Play />
@@ -695,6 +704,13 @@ function HtmlPreview({
                     <Ellipsis />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      disabled={!canEdit}
+                      onClick={actionVariation}
+                    >
+                      Variations
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       disabled={!canEdit}
                       onClick={actionRegenerate}

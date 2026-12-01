@@ -11,6 +11,8 @@ import {
   CircleHelp,
   Globe,
   PanelLeft,
+  PanelLeftClose,
+  Play,
   Plus,
   Search,
   Smartphone,
@@ -146,6 +148,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     hasDesign: boolean;
   }>();
   const composer = useRef<HTMLDivElement>(null);
+  const chatToggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const mobileSearch = useRef<HTMLInputElement>(null);
   const promptOpen =
@@ -240,11 +243,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
           element instanceof Element &&
           element.closest('.sight-workbench-chat')
         )
-          composer.current
-            ?.querySelector<HTMLButtonElement>(
-              '[aria-controls="design-conversation"]'
-            )
-            ?.focus({ preventScroll: true });
+          chatToggle.current?.focus({ preventScroll: true });
         setConversation({
           chat: requestedChat,
           open: !conversationOpen,
@@ -425,6 +424,30 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   <ArrowLeft />
                 </PendingIcon>
               </Link>
+              <Button
+                ref={chatToggle}
+                variant="outline"
+                size="sm"
+                aria-label={conversationOpen ? 'Collapse chat' : 'Expand chat'}
+                aria-controls="design-conversation"
+                aria-expanded={conversationOpen}
+                aria-keyshortcuts="H"
+                title={
+                  conversationOpen ? 'Collapse chat (H)' : 'Expand chat (H)'
+                }
+                onClick={() => {
+                  if (requestedChat)
+                    setConversation({
+                      chat: requestedChat,
+                      open: !conversationOpen,
+                    });
+                }}
+              >
+                {conversationOpen ? <PanelLeftClose /> : <PanelLeft />}
+                <span className="max-md:sr-only">
+                  {conversationOpen ? 'Collapse chat' : 'Expand chat'}
+                </span>
+              </Button>
               {project ? (
                 <ProjectTitle
                   key={project.chat}
@@ -462,6 +485,16 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </Button>
             </div>
             <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="md:hidden"
+                aria-label="Open prototype"
+                disabled={!canPresent}
+                onClick={() => setPresentation(requestedChat)}
+              >
+                <Play />
+              </Button>
               <ModeToggle />
               {project && designPageId(project.chat) ? (
                 <PrivateProjectLink id={designPageId(project.chat)!} />
@@ -544,13 +577,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               workbench,
               promptOpen,
               conversationOpen,
-              onToggleConversation: () => {
-                if (requestedChat)
-                  setConversation({
-                    chat: requestedChat,
-                    open: !conversationOpen,
-                  });
-              },
               targetLabel:
                 target?.chat === requestedChat
                   ? target?.element.label

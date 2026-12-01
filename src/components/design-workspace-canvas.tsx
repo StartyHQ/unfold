@@ -26,6 +26,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { useDesignArrangement } from '@/hooks/use-design-arrangement';
 import {
+  listenCanvasPinch,
+  pinchCamera,
+  type StartCanvasPinch,
+} from '@/lib/canvas-pinch';
+import {
   boardLimit,
   canvasPosition,
   imageCanvasPoint,
@@ -186,6 +191,7 @@ type DragPointer = Pick<
 
 export type SheetSurfaceDrag = {
   select: () => void;
+  startPinch?: StartCanvasPinch;
   begin: (event: DragPointer) => boolean;
   move: (event: DragPointer) => void;
   finish: (event: DragPointer) => boolean;
@@ -266,6 +272,7 @@ function useDragPoint(
   };
   return {
     position: preview ?? point,
+    abort: clear,
     surface,
     click(event: MouseEvent, action: () => void) {
       if (event.detail === 0 || !dragged.current) action();
@@ -480,9 +487,31 @@ export function DesignWorkspaceCanvas({
     undefined,
     zoom
   );
+  const startPinch: StartCanvasPinch = (first) => {
+    const bounds = anchor.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const toOrigin = ({ center, distance }: typeof first) => ({
+      distance,
+      center: {
+        x: center.x - bounds.left - bounds.width / 2,
+        y: center.y - bounds.top - sheetTop,
+      },
+    });
+    const from = toOrigin(first);
+    const base = { point: pan.position, zoom };
+    pan.abort();
+    return (next) =>
+      setView({
+        fit: fitRequest,
+        ...pinchCamera(from, toOrigin(next), base),
+        smooth: false,
+      });
+  };
+  const startBackgroundPinch = useEffectEvent(startPinch);
   const sheetSurface: SheetSurfaceDrag = {
     ...move.surface,
     select: () => selectObject('sheet'),
+    startPinch,
   };
 
   function zoomAt(next: number, x = 0, y = 0, smooth = false) {
@@ -542,9 +571,20 @@ export function DesignWorkspaceCanvas({
   useEffect(() => {
     const node = area.current;
     node?.addEventListener('wheel', wheelCanvas, { passive: false });
+    const stopPinch =
+      node &&
+      listenCanvasPinch(
+        node,
+        ({ clientX, clientY }) => ({ x: clientX, y: clientY }),
+        (first) => startBackgroundPinch(first),
+        ({ target }) =>
+          target instanceof Element &&
+          Boolean(target.closest('[data-sight-pan]'))
+      );
     document.addEventListener('keydown', keyboardCanvas, true);
     return () => {
       node?.removeEventListener('wheel', wheelCanvas);
+      stopPinch?.();
       document.removeEventListener('keydown', keyboardCanvas, true);
     };
   }, []);
@@ -1002,10 +1042,11 @@ export function DesignWorkspaceCanvas({
                 size="sm"
                 variant="outline"
                 className="bg-card shadow-sm"
+                aria-label="Images"
               />
             }
           >
-            <Images data-icon="inline-start" /> Images
+            <Images /> <span className="max-sm:sr-only">Images</span>
           </PopoverTrigger>
           <PopoverContent
             side="top"

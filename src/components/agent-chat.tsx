@@ -129,7 +129,6 @@ export type AgentChatProps = {
     workbench?: boolean;
     promptOpen?: boolean;
     conversationOpen?: boolean;
-    onToggleConversation?: () => void;
     dashboard?: boolean;
     onSubmitChat?: (chatId: string) => void;
     onNewChat?: () => void;
@@ -735,7 +734,7 @@ function PageChat({
   const conversation = (
     <div
       key="conversation"
-      id={studio?.workbench && !compact ? 'design-conversation' : undefined}
+      id={studio?.workbench ? 'design-conversation' : undefined}
       className={cn(
         'flex min-h-0 min-w-0 items-stretch',
         studio?.dashboard
@@ -787,24 +786,7 @@ function PageChat({
             studio?.dashboard && 'sight-chat-header'
           )}
         >
-          {compact && studio?.onToggleConversation ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-controls="design-conversation"
-              aria-expanded={studio.conversationOpen}
-              aria-keyshortcuts="H"
-              title="Toggle chat (H)"
-              onClick={studio.onToggleConversation}
-            >
-              <ChevronDownIcon
-                className={cn({
-                  'rotate-180': studio.conversationOpen,
-                })}
-              />
-              {studio.conversationOpen ? 'Collapse chat' : 'Expand chat'}
-            </Button>
-          ) : studio ? (
+          {studio ? (
             <h2 className="text-sm font-medium">
               {studio.dashboard ? 'Conversation' : 'Design prompt'}
             </h2>
@@ -1000,7 +982,6 @@ function PageChat({
           </Button>
         </header>
         <div
-          id={compact ? 'design-conversation' : undefined}
           className={
             compact ? 'sight-conversation min-h-0 flex-1 flex-col' : 'contents'
           }
@@ -1239,7 +1220,7 @@ function PageChat({
       )}
     >
       {studio.dashboard
-        ? [conversation, studio.workbench ? canvas : null]
+        ? [studio.workbench ? canvas : null, conversation]
         : studio.workbench
           ? [canvas, conversation]
           : [conversation, canvas]}
