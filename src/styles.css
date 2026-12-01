@@ -23,6 +23,9 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-display: var(--font-heading);
+  --font-unfold-heading: var(
+    --unfold-heading
+  ); /* Public account page headings */
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -66,6 +69,8 @@
   --color-sl-card: var(--sl-card);
   --color-sl-control-line: var(--sl-control-line);
   --color-sl-ink: var(--sl-ink);
+  --color-sl-line: var(--sl-line);
+  --color-sl-muted: var(--sl-muted);
   --color-sl-paper: var(--sl-paper);
   --color-sl-soft: var(--sl-soft);
   --color-sl-plum: var(--sl-plum);
@@ -271,11 +276,17 @@
   .unfold-rail-mark {
     display: none;
   }
-  :is(.sl-landing[data-appearance='dark'], .dark .sight-studio)
+  :is(
+      .sl-landing[data-appearance='dark'],
+      .dark :is(.sight-studio, .unfold-auth)
+    )
     .unfold-logo-light {
     display: none;
   }
-  :is(.sl-landing[data-appearance='dark'], .dark .sight-studio)
+  :is(
+      .sl-landing[data-appearance='dark'],
+      .dark :is(.sight-studio, .unfold-auth)
+    )
     .unfold-logo-dark,
   .sight-dashboard[data-rail='collapsed'] .sight-sidebar .unfold-rail-mark {
     display: block;
@@ -1313,10 +1324,19 @@
 }
 
 @layer base {
-  .sightline-auth,
-  .sightline-settings {
-    color-scheme: light;
-    color: var(--sight-ink-palette);
+  .unfold-auth {
+    font-family: var(--unfold-sans);
+  }
+  .unfold-auth-study {
+    background:
+      radial-gradient(var(--sl-plum-muted) 0.6px, transparent 0.8px) center /
+        14px 14px,
+      var(--sl-plum-light);
+  }
+  @media (max-width: 39.99rem) {
+    .sight-studio .settings-account [data-slot='account-name'] {
+      display: none;
+    }
   }
   .sight-studio {
     min-height: 100dvh;
