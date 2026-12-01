@@ -77,6 +77,12 @@ function Settings() {
                       ) : null}
                       <AccountDetail label="Email" value={viewer?.email} />
                     </dl>
+                    <Link
+                      className="mt-3 inline-flex min-h-8 items-center text-sm underline underline-offset-4"
+                      to="/my-plan"
+                    >
+                      My plan
+                    </Link>
                   </SettingsSection>
                   <ConnectedAccounts />
                 </>

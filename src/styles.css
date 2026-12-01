@@ -73,6 +73,8 @@
   --color-sl-muted: var(--sl-muted);
   --color-sl-paper: var(--sl-paper);
   --color-sl-soft: var(--sl-soft);
+  --color-sl-stage: var(--sl-stage); /* Ink on the featured plan action */
+  --color-sl-stage-ink: var(--sl-stage-ink); /* Featured plan action surface */
   --color-sl-plum: var(--sl-plum);
   --color-sl-plum-light: var(--sl-plum-light);
   --color-sl-plum-text: var(--sl-plum-text);
@@ -267,6 +269,238 @@
 }
 
 @layer base {
+  .sl-pricing {
+    display: grid;
+    gap: clamp(1.25rem, 2.5vw, 2rem);
+    padding-block: clamp(3.75rem, 8vw, 7rem);
+    scroll-margin-top: 4rem;
+  }
+  .sl-pricing h2 {
+    font-family: var(--unfold-heading);
+    font-size: clamp(2.5rem, 5vw, 4rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 1;
+  }
+  .sl-billing {
+    display: inline-flex;
+    justify-self: start;
+    gap: 0.15rem;
+    padding: 0.25rem;
+    border: 1px solid var(--sl-line);
+    border-radius: var(--button-radius);
+    background: var(--sl-card);
+  }
+  .sl-billing button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    border-radius: var(--button-radius);
+    color: var(--sl-muted);
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .sl-billing button[aria-pressed='true'] {
+    background: var(--sl-action);
+    color: var(--sl-action-ink);
+  }
+  .sl-billing small {
+    padding: 0.2rem 0.45rem;
+    border-radius: var(--button-radius);
+    background: var(--sl-soft);
+    color: var(--sl-action);
+    font-size: 0.7rem;
+    font-weight: 650;
+  }
+  .sl-billing button[aria-pressed='true'] small {
+    background: color-mix(in oklab, var(--sl-action-ink) 18%, transparent);
+    color: inherit;
+  }
+  .sl-plans {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+  }
+  @media (max-width: 920px) {
+    .sl-plans {
+      grid-template-columns: minmax(0, 1fr);
+      width: 100%;
+      max-width: 34rem;
+    }
+  }
+  .sl-plan {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.15rem;
+    padding: clamp(1.25rem, 2.4vw, 1.75rem);
+    border: 1px solid var(--sl-line);
+    border-radius: var(--sl-radius);
+    background: var(--sl-card);
+    color: var(--sl-ink);
+  }
+  .sl-plan[data-featured] {
+    border-color: var(--sl-stage-edge);
+    background:
+      radial-gradient(
+          color-mix(in oklab, var(--sl-stage-dot) 38%, transparent) 0.7px,
+          transparent 0.8px
+        )
+        center / 18px 18px,
+      linear-gradient(145deg, var(--sl-stage), var(--sl-stage-edge));
+    color: var(--sl-stage-ink);
+    box-shadow: var(--sl-shadow);
+  }
+  .sl-plan-top,
+  .sl-plan-price,
+  .sl-plan-seats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .sl-plan-top {
+    min-height: 2rem;
+    justify-content: space-between;
+  }
+  .sl-plan-top h3 {
+    font-size: 1rem;
+    font-weight: 650;
+  }
+  .sl-plan-badge,
+  .sl-plan-current {
+    padding: 0.28rem 0.6rem;
+    border: 1px solid var(--sl-line);
+    border-radius: var(--button-radius);
+    font-size: 0.72rem;
+    font-weight: 650;
+  }
+  .sl-plan-badge {
+    border-color: color-mix(in oklab, var(--sl-stage-ink) 35%, transparent);
+    background: color-mix(in oklab, var(--sl-stage-ink) 12%, transparent);
+  }
+  .sl-plan-desc {
+    min-height: 2.8em;
+    color: var(--sl-muted);
+    font-size: 0.9rem;
+  }
+  .sl-plan-price {
+    align-items: baseline;
+  }
+  .sl-plan-amount {
+    font-family: var(--unfold-heading);
+    font-size: clamp(3rem, 5vw, 3.75rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+  .sl-plan-per {
+    font-size: 0.9rem;
+    font-weight: 550;
+  }
+  .sl-plan-note {
+    min-height: 1.3em;
+    margin-top: -0.6rem;
+    color: var(--sl-muted);
+    font-size: 0.8rem;
+  }
+  .sl-plan-credits {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--sight-radius-soft);
+    background: var(--sl-soft);
+    font-size: 0.85rem;
+  }
+  .sl-plan-credits b {
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .sl-plan-credits span {
+    color: var(--sl-muted);
+  }
+  .sl-plan[data-featured]
+    :is(.sl-plan-desc, .sl-plan-note, .sl-plan-credits span) {
+    color: color-mix(in oklab, var(--sl-stage-ink) 88%, var(--sl-stage));
+  }
+  .sl-plan[data-featured] .sl-plan-credits {
+    background: color-mix(in oklab, var(--sl-stage-ink) 12%, transparent);
+  }
+  .sl-plan-selection {
+    display: grid;
+    align-content: end;
+    gap: 0.75rem;
+    margin-top: auto;
+  }
+  @media (min-width: 921px) {
+    .sl-plan-selection {
+      min-height: 5.5rem;
+    }
+    .sl-plan {
+      display: grid;
+      grid-row: span 7;
+      grid-template-rows: subgrid;
+    }
+  }
+  .sl-plan-seats {
+    font-size: 0.8rem;
+    color: var(--sl-muted);
+  }
+  .sl-plan-seats input {
+    width: 4.25rem;
+    border-color: var(--sl-control-line);
+    color: var(--sl-ink);
+  }
+  .sl-plan-seats span:last-child {
+    margin-inline-start: auto;
+    font-weight: 650;
+  }
+  .sl-plan-list {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sl-line);
+    font-size: 0.875rem;
+  }
+  .sl-plan[data-featured] .sl-plan-list {
+    border-color: color-mix(in oklab, var(--sl-stage-ink) 30%, transparent);
+  }
+  .sl-plan-list li {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.6rem;
+  }
+  .sl-plan-list svg {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.15rem;
+    color: var(--sl-action);
+  }
+  .sl-plan[data-featured] .sl-plan-list svg {
+    color: var(--unfold-pink);
+  }
+  .sl-plan-list li[data-off],
+  .sl-plan-list li[data-off] svg,
+  .sl-pricing-note {
+    color: var(--sl-muted);
+  }
+  .sl-pricing-note {
+    max-width: 68ch;
+    font-size: 0.875rem;
+  }
+  .sl-plan-error {
+    font-size: 0.85rem;
+  }
+  .sl-plan[data-featured] :focus-visible {
+    outline-color: var(--sl-stage-ink);
+  }
   .unfold-wordmark img {
     width: auto;
     height: 34px;

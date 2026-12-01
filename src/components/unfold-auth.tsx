@@ -7,7 +7,13 @@ import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { ScreenStudy } from '@/components/screen-study';
 
-export function UnfoldAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
+export function UnfoldAuth({
+  start,
+  next = '/studio',
+}: {
+  start: 'sign-in' | 'sign-up';
+  next?: string;
+}) {
   return (
     <main className="unfold-auth grid min-h-svh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] items-stretch bg-sl-paper text-sl-ink md:grid-cols-[minmax(24rem,34%)_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
       <div className="flex items-center justify-center px-5 py-2 md:col-start-1 md:row-start-1 md:justify-start md:px-8 md:py-4">
@@ -31,7 +37,7 @@ export function UnfoldAuth({ start }: { start: 'sign-in' | 'sign-up' }) {
         <Reveal className="flex w-full max-w-sm flex-col items-center">
           <AuthFlow
             start={start}
-            next="/studio"
+            next={next}
             entry="full"
             google="first"
             labels="hidden"

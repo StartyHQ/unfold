@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as ConnectedRouteImport } from './routes/connected';
+import { Route as MyPlanRouteImport } from './routes/my-plan';
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt';
 import { Route as SettingsRouteImport } from './routes/settings';
 import { Route as SignInRouteImport } from './routes/sign-in';
@@ -22,6 +23,7 @@ import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
 import { Route as ApiTryRouteImport } from './routes/api/try';
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback';
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$';
+import { Route as ApiPaymentsWebhookRouteImport } from './routes/api/payments/webhook';
 import { Route as StudioDesignDesignIdRouteImport } from './routes/studio.design.$designId';
 import { Route as ApiStartyContactsSyncRouteImport } from './routes/api/starty/contacts/sync';
 
@@ -33,6 +35,11 @@ const IndexRoute = IndexRouteImport.update({
 const ConnectedRoute = ConnectedRouteImport.update({
   id: '/connected',
   path: '/connected',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyPlanRoute = MyPlanRouteImport.update({
+  id: '/my-plan',
+  path: '/my-plan',
   getParentRoute: () => rootRouteImport,
 } as any);
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -90,6 +97,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any);
+const ApiPaymentsWebhookRoute = ApiPaymentsWebhookRouteImport.update({
+  id: '/api/payments/webhook',
+  path: '/api/payments/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const StudioDesignDesignIdRoute = StudioDesignDesignIdRouteImport.update({
   id: '/design/$designId',
   path: '/design/$designId',
@@ -104,6 +116,7 @@ const ApiStartyContactsSyncRoute = ApiStartyContactsSyncRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/my-plan': typeof MyPlanRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
   '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
@@ -115,12 +128,14 @@ export interface FileRoutesByFullPath {
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/my-plan': typeof MyPlanRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
   '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
@@ -132,6 +147,7 @@ export interface FileRoutesByTo {
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
@@ -139,6 +155,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/': typeof IndexRoute;
   '/connected': typeof ConnectedRoute;
+  '/my-plan': typeof MyPlanRoute;
   '/robots.txt': typeof RobotsDottxtRoute;
   '/settings': typeof SettingsRoute;
   '/sign-in': typeof SignInRoute;
@@ -150,6 +167,7 @@ export interface FileRoutesById {
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
@@ -158,6 +176,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/connected'
+    | '/my-plan'
     | '/robots.txt'
     | '/settings'
     | '/sign-in'
@@ -169,12 +188,14 @@ export interface FileRouteTypes {
     | '/api/try'
     | '/auth/callback'
     | '/api/auth/$'
+    | '/api/payments/webhook'
     | '/studio/design/$designId'
     | '/api/starty/contacts/sync';
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
     | '/connected'
+    | '/my-plan'
     | '/robots.txt'
     | '/settings'
     | '/sign-in'
@@ -186,12 +207,14 @@ export interface FileRouteTypes {
     | '/api/try'
     | '/auth/callback'
     | '/api/auth/$'
+    | '/api/payments/webhook'
     | '/studio/design/$designId'
     | '/api/starty/contacts/sync';
   id:
     | '__root__'
     | '/'
     | '/connected'
+    | '/my-plan'
     | '/robots.txt'
     | '/settings'
     | '/sign-in'
@@ -203,6 +226,7 @@ export interface FileRouteTypes {
     | '/api/try'
     | '/auth/callback'
     | '/api/auth/$'
+    | '/api/payments/webhook'
     | '/studio/design/$designId'
     | '/api/starty/contacts/sync';
   fileRoutesById: FileRoutesById;
@@ -210,6 +234,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   ConnectedRoute: typeof ConnectedRoute;
+  MyPlanRoute: typeof MyPlanRoute;
   RobotsDottxtRoute: typeof RobotsDottxtRoute;
   SettingsRoute: typeof SettingsRoute;
   SignInRoute: typeof SignInRoute;
@@ -221,6 +246,7 @@ export interface RootRouteChildren {
   ApiTryRoute: typeof ApiTryRoute;
   AuthCallbackRoute: typeof AuthCallbackRoute;
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute;
+  ApiPaymentsWebhookRoute: typeof ApiPaymentsWebhookRoute;
   ApiStartyContactsSyncRoute: typeof ApiStartyContactsSyncRoute;
 }
 
@@ -238,6 +264,13 @@ declare module '@tanstack/react-router' {
       path: '/connected';
       fullPath: '/connected';
       preLoaderRoute: typeof ConnectedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/my-plan': {
+      id: '/my-plan';
+      path: '/my-plan';
+      fullPath: '/my-plan';
+      preLoaderRoute: typeof MyPlanRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/robots.txt': {
@@ -317,6 +350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/api/payments/webhook': {
+      id: '/api/payments/webhook';
+      path: '/api/payments/webhook';
+      fullPath: '/api/payments/webhook';
+      preLoaderRoute: typeof ApiPaymentsWebhookRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/studio/design/$designId': {
       id: '/studio/design/$designId';
       path: '/design/$designId';
@@ -348,6 +388,7 @@ const StudioRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConnectedRoute: ConnectedRoute,
+  MyPlanRoute: MyPlanRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
@@ -359,6 +400,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTryRoute: ApiTryRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPaymentsWebhookRoute: ApiPaymentsWebhookRoute,
   ApiStartyContactsSyncRoute: ApiStartyContactsSyncRoute,
 };
 export const routeTree = rootRouteImport

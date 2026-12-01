@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
   AudioLinesIcon,
@@ -19,6 +20,7 @@ import type { ChatFile, FileKind } from '@/lib/chat-files';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useDesignAccess } from '@/hooks/use-design-access';
 import { fileFormat, saveFile } from '@/lib/chat-files';
 
 // What an AI agent's tools made in a turn, under its answer: pictures and videos as tiles, audio with its
@@ -59,7 +61,7 @@ export function ChatFiles({
       {media.length > 0 ? (
         <div
           className={cn(
-            'grid max-w-md gap-2',
+            'grid max-w-md items-stretch gap-2',
             media.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
           )}
         >
@@ -263,6 +265,7 @@ export function FilePanel({
   className?: string;
 }) {
   const close = useRef<HTMLButtonElement>(null);
+  const { paid } = useDesignAccess();
   useEffect(() => {
     if (focus) close.current?.focus();
   }, [focus]);
@@ -280,23 +283,27 @@ export function FilePanel({
             {meta(file)}
           </span>
         )}
-        <a
-          href={file.pdf ?? file.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Open in a new tab"
-          className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-        >
-          <ExternalLinkIcon strokeWidth={1.75} />
-        </a>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Download ${file.title}`}
-          onClick={() => void saveFile(file)}
-        >
-          <DownloadIcon strokeWidth={1.75} />
-        </Button>
+        {paid && (
+          <a
+            href={file.pdf ?? file.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open in a new tab"
+            className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+          >
+            <ExternalLinkIcon strokeWidth={1.75} />
+          </a>
+        )}
+        {paid && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Download ${file.title}`}
+            onClick={() => void saveFile(file)}
+          >
+            <DownloadIcon strokeWidth={1.75} />
+          </Button>
+        )}
         <Button
           ref={close}
           variant="ghost"
@@ -308,7 +315,26 @@ export function FilePanel({
         </Button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <FileView file={file} />
+        {paid ? (
+          <FileView file={file} />
+        ) : file.kind === 'image' ? (
+          <img
+            src={file.url}
+            alt={file.title}
+            className="mx-auto h-auto max-w-full object-contain"
+          />
+        ) : (
+          <p className="p-4 text-sm text-muted-foreground">
+            <Link
+              to="/"
+              hash="pricing"
+              className="text-foreground underline underline-offset-4"
+            >
+              Upgrade your plan
+            </Link>{' '}
+            to open this file.
+          </p>
+        )}
       </div>
     </section>
   );
@@ -427,7 +453,6 @@ function VideoView({ file }: { file: ChatFile }) {
         ref={seen}
         src={file.url}
         controls
-        autoPlay
         muted
         playsInline
         onLoadedData={ready}

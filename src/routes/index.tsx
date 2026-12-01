@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
@@ -9,10 +10,11 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import { Logo, UnfoldMark } from '@/components/logo';
 import { PendingIcon } from '@/components/page-pending';
+import { PricingCards } from '@/components/pricing-cards';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
@@ -23,6 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { designAccessQuery } from '@/lib/design-plans.functions';
 import {
   LandingChapters,
   LandingExplorer,
@@ -30,13 +33,22 @@ import {
 } from './-landing-product';
 
 export const Route = createFileRoute('/')({
+  validateSearch: (
+    search
+  ): { billing?: 'monthly' | 'yearly'; pricing?: 'return' } => ({
+    billing:
+      search.billing === 'monthly' || search.billing === 'yearly'
+        ? search.billing
+        : undefined,
+    pricing: search.pricing === 'return' ? 'return' : undefined,
+  }),
   head: () => ({
     meta: [
       { title: 'Unfold | From prompt to HTML prototype' },
       {
         name: 'description',
         content:
-          'Turn one prompt into a web or app screen. Make images, revise on the canvas, and download a standalone HTML prototype.',
+          'Turn one prompt into a web or app screen. Make images, revise on the canvas, and compare Free, Pro, and Team plans for your design workflow.',
       },
     ],
   }),
@@ -47,6 +59,7 @@ const sections = [
   { href: '#preview', label: 'Interactive preview' },
   { href: '#workflow', label: 'How it works' },
   { href: '#explore', label: 'Explore features' },
+  { href: '#pricing', label: 'Pricing' },
 ] as const;
 
 const themeKey = 'sightline-public-theme';
@@ -94,6 +107,15 @@ function BuildLink() {
 
 function LandingPage() {
   const { viewer } = Route.useRouteContext();
+  const { billing = 'yearly', pricing } = Route.useSearch();
+  useEffect(() => {
+    if (pricing === 'return')
+      document.getElementById('pricing')?.scrollIntoView();
+  }, [pricing]);
+  const { data: currentPlan } = useQuery({
+    ...designAccessQuery(viewer?.id ?? ''),
+    enabled: Boolean(viewer),
+  });
   const theme = useSyncExternalStore<'light' | 'dark'>(
     subscribeTheme,
     readTheme,
@@ -159,6 +181,12 @@ function LandingPage() {
             >
               Explore
             </a>
+            <a
+              href="#pricing"
+              className="sl-nav-link hidden items-center lg:inline-flex"
+            >
+              Pricing
+            </a>
           </nav>
           <div className="sl-nav-actions">
             <Button
@@ -215,7 +243,7 @@ function LandingPage() {
             <h1 id="hero-title">From prompt to prototype.</h1>
             <p className="sl-intro">
               Describe a web or app screen. Unfold turns it into an HTML
-              prototype you can preview, revise, and download.
+              prototype you can preview and revise. Paid plans unlock downloads.
             </p>
             <div className="sl-hero-actions">
               <BuildLink />
@@ -228,14 +256,20 @@ function LandingPage() {
         </section>
         <LandingChapters theme={theme} />
         <LandingExplorer />
+        <PricingCards
+          key={billing}
+          defaultPeriod={billing}
+          signedIn={Boolean(viewer)}
+          currentPlan={currentPlan}
+        />
         <section className="sl-final" aria-labelledby="final-title">
           <div className="sl-wrap sl-final-inner">
             <div>
               <p className="sl-final-label">Your next screen</p>
               <h2 id="final-title">What will you design?</h2>
               <p>
-                Start with the one screen you want to see. Take the HTML with
-                you when it’s ready.
+                Start with the one screen you want to see. Preview it in Unfold
+                and export the HTML with Pro or Team.
               </p>
               <BuildLink />
             </div>
@@ -255,6 +289,8 @@ function LandingPage() {
             <a href="#preview">Preview</a>
             <a href="#workflow">How it works</a>
             <a href="#explore">Features</a>
+            <a href="#pricing">Pricing</a>
+            {viewer && <Link to="/my-plan">My plan</Link>}
             <Link to="/studio">Studio</Link>
             <PrivacyChoices className="sl-privacy-link" />
           </nav>

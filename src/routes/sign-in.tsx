@@ -1,9 +1,14 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { UnfoldAuth } from '@/components/unfold-auth';
+import { planReturnPath } from '@/lib/pricing-plans';
 
 export const Route = createFileRoute('/sign-in')({
-  beforeLoad: ({ context }) => {
-    if (context.viewer) throw redirect({ to: '/studio', replace: true });
+  validateSearch: (search): { next?: string } => ({
+    next: typeof search.next === 'string' ? search.next : undefined,
+  }),
+  beforeLoad: ({ context, search }) => {
+    if (context.viewer)
+      throw redirect({ href: planReturnPath(search.next), replace: true });
   },
   head: () => ({
     meta: [
@@ -16,5 +21,10 @@ export const Route = createFileRoute('/sign-in')({
       { name: 'robots', content: 'noindex' },
     ],
   }),
-  component: () => <UnfoldAuth start="sign-in" />,
+  component: SignIn,
 });
+
+function SignIn() {
+  const { next } = Route.useSearch();
+  return <UnfoldAuth start="sign-in" next={planReturnPath(next)} />;
+}

@@ -1,5 +1,10 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  plan_checkout_started: {
+    from: 'server',
+    about: 'A member opened checkout for an Unfold subscription',
+    props: {} as { plan: string; period: string; seats: number },
+  },
   design_prompt_replied: {
     from: 'server',
     about:

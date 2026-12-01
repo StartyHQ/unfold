@@ -12,6 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { listenCanvasPinch, type StartCanvasPinch } from '@/lib/canvas-pinch';
 import type { DesignElementTarget } from '@/lib/design-studio';
+import { lockDesignScroll } from '@/lib/lock-design-scroll';
 
 function describe(element: Element): DesignElementTarget | null {
   const path: string[] = [];
@@ -81,6 +82,7 @@ export function EditableDesignFrame({
   onTarget,
   onReady,
   measure,
+  scrollLocked,
 }: {
   html: string;
   width: number;
@@ -93,6 +95,7 @@ export function EditableDesignFrame({
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
   onReady: (ready: boolean) => void;
+  scrollLocked: boolean;
   measure?: (node: HTMLDivElement | null) => void | (() => void);
 }) {
   const [sheet, setSheet] = useState<{ doc: Document; html: string } | null>(
@@ -118,6 +121,10 @@ export function EditableDesignFrame({
   const pinch: StartCanvasPinch = useEffectEvent((first) =>
     surfaceDrag?.startPinch?.(first)
   );
+
+  useEffect(() => {
+    if (doc && scrollLocked) return lockDesignScroll(doc);
+  }, [doc, scrollLocked]);
 
   useEffect(() => {
     const iframe = frame.current;
@@ -256,9 +263,10 @@ export function EditableDesignFrame({
               const entry = list.find((item) => item.value === value);
               if (!entry) return;
               onTarget(entry.target);
-              doc
-                .querySelector(entry.value)
-                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              if (!scrollLocked)
+                doc
+                  .querySelector(entry.value)
+                  ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}
           >
             <SelectTrigger

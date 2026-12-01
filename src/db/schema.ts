@@ -10,6 +10,35 @@ import {
 import { users } from '@/db/auth-users';
 import type { ImagePlacement, SheetPlacement } from '@/lib/design-board';
 
+export * from './payments';
+
+export const designCreditUsage = pgTable(
+  'design_credit_usage',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    month: text().notNull(),
+    spent: integer().notNull(),
+  },
+  (usage) => [primaryKey({ columns: [usage.userId, usage.month] })]
+);
+
+export const designTeamSeats = pgTable(
+  'design_team_seats',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    memberId: uuid()
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seat: integer().notNull(),
+  },
+  (seat) => [primaryKey({ columns: [seat.userId, seat.seat] })]
+);
+
 export const designBoards = pgTable(
   'design_boards',
   {

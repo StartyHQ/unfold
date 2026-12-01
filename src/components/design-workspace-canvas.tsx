@@ -40,6 +40,7 @@ import {
   type SheetPlacement,
 } from '@/lib/design-board';
 import { downloadDesignFile } from '@/lib/design-export';
+import { useDesignAccess } from '@/hooks/use-design-access';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import { errorMessage } from '@/lib/public-error';
 
@@ -123,6 +124,7 @@ function LibraryImage({
         type: 'error',
       }),
   });
+  const { paid } = useDesignAccess();
   return (
     <li className="min-w-0">
       <div className="aspect-video overflow-hidden rounded-md bg-muted">
@@ -166,17 +168,19 @@ function LibraryImage({
         >
           {placed ? 'Find' : 'Add'}
         </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label={`Download ${title}`}
-          title="Download original image"
-          loading={download.isPending}
-          disabled={!data}
-          onClick={() => data && download.mutate(data)}
-        >
-          <Download />
-        </Button>
+        {paid && (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            aria-label={`Download ${title}`}
+            title="Download original image"
+            loading={download.isPending}
+            disabled={!data}
+            onClick={() => data && download.mutate(data)}
+          >
+            <Download />
+          </Button>
+        )}
       </div>
     </li>
   );

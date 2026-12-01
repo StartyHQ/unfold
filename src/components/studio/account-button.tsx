@@ -10,7 +10,7 @@ import type { LinkProps } from '@tanstack/react-router';
 import type { ReactElement } from 'react';
 import { Link, useRouteContext } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { LogOut, Plug, Settings } from 'lucide-react';
+import { CreditCard, LogOut, Plug, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -86,6 +86,10 @@ export function AccountButton({
             Settings
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuItem render={<Link to="/my-plan" />}>
+          <CreditCard strokeWidth={1.75} />
+          My plan
+        </DropdownMenuItem>
         {accounts ? (
           <DropdownMenuItem render={accounts}>
             <Plug strokeWidth={1.75} />

@@ -3,6 +3,7 @@ import { DesignWait } from '@/components/design-wait';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { useCapabilityJob } from '@/hooks/use-capability-job';
+import { useDesignAccess } from '@/hooks/use-design-access';
 
 type Job = NonNullable<ReturnType<typeof useCapabilityJob>['data']>;
 
@@ -42,6 +43,7 @@ export function DesignCanvas({
   refreshing: boolean;
   refresh: () => void;
 }) {
+  const { paid } = useDesignAccess();
   const image = current?.status === 'done' ? mockupOf(current) : null;
   const recent = runs
     .filter((run) => run.jobId !== currentId && run.status === 'done')
@@ -56,7 +58,7 @@ export function DesignCanvas({
           <h2 id="canvas-title" className="font-heading text-lg font-medium">
             Previous PNG mockups
           </h2>
-          {image ? (
+          {image && paid ? (
             <a
               href={image.url}
               target="_blank"
@@ -130,24 +132,35 @@ export function DesignCanvas({
             Recent designs
           </h2>
           <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3">
-            {recent.map(({ id, url, width, height }, index) => (
-              <a
-                key={id}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex aspect-4/3 items-center justify-center rounded-lg border bg-card p-2 outline-none hover:border-sky-line focus-visible:ring-2 focus-visible:ring-ring"
-              >
+            {recent.map(({ id, url, width, height }, index) => {
+              const preview = (
                 <img
                   src={url}
                   loading="lazy"
                   width={width}
                   height={height}
-                  alt={`Open recent interface mockup ${index + 1} as a PNG`}
+                  alt={`Recent interface mockup ${index + 1}`}
                   className="max-h-full max-w-full object-contain"
                 />
-              </a>
-            ))}
+              );
+              const frame =
+                'flex aspect-4/3 items-center justify-center rounded-lg border bg-card p-2';
+              return paid ? (
+                <a
+                  key={id}
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${frame} outline-none hover:border-sky-line focus-visible:ring-2 focus-visible:ring-ring`}
+                >
+                  {preview}
+                </a>
+              ) : (
+                <div key={id} className={frame}>
+                  {preview}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

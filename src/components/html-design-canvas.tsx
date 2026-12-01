@@ -52,6 +52,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ChatMessage } from '@/hooks/use-agent-chat';
 import { boardImages } from '@/lib/design-board';
 import { downloadDesignFile } from '@/lib/design-export';
+import { useDesignAccess } from '@/hooks/use-design-access';
+import { lockDesignScroll } from '@/lib/lock-design-scroll';
 import {
   designImageUrls,
   loadDesignImage,
@@ -410,6 +412,7 @@ function HtmlPreview({
   reveal: boolean;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
+  const { paid } = useDesignAccess();
   const [fitRequest, requestFit] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
@@ -494,11 +497,13 @@ function HtmlPreview({
     );
   const actionRegenerate = () =>
     onFramePrompt('Regenerate the latest design using the same brief. ');
-  const actionExport = () =>
+  const actionExport = () => {
+    if (!paid) return;
     downloadDesignFile(
       new Blob([html], { type: 'text/html;charset=utf-8' }),
       'unfold-design.html'
     );
+  };
 
   const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (
     <EditableDesignFrame
@@ -513,6 +518,7 @@ function HtmlPreview({
       target={target}
       onTarget={onTarget}
       onReady={setFrameReady}
+      scrollLocked={!paid}
       measure={workbench ? undefined : measure}
     />
   );
@@ -577,12 +583,35 @@ function HtmlPreview({
               {editActive ? 'Done' : 'Edit'}
             </Button>
           ) : null}
-          <DesignExportMenu
-            design={{ html, width, viewportHeight: Math.ceil(viewportHeight) }}
-            loading={picture.loading}
-          />
+          {paid && (
+            <DesignExportMenu
+              design={{
+                html,
+                width,
+                viewportHeight: Math.ceil(viewportHeight),
+              }}
+              loading={picture.loading}
+            />
+          )}
         </div>
       </div>
+      {!paid && (
+        <p
+          className={cn(
+            'mb-2 px-1 text-xs text-muted-foreground',
+            workbench && 'sight-canvas-toolbar mr-3'
+          )}
+        >
+          <Link
+            to="/"
+            hash="pricing"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Upgrade your plan
+          </Link>{' '}
+          to scroll through or export this design.
+        </p>
+      )}
       {picture.loading ? (
         <p
           role="status"
@@ -651,9 +680,11 @@ function HtmlPreview({
                 <ContextMenuItem disabled={!canEdit} onClick={actionRegenerate}>
                   Draft a regeneration prompt
                 </ContextMenuItem>
-                <ContextMenuItem disabled={waiting} onClick={actionExport}>
-                  Download HTML
-                </ContextMenuItem>
+                {paid && (
+                  <ContextMenuItem disabled={waiting} onClick={actionExport}>
+                    Download HTML
+                  </ContextMenuItem>
+                )}
                 <ContextMenuItem disabled={waiting} onClick={onOpenPrototype}>
                   View prototype
                 </ContextMenuItem>
@@ -717,9 +748,11 @@ function HtmlPreview({
                     >
                       Draft a regeneration prompt
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={actionExport}>
-                      Download HTML
-                    </DropdownMenuItem>
+                    {paid && (
+                      <DropdownMenuItem onClick={actionExport}>
+                        Download HTML
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -741,12 +774,26 @@ function HtmlPreview({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             Prototype preview · {width} × {designHeight}
+            {!paid && (
+              <>
+                .{' '}
+                <Link
+                  to="/"
+                  hash="pricing"
+                  className="underline underline-offset-4"
+                >
+                  Upgrade your plan
+                </Link>{' '}
+                to scroll.
+              </>
+            )}
           </DialogDescription>
           <PrototypeFrame
             html={html}
             width={width}
             height={designHeight}
             onClose={onClosePrototype}
+            scrollLocked={!paid}
           />
         </DialogContent>
       </Dialog>
@@ -759,13 +806,19 @@ function PrototypeFrame({
   width,
   height,
   onClose,
+  scrollLocked,
 }: {
   html: string;
   width: number;
   height: number;
   onClose: () => void;
+  scrollLocked: boolean;
 }) {
   const [scale, setScale] = useState(0);
+  const [doc, setDoc] = useState<Document | null>(null);
+  useEffect(() => {
+    if (doc && scrollLocked) return lockDesignScroll(doc);
+  }, [doc, scrollLocked]);
   const measure = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -778,7 +831,13 @@ function PrototypeFrame({
     [width]
   );
   return (
-    <div ref={measure} className="min-h-0 overflow-auto overscroll-contain">
+    <div
+      ref={measure}
+      className={cn(
+        'min-h-0 overscroll-contain',
+        scrollLocked ? 'overflow-clip' : 'overflow-auto'
+      )}
+    >
       {scale > 0 ? (
         <div
           className="relative mx-auto overflow-hidden"
@@ -796,6 +855,7 @@ function PrototypeFrame({
             onLoad={(event) => {
               const doc = event.currentTarget.contentDocument;
               if (doc?.URL !== 'about:srcdoc') return;
+              setDoc(doc);
               doc.addEventListener('keydown', (key) => {
                 if (key.key === 'Escape') onClose();
               });
