@@ -9,7 +9,7 @@ export function useDesignAccess() {
     enabled: Boolean(viewer),
   });
   return {
-    plan: query.data,
-    paid: query.data === 'pro' || query.data === 'team',
+    plan: query.data?.plan,
+    paid: query.data?.plan === 'pro' || query.data?.plan === 'team',
   };
 }

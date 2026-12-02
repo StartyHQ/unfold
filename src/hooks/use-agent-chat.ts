@@ -179,6 +179,13 @@ export function useAgentChat(
           signal: controller.signal,
         });
         ended = response.status === 401;
+        if (
+          response.ok &&
+          !resuming &&
+          message &&
+          agent === 'conversational_agent@14'
+        )
+          void client.invalidateQueries({ queryKey: ['design-access'] });
         if (!response.ok) {
           if (!ended && !controller.signal.aborted) {
             const failure: unknown = response.headers
@@ -257,6 +264,8 @@ export function useAgentChat(
           if (resuming && !stopped && !ended) void refresh(target);
         }
         void client.invalidateQueries({ queryKey: ['chats', id] });
+        if (!ended && agent === 'conversational_agent@14')
+          void client.invalidateQueries({ queryKey: ['design-access'] });
       }
     },
     [agent, client, id, refresh]

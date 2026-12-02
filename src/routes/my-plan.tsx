@@ -9,6 +9,7 @@ import { Logo } from '@/components/logo';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
+import { CreditGuide } from '@/components/studio/credit-guide';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,6 +41,10 @@ export const Route = createFileRoute('/my-plan')({
     const confirmed = deps.sessionId
       ? await confirmPlanCheckout({ data: deps.sessionId })
       : null;
+    if (confirmed)
+      void context.queryClient.invalidateQueries({
+        queryKey: ['design-access'],
+      });
     await context.queryClient.fetchQuery({ ...myPlanQuery, staleTime: 0 });
     return { confirmed };
   },
@@ -71,8 +76,11 @@ function PlanLayout({ children }: { children: React.ReactNode }) {
           <Link to="/" aria-label="Unfold home">
             <Logo />
           </Link>
-          <div className="settings-account max-w-48 min-w-0">
-            <AccountButton settingsTo="/settings" />
+          <div className="flex min-w-0 items-center gap-2">
+            <CreditGuide />
+            <div className="settings-account max-w-48 min-w-0">
+              <AccountButton settingsTo="/settings" />
+            </div>
           </div>
         </div>
       </header>

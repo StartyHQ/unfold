@@ -115,6 +115,7 @@ function LandingPage() {
   const { data: currentPlan } = useQuery({
     ...designAccessQuery(viewer?.id ?? ''),
     enabled: Boolean(viewer),
+    select: (access) => access?.plan,
   });
   const theme = useSyncExternalStore<'light' | 'dark'>(
     subscribeTheme,

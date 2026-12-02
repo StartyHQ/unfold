@@ -12,6 +12,7 @@ import {
 } from '@/lib/billing.server';
 import {
   assignDesignSeat,
+  designAccess,
   designPlanFor,
   planSummary,
   removeDesignSeat,
@@ -69,7 +70,7 @@ export const beginPlanCheckout = createServerFn({ method: 'POST' })
 export const getDesignAccess = createServerFn({ method: 'GET' }).handler(
   async () => {
     const user = await currentUser();
-    return user ? (await designPlanFor(user.id)).plan : null;
+    return user ? designAccess(user.id) : null;
   }
 );
 

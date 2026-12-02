@@ -41,9 +41,11 @@ export async function designPlanFor(userId: string) {
 
 const creditMonth = () => new Date().toISOString().slice(0, 7);
 
-export async function planSummary(userId: string) {
-  const { plan, period, seats, poolId, subscription, teamMember } =
-    await designPlanFor(userId);
+async function creditBalance({
+  plan,
+  seats,
+  poolId,
+}: Awaited<ReturnType<typeof designPlanFor>>) {
   const credits = pricingPlans[plan].credits * seats;
   const month = creditMonth();
   const [usage] = await db()
@@ -55,6 +57,19 @@ export async function planSummary(userId: string) {
         eq(designCreditUsage.month, month)
       )
     );
+  return { credits, remaining: Math.max(0, credits - (usage?.spent ?? 0)) };
+}
+
+export async function designAccess(userId: string) {
+  const access = await designPlanFor(userId);
+  const { remaining } = await creditBalance(access);
+  return { plan: access.plan, remaining };
+}
+
+export async function planSummary(userId: string) {
+  const access = await designPlanFor(userId);
+  const { plan, period, seats, subscription, teamMember } = access;
+  const balance = await creditBalance(access);
   const members =
     plan === 'team' && !teamMember
       ? await db()
@@ -73,10 +88,9 @@ export async function planSummary(userId: string) {
     plan,
     period,
     seats,
-    credits,
+    ...balance,
     teamMember,
     members,
-    remaining: Math.max(0, credits - (usage?.spent ?? 0)),
     status: subscription?.status ?? null,
     endsAt: subscription?.endsAt ?? null,
     renewsAt: subscription?.currentPeriodEnd ?? null,

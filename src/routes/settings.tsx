@@ -7,6 +7,7 @@ import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { AccountButton } from '@/components/studio/account-button';
+import { CreditGuide } from '@/components/studio/credit-guide';
 import { SettingsLayout, SettingsSection } from '@/components/studio/settings';
 
 export const Route = createFileRoute('/settings')({
@@ -44,6 +45,7 @@ function Settings() {
             </PendingIcon>
           </Link>
           <div className="flex min-w-0 items-center gap-2">
+            <CreditGuide />
             <ModeToggle />
             <div className="settings-account max-w-48 min-w-0">
               <AccountButton signInTo="/sign-in" settingsTo="/settings" />

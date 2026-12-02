@@ -36,6 +36,7 @@ import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivateProjectLink } from '@/components/studio/private-project-link';
+import { CreditGuide } from '@/components/studio/credit-guide';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { ProjectTitle } from '@/components/studio/project-title';
 import {
@@ -370,7 +371,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               <PrivacyChoices className="sight-side-privacy px-2 text-xs text-muted-foreground hover:underline" />
             </div>
           </aside>
-          <header className="sight-mobile-header h-13 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-card px-3">
+          <header className="sight-mobile-header h-13 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b bg-card px-3">
             <Popover open={drawer} onOpenChange={setDrawer}>
               <PopoverTrigger
                 render={
@@ -405,8 +406,11 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
               </PopoverContent>
             </Popover>
-            {home}
+            <div className="flex min-w-0 items-center justify-center">
+              {home}
+            </div>
             <div className="flex items-center gap-1 justify-self-end">
+              <CreditGuide />
               <ModeToggle />
               <div className="sight-avatar-only">{account}</div>
             </div>
@@ -418,7 +422,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
           'min-w-0',
           workbench
             ? 'sight-workspace-main flex min-h-0 flex-col'
-            : 'sight-dash-main'
+            : 'sight-dash-main relative'
         )}
       >
         {workbench && requestedChat ? (
@@ -495,6 +499,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </Button>
             </div>
             <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+              <CreditGuide />
               <Button
                 size="icon-sm"
                 variant="ghost"
@@ -536,14 +541,19 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
             </div>
           </header>
         ) : (
-          <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
-            <div className="sight-particle-wave" aria-hidden="true" />
-            <Reveal>
-              <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
-                What are you designing?
-              </h1>
-            </Reveal>
-          </div>
+          <>
+            <div className="absolute top-3 right-4 z-10 hidden md:block">
+              <CreditGuide />
+            </div>
+            <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
+              <div className="sight-particle-wave" aria-hidden="true" />
+              <Reveal>
+                <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
+                  What are you designing?
+                </h1>
+              </Reveal>
+            </div>
+          </>
         )}
         <div
           ref={composer}
