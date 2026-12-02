@@ -38,6 +38,7 @@ import { AccountButton } from '@/components/studio/account-button';
 import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { CreditGuide } from '@/components/studio/credit-guide';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
+import { ProjectShare } from '@/components/studio/project-share';
 import { ProjectTitle } from '@/components/studio/project-title';
 import {
   ProjectLinks,
@@ -511,7 +512,14 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 <Play />
               </Button>
               <ModeToggle />
-              {project && designPageId(project.chat) ? (
+              {viewerId && match && (project?.cover || canPresent) ? (
+                <ProjectShare
+                  key={requestedChat}
+                  chat={requestedChat}
+                  id={match.params.designId}
+                  viewerId={viewerId}
+                />
+              ) : project && designPageId(project.chat) ? (
                 <PrivateProjectLink id={designPageId(project.chat)!} />
               ) : null}
               <Popover>

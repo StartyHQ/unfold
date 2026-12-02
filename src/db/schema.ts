@@ -64,3 +64,15 @@ export const designProjects = pgTable(
   },
   (project) => [primaryKey({ columns: [project.userId, project.chatId] })]
 );
+
+export const designShares = pgTable(
+  'design_shares',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    shareKey: uuid().notNull().unique().defaultRandom(),
+  },
+  (share) => [primaryKey({ columns: [share.userId, share.chatId] })]
+);

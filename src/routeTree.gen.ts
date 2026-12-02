@@ -18,6 +18,7 @@ import { Route as SignInRouteImport } from './routes/sign-in';
 import { Route as SignUpRouteImport } from './routes/sign-up';
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml';
 import { Route as StudioRouteImport } from './routes/studio';
+import { Route as ViewRouteImport } from './routes/view';
 import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
 import { Route as ApiTryRouteImport } from './routes/api/try';
@@ -72,6 +73,11 @@ const StudioRoute = StudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => rootRouteImport,
 } as any);
+const ViewRoute = ViewRouteImport.update({
+  id: '/view',
+  path: '/view',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ApiARoute = ApiARouteImport.update({
   id: '/api/a',
   path: '/api/a',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/studio': typeof StudioRouteWithChildren;
+  '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/studio': typeof StudioRouteWithChildren;
+  '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/sign-up': typeof SignUpRoute;
   '/sitemap.xml': typeof SitemapDotxmlRoute;
   '/studio': typeof StudioRouteWithChildren;
+  '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/sitemap.xml'
     | '/studio'
+    | '/view'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/sitemap.xml'
     | '/studio'
+    | '/view'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/sitemap.xml'
     | '/studio'
+    | '/view'
     | '/api/a'
     | '/api/agent-chat'
     | '/api/try'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   SignUpRoute: typeof SignUpRoute;
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute;
   StudioRoute: typeof StudioRouteWithChildren;
+  ViewRoute: typeof ViewRoute;
   ApiARoute: typeof ApiARoute;
   ApiAgentChatRoute: typeof ApiAgentChatRoute;
   ApiTryRoute: typeof ApiTryRoute;
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/studio';
       fullPath: '/studio';
       preLoaderRoute: typeof StudioRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/view': {
+      id: '/view';
+      path: '/view';
+      fullPath: '/view';
+      preLoaderRoute: typeof ViewRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/api/a': {
@@ -395,6 +415,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudioRoute: StudioRouteWithChildren,
+  ViewRoute: ViewRoute,
   ApiARoute: ApiARoute,
   ApiAgentChatRoute: ApiAgentChatRoute,
   ApiTryRoute: ApiTryRoute,

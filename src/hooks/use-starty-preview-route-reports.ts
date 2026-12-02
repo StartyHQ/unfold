@@ -9,7 +9,12 @@ export function useStartyPreviewRouteReports() {
 
     const post = (path: string, title?: string) =>
       window.parent.postMessage(
-        { source: 'starty-preview', type: 'route', path, title },
+        {
+          source: 'starty-preview',
+          type: 'route',
+          path: path.split(/[?#]/, 1)[0] === '/view' ? '/view' : path,
+          title,
+        },
         '*'
       );
 

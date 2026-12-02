@@ -13,6 +13,7 @@ import {
   deleteProjectTitle,
   saveProjectTitle,
 } from '@/lib/design-projects.server';
+import { disableDesignShare } from '@/lib/design-shares.server';
 import { designPageId } from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
 
@@ -58,6 +59,7 @@ export const forgetChat = createServerFn({ method: 'POST' })
       await Promise.all([
         deleteBoard(user.id, data.chat),
         deleteProjectTitle(user.id, data.chat),
+        disableDesignShare(user.id, data.chat),
       ]);
     return { deleted: true };
   });

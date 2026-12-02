@@ -29,6 +29,13 @@
       "when": 1796136808593,
       "tag": "0003_payments_and_design_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796216985019,
+      "tag": "0004_design_shares",
+      "breakpoints": true
     }
   ]
 }

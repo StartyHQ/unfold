@@ -1,5 +1,9 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  design_share_enabled: {
+    from: 'server',
+    about: 'A member created a view-only link for a design',
+  },
   plan_checkout_started: {
     from: 'server',
     about: 'A member opened checkout for an Unfold subscription',
