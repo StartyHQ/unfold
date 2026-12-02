@@ -529,7 +529,8 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-60 gap-2 text-sm">
                   <PopoverTitle>Keyboard shortcuts</PopoverTitle>
-                  <p>Ctrl / ⌘ + Enter · Send prompt</p>
+                  <p>Enter · Send prompt</p>
+                  <p>Shift + Enter · New line</p>
                   <p>Shift + 1 · Fit canvas</p>
                   <p>V · Open prototype</p>
                   <p>H · Toggle chat</p>

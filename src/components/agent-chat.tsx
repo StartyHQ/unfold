@@ -588,6 +588,7 @@ function PageChat({
   );
 
   const compact = Boolean(studio?.dashboard && studio.workbench);
+  const inDesignWorkspace = studio?.dashboard && studio.workbench;
   const composer = (
     <form
       data-boo-prompt={studio ? '' : undefined}
@@ -679,7 +680,8 @@ function PageChat({
             e.key === 'Enter' &&
             !e.shiftKey &&
             !e.nativeEvent.isComposing &&
-            (!studio?.dashboard || e.metaKey || e.ctrlKey)
+            e.keyCode !== 229 &&
+            (!studio?.dashboard || inDesignWorkspace || e.metaKey || e.ctrlKey)
           ) {
             e.preventDefault();
             submit();
@@ -731,7 +733,6 @@ function PageChat({
     </form>
   );
 
-  const inDesignWorkspace = studio?.dashboard && studio.workbench;
   const designChatClosed = inDesignWorkspace && !studio.conversationOpen;
   const conversation = (
     <div
