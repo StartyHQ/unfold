@@ -27,7 +27,6 @@ import {
 
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
-import { DesignCanvas } from '@/components/design-canvas';
 import { HtmlDesignCanvas } from '@/components/html-design-canvas';
 import { Logo } from '@/components/logo';
 import { ModeToggle } from '@/components/mode-toggle';
@@ -69,7 +68,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCapabilityJobs } from '@/hooks/use-capability-jobs';
 import { useSightlineProjects } from '@/hooks/use-sightline-projects';
 import { promptLimit } from '@/lib/design';
 import { designIdeas, type DesignIdea } from '@/lib/design-ideas';
@@ -179,13 +177,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   const canPresent =
     available?.chat === requestedChat && available?.hasDesign === true;
   const prototype = Boolean(requestedChat && presentation === requestedChat);
-  const history = useCapabilityJobs(
-    viewerId && !workbench ? 'text_to_image@2' : null
-  );
-  const legacyRuns = history.data ?? [];
-  const legacy =
-    legacyRuns.find((run) => run.status === 'pending') ??
-    legacyRuns.find((run) => run.status === 'done');
 
   useEffect(restoreSignInDraft, []);
 
@@ -765,20 +756,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   <InspirationGallery onUse={chooseIdea} />
                 </div>
               </details>
-              {legacy || history.isError ? (
-                <div className="mx-auto mt-6 w-full max-w-[72rem]">
-                  <DesignCanvas
-                    current={legacy}
-                    currentId={legacy?.jobId}
-                    runs={legacyRuns}
-                    running={legacy?.status === 'pending'}
-                    checking={false}
-                    problem={history.isError}
-                    refreshing={history.isFetching}
-                    refresh={() => void history.refetch()}
-                  />
-                </div>
-              ) : null}
             </Reveal>
           </>
         ) : null}
