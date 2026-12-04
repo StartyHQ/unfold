@@ -516,7 +516,7 @@ function PageChat({
     } else gate.ask('sign-up', message);
   };
   // Files go up as the person's own: signed out, they sign in first.
-  const attach = (picked: FileList | null) => {
+  const attach = (picked: FileList | File[] | null) => {
     if (gate.signedIn) attachments.add(picked);
     else gate.ask('sign-in');
   };
@@ -675,6 +675,28 @@ function PageChat({
                 : 'min-h-12'
         )}
         onChange={(e) => setDraft(e.target.value)}
+        onPaste={
+          studio?.dashboard
+            ? (event) => {
+                const clipboard = event.clipboardData;
+                const images = Array.from(clipboard.files).filter((file) =>
+                  file.type.startsWith('image/')
+                );
+                if (!images.length) {
+                  for (const item of Array.from(clipboard.items)) {
+                    if (item.kind !== 'file' || !item.type.startsWith('image/'))
+                      continue;
+                    const image = item.getAsFile();
+                    if (image) images.push(image);
+                  }
+                }
+                if (!images.length) return;
+                // Keep native text paste when the clipboard also contains text.
+                if (!clipboard.getData('text/plain')) event.preventDefault();
+                attach(images);
+              }
+            : undefined
+        }
         onKeyDown={(e) => {
           if (
             e.key === 'Enter' &&

@@ -530,6 +530,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   <PopoverTitle>Keyboard shortcuts</PopoverTitle>
                   <p>Enter · Send prompt</p>
                   <p>Shift + Enter · New line</p>
+                  <p>Ctrl / ⌘ + V · Paste an image</p>
                   <p>Shift + 1 · Fit canvas</p>
                   <p>V · Open prototype</p>
                   <p>H · Toggle chat</p>
