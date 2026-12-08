@@ -16,6 +16,19 @@ export const useDesignDraft = create<{
   setFormat: (format) => set({ format }),
 }));
 
+/** Carry a public landing prompt through sign-in without putting it in the URL. */
+export function stageLandingDraft(draft: {
+  prompt: string;
+  format: 'desktop' | 'mobile';
+}) {
+  useDesignDraft.setState(draft);
+  try {
+    sessionStorage.setItem(handoff, JSON.stringify(draft));
+  } catch {
+    // In-app navigation still has the draft in memory.
+  }
+}
+
 export function restoreSignInDraft() {
   try {
     const saved = sessionStorage.getItem(handoff);

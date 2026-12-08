@@ -100,22 +100,32 @@ export function PricingCards({
       id="pricing"
       aria-labelledby="pricing-title"
     >
-      <h2 id="pricing-title">Pricing</h2>
-      <div className="sl-billing" role="group" aria-label="Billing period">
-        <button
-          type="button"
-          aria-pressed={period === 'monthly'}
-          onClick={() => setPeriod('monthly')}
+      <div className="ul-pricing-head">
+        <div>
+          <h2 id="pricing-title">Pricing</h2>
+          <p>Start free. Upgrade when you need full previews and exports.</p>
+        </div>
+        <div
+          className="sl-billing"
+          data-period={period}
+          role="group"
+          aria-label="Billing period"
         >
-          Monthly
-        </button>
-        <button
-          type="button"
-          aria-pressed={period === 'yearly'}
-          onClick={() => setPeriod('yearly')}
-        >
-          Yearly <small>Save 20%</small>
-        </button>
+          <button
+            type="button"
+            aria-pressed={period === 'monthly'}
+            onClick={() => setPeriod('monthly')}
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            aria-pressed={period === 'yearly'}
+            onClick={() => setPeriod('yearly')}
+          >
+            Yearly <small>Save 20%</small>
+          </button>
+        </div>
       </div>
       <div className="sl-plans">
         {(Object.keys(cards) as PlanId[]).map((id) => {
@@ -134,10 +144,8 @@ export function PricingCards({
           const ctaClass = cn(
             'w-full',
             id === 'pro'
-              ? 'bg-sl-stage-ink text-sl-stage hover:bg-sl-stage-ink/90'
-              : id === 'free'
-                ? 'border-sl-control-line bg-transparent text-sl-ink hover:bg-sl-soft hover:text-sl-ink'
-                : 'bg-sl-action text-sl-action-ink hover:bg-sl-action/90'
+              ? 'bg-ul-blue text-ul-white hover:bg-ul-blue-hover'
+              : 'border-ul-control bg-transparent text-ul-ink hover:bg-ul-soft hover:text-ul-ink'
           );
           return (
             <article
@@ -168,37 +176,37 @@ export function PricingCards({
                   : yearly
                     ? `Billed $${price * 12}${isTeam ? ' per seat' : ''} yearly`
                     : 'Billed monthly'}
+                {isTeam &&
+                  !signedIn &&
+                  ` · $${(price * (yearly ? 12 : 1) * minTeamSeats).toLocaleString('en-US')} / ${yearly ? 'year' : 'month'} for ${minTeamSeats}`}
               </p>
               <div className="sl-plan-credits">
                 <b>
                   {plan.credits.toLocaleString('en-US')}{' '}
                   {isTeam ? 'credits per seat a month' : 'credits a month'}
                 </b>
-                <span>{card.note}</span>
+                <span>
+                  {card.note}
+                  {isTeam && !signedIn ? ' · 2 seats minimum' : ''}
+                </span>
               </div>
               <div className="sl-plan-selection">
-                {isTeam && !hasPaidPlan ? (
+                {isTeam && !hasPaidPlan && signedIn ? (
                   <div className="sl-plan-seats">
-                    {signedIn ? (
-                      <>
-                        <label htmlFor="pricing-seats">Seats</label>
-                        <Input
-                          id="pricing-seats"
-                          type="number"
-                          min={minTeamSeats}
-                          max={maxTeamSeats}
-                          value={seatInput}
-                          aria-invalid={!validSeats}
-                          aria-describedby="pricing-team-total"
-                          onChange={(event) => setSeatInput(event.target.value)}
-                        />
-                      </>
-                    ) : (
-                      <span>2 seats minimum</span>
-                    )}
+                    <label htmlFor="pricing-seats">Seats</label>
+                    <Input
+                      id="pricing-seats"
+                      type="number"
+                      min={minTeamSeats}
+                      max={maxTeamSeats}
+                      value={seatInput}
+                      aria-invalid={!validSeats}
+                      aria-describedby="pricing-team-total"
+                      onChange={(event) => setSeatInput(event.target.value)}
+                    />
                     <span id="pricing-team-total" aria-live="polite">
                       {validSeats
-                        ? `$${(price * (yearly ? 12 : 1) * seats).toLocaleString('en-US')} / ${yearly ? 'year' : 'month'}${signedIn ? ' total' : ' for 2'}`
+                        ? `$${(price * (yearly ? 12 : 1) * seats).toLocaleString('en-US')} / ${yearly ? 'year' : 'month'} total`
                         : `Enter ${minTeamSeats}–${maxTeamSeats} seats.`}
                     </span>
                   </div>
@@ -220,7 +228,7 @@ export function PricingCards({
                     className={cn(
                       buttonVariants({
                         size: 'xl',
-                        variant: id === 'free' ? 'outline' : 'default',
+                        variant: id === 'pro' ? 'default' : 'outline',
                       }),
                       ctaClass
                     )}
@@ -231,6 +239,7 @@ export function PricingCards({
                 ) : (
                   <Button
                     size="xl"
+                    variant={id === 'pro' ? 'default' : 'outline'}
                     className={ctaClass}
                     loading={busy === id}
                     disabled={

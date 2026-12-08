@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 460" preserveAspectRatio="none" aria-hidden="true">
+      <defs><filter id="cloudblur" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="22"/></filter></defs>
+      <g filter="url(#cloudblur)">
+        <ellipse cx="180" cy="330" rx="300" ry="70" fill="#ffd3e6" opacity=".75"/>
+        <ellipse cx="520" cy="390" rx="360" ry="80" fill="#ffc2dc" opacity=".7"/>
+        <ellipse cx="1120" cy="360" rx="380" ry="74" fill="#ffd8ea" opacity=".75"/>
+        <ellipse cx="1460" cy="300" rx="260" ry="60" fill="#f6b8e2" opacity=".7"/>
+        <ellipse cx="860" cy="440" rx="520" ry="70" fill="#ffe1ee" opacity=".8"/>
+        <ellipse cx="120" cy="170" rx="200" ry="40" fill="#c9a8f0" opacity=".45"/>
+        <ellipse cx="1500" cy="150" rx="220" ry="44" fill="#d3b0f2" opacity=".4"/>
+      </g>
+    </svg>

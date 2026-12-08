@@ -58,7 +58,7 @@ function CopySetupPrompt({ theme }: { theme: 'light' | 'dark' }) {
         ref={trigger}
         size="lg"
         variant="outline"
-        className="border-sl-control-line bg-sl-paper hover:bg-sl-soft hover:text-sl-ink dark:bg-sl-paper dark:hover:bg-sl-soft"
+        className="border-ul-control bg-ul-paper hover:bg-ul-soft hover:text-ul-ink dark:bg-ul-paper dark:hover:bg-ul-soft"
         loading={copying}
         onClick={() => void copy()}
       >
@@ -72,7 +72,7 @@ function CopySetupPrompt({ theme }: { theme: 'light' | 'dark' }) {
       </span>
       <Dialog open={manual} onOpenChange={setManual}>
         <DialogContent
-          className="sl-site-popup bg-sl-card text-sl-ink sm:max-w-lg"
+          className="sl-site-popup ul-popup bg-ul-card text-ul-ink sm:max-w-lg"
           data-appearance={theme}
           finalFocus={trigger}
         >

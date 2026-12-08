@@ -1,22 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { cn } from 'cn';
-import {
-  ArrowDown,
-  ArrowUpRight,
-  ChevronDown,
-  LogIn,
-  Menu,
-  Moon,
-  Sun,
-} from 'lucide-react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { ArrowUpRight, ChevronDown, Menu, Moon, Sun } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { Logo, UnfoldMark } from '@/components/logo';
 import { PendingIcon } from '@/components/page-pending';
 import { PricingCards } from '@/components/pricing-cards';
 import { PrivacyChoices } from '@/components/privacy-choices';
-import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -26,6 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { designAccessQuery } from '@/lib/design-plans.functions';
+import { designRequest } from '@/lib/design';
+import { errorMessage } from '@/lib/public-error';
+import { stageLandingDraft } from '@/stores/design-draft';
+import { LandingNight, LandingStars } from './-landing-night';
+import { LandingPrompt, type LandingTarget } from './-landing-prompt';
 import {
   LandingChapters,
   LandingExplorer,
@@ -56,6 +51,7 @@ export const Route = createFileRoute('/')({
 });
 
 const sections = [
+  { href: '#examples', label: 'Examples' },
   { href: '#preview', label: 'Interactive preview' },
   { href: '#workflow', label: 'How it works' },
   { href: '#explore', label: 'Explore features' },
@@ -67,19 +63,26 @@ const themeChange = 'sightline-public-theme-change';
 let inMemoryTheme: 'light' | 'dark' | undefined;
 
 function subscribeTheme(notify: () => void) {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  media.addEventListener('change', notify);
   window.addEventListener('storage', notify);
   window.addEventListener(themeChange, notify);
   return () => {
+    media.removeEventListener('change', notify);
     window.removeEventListener('storage', notify);
     window.removeEventListener(themeChange, notify);
   };
 }
 
 function readTheme() {
+  const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
   try {
-    return localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light';
+    const stored = localStorage.getItem(themeKey);
+    return stored === 'dark' || stored === 'light' ? stored : preferred;
   } catch {
-    return inMemoryTheme ?? 'light';
+    return inMemoryTheme ?? preferred;
   }
 }
 
@@ -88,16 +91,24 @@ function subscribeScroll(notify: () => void) {
   return () => window.removeEventListener('scroll', notify);
 }
 
-function BuildLink() {
+function BuildLink({
+  light = false,
+  label = 'Build your design',
+}: {
+  light?: boolean;
+  label?: string;
+}) {
   return (
     <Link
       to="/studio"
       className={cn(
-        buttonVariants({ size: 'lg' }),
-        'bg-sl-action text-sl-action-ink hover:bg-sl-action/90'
+        buttonVariants({ size: 'xl' }),
+        light
+          ? 'bg-ul-white text-ul-navy hover:bg-ul-white/90'
+          : 'bg-ul-blue text-ul-white hover:bg-ul-blue-hover'
       )}
     >
-      Build your design
+      {label}
       <PendingIcon to="/studio">
         <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
       </PendingIcon>
@@ -108,6 +119,66 @@ function BuildLink() {
 function LandingPage() {
   const { viewer } = Route.useRouteContext();
   const { billing = 'yearly', pricing } = Route.useSearch();
+  const router = useRouter();
+  const [prompt, setPrompt] = useState('');
+  const [target, setTarget] = useState<LandingTarget>('web');
+  const [starting, setStarting] = useState(false);
+  const [problem, setProblem] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  const walkthrough = useRef<HTMLDetailsElement>(null);
+  function openWalkthrough() {
+    if (walkthrough.current) walkthrough.current.open = true;
+  }
+  useEffect(() => {
+    function followWalkthroughLink() {
+      const id = window.location.hash.slice(1);
+      const destination = document.getElementById(id);
+      if (!destination || !walkthrough.current?.contains(destination)) return;
+      walkthrough.current.open = true;
+      destination.scrollIntoView();
+    }
+    followWalkthroughLink();
+    window.addEventListener('hashchange', followWalkthroughLink);
+    return () =>
+      window.removeEventListener('hashchange', followWalkthroughLink);
+  }, []);
+  async function startDesign() {
+    setProblem('');
+    if (prompt.trim()) {
+      const parsed = designRequest.safeParse({
+        prompt,
+        format: target === 'web' ? 'desktop' : 'mobile',
+      });
+      if (!parsed.success) {
+        setProblem(
+          parsed.error.issues[0]?.message ?? 'Check your design prompt.'
+        );
+        input.current?.focus();
+        return;
+      }
+      stageLandingDraft(parsed.data);
+    }
+    setStarting(true);
+    try {
+      await router.navigate({ to: '/studio' });
+    } catch (error) {
+      setProblem(errorMessage(error));
+    } finally {
+      setStarting(false);
+    }
+  }
+  function useExample(example: string, format: LandingTarget) {
+    setPrompt(example);
+    setTarget(format);
+    setProblem('');
+    input.current?.focus({ preventScroll: true });
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  }
   useEffect(() => {
     if (pricing === 'return')
       document.getElementById('pricing')?.scrollIntoView();
@@ -124,76 +195,99 @@ function LandingPage() {
   );
   const compact = useSyncExternalStore(
     subscribeScroll,
-    () => window.scrollY > 32,
+    () => window.scrollY > 8,
     () => false
   );
 
   return (
-    <div className="sl-landing" data-appearance={theme}>
+    <div className="sl-landing ul-home" data-appearance={theme} id="top">
       <a href="#main" className="sl-skip">
         Skip to content
       </a>
       <header className="sl-nav" data-compact={compact}>
         <div className="sl-wrap sl-nav-inner">
           <Link to="/" aria-label="Unfold home" className="sl-brand">
-            <Logo />
+            <img
+              className="ul-logo-light"
+              src="/images/unfold-landing/unfold-logo-blue.svg"
+              width={120}
+              height={30}
+              alt=""
+            />
+            <img
+              className="ul-logo-dark"
+              src="/images/unfold-landing/unfold-logo-blue-reversed.svg"
+              width={120}
+              height={30}
+              alt=""
+            />
           </Link>
           <nav aria-label="Main navigation" className="sl-nav-links">
+            <a href="#examples" className="ul-direct">
+              Examples
+            </a>
+            <a href="#pricing" className="ul-direct">
+              Pricing
+            </a>
+            <Link to="/studio" className="ul-direct">
+              Studio
+            </Link>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger
-                render={<Button variant="ghost" />}
-                className="sl-product-trigger"
+                render={
+                  <Button
+                    variant="ghost"
+                    className="text-ul-ink hover:bg-ul-soft hover:text-ul-ink"
+                  />
+                }
+                className="sl-product-trigger ul-product-menu"
+                aria-label="Product menu"
               >
-                <span className="hidden sm:inline">Product</span>
-                <Menu className="sm:hidden" aria-hidden="true" />
-                <span className="sr-only sm:hidden">Product menu</span>
-                <ChevronDown className="hidden sm:block" aria-hidden="true" />
+                <span className="ul-product-label">Product</span>
+                <Menu className="ul-menu-icon" aria-hidden="true" />
+                <ChevronDown className="ul-product-label" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
-                className="sl-site-popup min-w-52 bg-sl-card text-sl-ink"
+                className="sl-site-popup ul-popup min-w-52 bg-ul-card text-ul-ink"
                 data-appearance={theme}
               >
                 {sections.map(({ href, label }) => (
                   <DropdownMenuItem
                     key={href}
-                    render={<a href={href}>{label}</a>}
+                    render={
+                      <a
+                        href={href}
+                        onClick={
+                          href !== '#pricing' && href !== '#examples'
+                            ? openWalkthrough
+                            : undefined
+                        }
+                      >
+                        {label}
+                      </a>
+                    }
                   />
                 ))}
                 {!viewer && (
                   <DropdownMenuItem
-                    className="sm:hidden"
                     render={<Link to="/sign-in" search={{ next: '/studio' }} />}
                   >
                     Sign in
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem render={<Link to="/studio" />}>
+                  Studio
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <a
-              href="#workflow"
-              className="sl-nav-link hidden items-center md:inline-flex"
-            >
-              How it works
-            </a>
-            <a
-              href="#explore"
-              className="sl-nav-link hidden items-center md:inline-flex"
-            >
-              Explore
-            </a>
-            <a
-              href="#pricing"
-              className="sl-nav-link hidden items-center lg:inline-flex"
-            >
-              Pricing
-            </a>
           </nav>
           <div className="sl-nav-actions">
             <Button
               type="button"
               size="icon"
               variant="ghost"
+              className="text-ul-ink hover:bg-ul-soft hover:text-ul-ink"
               aria-label="Dark appearance"
               aria-pressed={theme === 'dark'}
               onClick={() => {
@@ -218,13 +312,10 @@ function LandingPage() {
                 to="/sign-in"
                 search={{ next: '/studio' }}
                 className={cn(
-                  buttonVariants({ size: 'lg', variant: 'ghost' }),
-                  'hidden items-center sm:inline-flex'
+                  buttonVariants({ size: 'xl', variant: 'ghost' }),
+                  'text-ul-ink hover:bg-ul-soft hover:text-ul-ink max-[860px]:hidden'
                 )}
               >
-                <PendingIcon to="/sign-in">
-                  <LogIn aria-hidden="true" />
-                </PendingIcon>
                 Sign in
               </Link>
             )}
@@ -236,65 +327,127 @@ function LandingPage() {
       </header>
 
       <main id="main">
-        <section className="sl-wrap sl-hero" aria-labelledby="hero-title">
-          <Reveal className="sl-hero-copy">
-            <p className="sl-kicker">
-              <span /> The prompt-to-prototype studio
-            </p>
-            <h1 id="hero-title">From prompt to prototype.</h1>
-            <p className="sl-intro">
-              Describe a web or app screen. Unfold turns it into an HTML
-              prototype you can preview and revise. Paid plans unlock downloads.
-            </p>
-            <div className="sl-hero-actions">
-              <BuildLink />
-            </div>
-            <a className="sl-text-link sl-hero-jump" href="#preview">
-              Try the product preview <ArrowDown aria-hidden="true" />
-            </a>
-          </Reveal>
-          <LandingPreview />
-        </section>
-        <LandingChapters theme={theme} />
-        <LandingExplorer />
+        <LandingPrompt
+          input={input}
+          prompt={prompt}
+          target={target}
+          onPrompt={setPrompt}
+          onTarget={setTarget}
+          onStart={() => void startDesign()}
+          starting={starting}
+          problem={problem}
+        />
         <PricingCards
           key={billing}
           defaultPeriod={billing}
           signedIn={Boolean(viewer)}
           currentPlan={currentPlan}
         />
-        <section className="sl-final" aria-labelledby="final-title">
-          <div className="sl-wrap sl-final-inner">
-            <div>
-              <p className="sl-final-label">Your next screen</p>
-              <h2 id="final-title">What will you design?</h2>
-              <p>
-                Start with the one screen you want to see. Preview it in Unfold
-                and export the HTML with Pro or Team.
-              </p>
-              <BuildLink />
-            </div>
-            <UnfoldMark className="sl-final-mark" />
+        <LandingNight
+          onChoose={useExample}
+          action={<BuildLink light label="Start for free" />}
+        />
+        <details className="ul-walkthrough" ref={walkthrough}>
+          <summary className="sl-wrap">Product walkthrough</summary>
+          <div className="sl-wrap ul-walkthrough-preview">
+            <LandingPreview />
           </div>
-        </section>
+          <LandingChapters theme={theme} />
+          <LandingExplorer />
+        </details>
       </main>
-      <footer className="sl-footer">
-        <div className="sl-wrap sl-footer-inner">
-          <div>
-            <Link to="/" aria-label="Unfold home" className="sl-brand">
-              <Logo />
-            </Link>
-            <p>From prompt to HTML prototype.</p>
+      <footer className="ul-footer">
+        <LandingStars count={140} />
+        <div className="sl-wrap">
+          <img
+            src="/images/unfold-landing/footer-wordmark.svg"
+            width={920}
+            height={280}
+            alt=""
+            className="ul-footer-word"
+            loading="lazy"
+          />
+          <div className="ul-footer-grid">
+            <div className="ul-footer-start">
+              <h2>Start designing</h2>
+              <p>
+                From prompt to HTML prototype. The Free plan includes 30 credits
+                a month.
+              </p>
+              <BuildLink light />
+            </div>
+            <nav aria-label="Product">
+              <h2>Product</h2>
+              <ul>
+                <li>
+                  <Link to="/studio">Studio</Link>
+                </li>
+                <li>
+                  <a href="#examples">Examples</a>
+                </li>
+                <li>
+                  <a href="#pricing">Pricing</a>
+                </li>
+              </ul>
+            </nav>
+            <nav aria-label="Account">
+              <h2>Account</h2>
+              <ul>
+                {viewer ? (
+                  <>
+                    <li>
+                      <Link to="/settings">Settings</Link>
+                    </li>
+                    <li>
+                      <Link to="/my-plan">My plan</Link>
+                    </li>
+                  </>
+                ) : (
+                  <li>
+                    <Link to="/sign-in" search={{ next: '/studio' }}>
+                      Sign in
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <a href="#pricing">Upgrade to Pro</a>
+                </li>
+                <li>
+                  <a href="#pricing">Start a team</a>
+                </li>
+              </ul>
+            </nav>
+            <div>
+              <h2>Legal</h2>
+              <PrivacyChoices className="ul-footer-privacy" />
+            </div>
           </div>
-          <nav aria-label="Footer navigation">
-            <a href="#preview">Preview</a>
-            <a href="#workflow">How it works</a>
-            <a href="#explore">Features</a>
-            <a href="#pricing">Pricing</a>
-            {viewer && <Link to="/my-plan">My plan</Link>}
-            <Link to="/studio">Studio</Link>
-            <PrivacyChoices className="sl-privacy-link" />
-          </nav>
+          <div className="ul-footer-base">
+            <span>© 2026 Unfold</span>
+            <nav
+              aria-label="Product walkthrough"
+              className="ul-footer-walkthrough"
+            >
+              <a href="#preview" onClick={openWalkthrough}>
+                Preview
+              </a>
+              <a href="#workflow" onClick={openWalkthrough}>
+                How it works
+              </a>
+              <a href="#explore" onClick={openWalkthrough}>
+                Features
+              </a>
+            </nav>
+            <a
+              href="#top"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'lg' }),
+                'border-ul-white/45 bg-transparent text-ul-white hover:bg-ul-white/10 hover:text-ul-white'
+              )}
+            >
+              Back to top <ArrowUpRight aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </footer>
     </div>
