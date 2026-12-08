@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowUpRight, ChevronDown, Menu, Moon, Sun } from 'lucide-react';
+import { ArrowUpRight, Menu, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { PendingIcon } from '@/components/page-pending';
@@ -21,11 +21,6 @@ import { errorMessage } from '@/lib/public-error';
 import { stageLandingDraft } from '@/stores/design-draft';
 import { LandingNight, LandingStars } from './-landing-night';
 import { LandingPrompt, type LandingTarget } from './-landing-prompt';
-import {
-  LandingChapters,
-  LandingExplorer,
-  LandingPreview,
-} from './-landing-product';
 
 export const Route = createFileRoute('/')({
   validateSearch: (
@@ -52,9 +47,6 @@ export const Route = createFileRoute('/')({
 
 const sections = [
   { href: '#examples', label: 'Examples' },
-  { href: '#preview', label: 'Interactive preview' },
-  { href: '#workflow', label: 'How it works' },
-  { href: '#explore', label: 'Explore features' },
   { href: '#pricing', label: 'Pricing' },
 ] as const;
 
@@ -125,23 +117,6 @@ function LandingPage() {
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
-  const walkthrough = useRef<HTMLDetailsElement>(null);
-  function openWalkthrough() {
-    if (walkthrough.current) walkthrough.current.open = true;
-  }
-  useEffect(() => {
-    function followWalkthroughLink() {
-      const id = window.location.hash.slice(1);
-      const destination = document.getElementById(id);
-      if (!destination || !walkthrough.current?.contains(destination)) return;
-      walkthrough.current.open = true;
-      destination.scrollIntoView();
-    }
-    followWalkthroughLink();
-    window.addEventListener('hashchange', followWalkthroughLink);
-    return () =>
-      window.removeEventListener('hashchange', followWalkthroughLink);
-  }, []);
   async function startDesign() {
     setProblem('');
     if (prompt.trim()) {
@@ -237,36 +212,23 @@ function LandingPage() {
                 render={
                   <Button
                     variant="ghost"
-                    className="text-ul-ink hover:bg-ul-soft hover:text-ul-ink"
+                    className="hidden items-center text-ul-ink hover:bg-ul-soft hover:text-ul-ink max-[860px]:inline-flex"
+                    size="icon"
                   />
                 }
-                className="sl-product-trigger ul-product-menu"
-                aria-label="Product menu"
+                aria-label="Open navigation menu"
               >
-                <span className="ul-product-label">Product</span>
-                <Menu className="ul-menu-icon" aria-hidden="true" />
-                <ChevronDown className="ul-product-label" aria-hidden="true" />
+                <Menu aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
-                align="start"
+                align="end"
                 className="sl-site-popup ul-popup min-w-52 bg-ul-card text-ul-ink"
                 data-appearance={theme}
               >
                 {sections.map(({ href, label }) => (
                   <DropdownMenuItem
                     key={href}
-                    render={
-                      <a
-                        href={href}
-                        onClick={
-                          href !== '#pricing' && href !== '#examples'
-                            ? openWalkthrough
-                            : undefined
-                        }
-                      >
-                        {label}
-                      </a>
-                    }
+                    render={<a href={href}>{label}</a>}
                   />
                 ))}
                 {!viewer && (
@@ -347,14 +309,6 @@ function LandingPage() {
           onChoose={useExample}
           action={<BuildLink light label="Start for free" />}
         />
-        <details className="ul-walkthrough" ref={walkthrough}>
-          <summary className="sl-wrap">Product walkthrough</summary>
-          <div className="sl-wrap ul-walkthrough-preview">
-            <LandingPreview />
-          </div>
-          <LandingChapters theme={theme} />
-          <LandingExplorer />
-        </details>
       </main>
       <footer className="ul-footer">
         <LandingStars count={140} />
@@ -424,20 +378,6 @@ function LandingPage() {
           </div>
           <div className="ul-footer-base">
             <span>© 2026 Unfold</span>
-            <nav
-              aria-label="Product walkthrough"
-              className="ul-footer-walkthrough"
-            >
-              <a href="#preview" onClick={openWalkthrough}>
-                Preview
-              </a>
-              <a href="#workflow" onClick={openWalkthrough}>
-                How it works
-              </a>
-              <a href="#explore" onClick={openWalkthrough}>
-                Features
-              </a>
-            </nav>
             <a
               href="#top"
               className={cn(

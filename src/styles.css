@@ -628,9 +628,6 @@
   .sl-footer a:hover {
     color: var(--ul-blue);
   }
-  .sl-nav .sl-product-trigger {
-    color: var(--ul-muted);
-  }
   .sl-hero {
     display: grid;
     grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
@@ -1414,9 +1411,6 @@
     }
     .sl-nav-inner:has(.sl-nav-account) .sl-nav-build {
       display: none;
-    }
-    .sl-product-trigger {
-      min-width: 2.4rem;
     }
     .sl-hero {
       gap: 1.55rem;
@@ -4096,8 +4090,7 @@
     height: 30px;
   }
   .ul-logo-dark,
-  .ul-home[data-appearance='dark'] .ul-logo-light,
-  .ul-menu-icon {
+  .ul-home[data-appearance='dark'] .ul-logo-light {
     display: none;
   }
   .ul-home[data-appearance='dark'] .ul-logo-dark {
@@ -4116,9 +4109,6 @@
   }
   .ul-direct:hover {
     background: var(--ul-soft);
-    color: var(--ul-ink);
-  }
-  .ul-home .ul-product-menu {
     color: var(--ul-ink);
   }
   .ul-hero {
@@ -4391,19 +4381,6 @@
     margin-block-start: 28px;
     font-size: 0.95rem;
   }
-  .ul-walkthrough {
-    border-top: 1px solid var(--ul-line);
-  }
-  .ul-walkthrough summary {
-    padding-block: 18px;
-    color: var(--ul-link);
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .ul-walkthrough-preview {
-    max-width: 56rem;
-    padding-block: 32px;
-  }
   .ul-home .night {
     color: var(--ul-white);
   }
@@ -4459,7 +4436,7 @@
     display: grid;
     gap: 10px;
   }
-  .ul-footer :is(ul a, .ul-footer-privacy, .ul-footer-walkthrough a) {
+  .ul-footer :is(ul a, .ul-footer-privacy) {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
@@ -4467,19 +4444,16 @@
     cursor: pointer;
     text-underline-offset: 0.3em;
   }
-  .ul-footer :is(ul a, .ul-footer-privacy, .ul-footer-walkthrough a):hover {
+  .ul-footer :is(ul a, .ul-footer-privacy):hover {
     color: var(--ul-white);
     text-decoration: underline;
   }
-  .ul-footer-base,
-  .ul-footer-walkthrough {
+  .ul-footer-base {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px 20px;
-  }
-  .ul-footer-base {
     margin-top: 56px;
     font-size: 0.95rem;
   }
@@ -4500,8 +4474,7 @@
     }
   }
   @media (max-width: 860px) {
-    .ul-direct,
-    .ul-home .ul-product-label {
+    .ul-direct {
       display: none;
     }
     .ul-home .sl-nav-links {
@@ -4509,9 +4482,6 @@
     }
     .ul-home .sl-nav-actions {
       margin-left: auto;
-    }
-    .ul-menu-icon {
-      display: block;
     }
     .ul-hero-inner,
     .ul-home .sl-plans {
