@@ -199,6 +199,32 @@ function draftOf(s: ColorScheme): BrandDraft {
   };
 }
 
+function ThemeCardSample() {
+  return (
+    <span className="unfold-scheme__card" aria-hidden="true">
+      <span className="unfold-scheme__palette">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="unfold-scheme__letters">Aa</span>
+      <span className="unfold-scheme__specimen">
+        <span className="unfold-scheme__title">Title</span>
+        <span className="unfold-scheme__body">
+          Body &amp; <u>link</u>
+        </span>
+        <span className="unfold-scheme__actions">
+          <i />
+          <i />
+        </span>
+        <span className="unfold-scheme__fold" />
+      </span>
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------ strip */
 
 export function ColorSchemeStrip({
@@ -995,12 +1021,13 @@ export function ColorSchemeStrip({
               : 'Original look. Shows the design without a preview.'
           }
           aria-disabled={busy || undefined}
-          data-surface={currentShape?.id}
+          data-mode={own.mode}
           style={
             {
               '--s-bg': own.bg,
               '--s-ink': own.ink,
               '--s-accent': own.accent,
+              '--s-accent2': currentScheme?.accent2,
               '--s-heading': currentFonts?.heading,
               '--s-body': currentFonts?.body,
               '--s-radius': currentShape
@@ -1012,13 +1039,7 @@ export function ColorSchemeStrip({
             if (!busy && (active || brand)) discard();
           }}
         >
-          <span className="unfold-scheme__card">
-            <span className="unfold-scheme__title">Title</span>
-            <span className="unfold-scheme__body">
-              Body &amp; <u>link</u>
-            </span>
-            <span className="unfold-scheme__pill" aria-hidden="true" />
-          </span>
+          <ThemeCardSample />
           <span className="unfold-scheme__name">
             {currentScheme ? 'Current' : 'Original'}
             <em>{currentScheme ? currentScheme.name : 'as designed'}</em>
@@ -1037,12 +1058,13 @@ export function ColorSchemeStrip({
               aria-pressed={active === s.id}
               aria-label={`Preview ${s.name} theme, ${s.mode}${pair ? `, ${pair.name} fonts` : ''}${sf ? `, ${sf.name} shapes` : ''}`}
               aria-disabled={busy || undefined}
-              data-surface={sf?.id}
+              data-mode={s.mode}
               style={
                 {
                   '--s-bg': s.bg,
                   '--s-ink': s.ink,
                   '--s-accent': s.accent,
+                  '--s-accent2': s.accent2,
                   '--s-heading': pair?.heading,
                   '--s-body': pair?.body,
                   '--s-radius': sf ? `${sf.radius[1]}px` : undefined,
@@ -1050,13 +1072,7 @@ export function ColorSchemeStrip({
               }
               onClick={() => choose(s)}
             >
-              <span className="unfold-scheme__card">
-                <span className="unfold-scheme__title">Title</span>
-                <span className="unfold-scheme__body">
-                  Body &amp; <u>link</u>
-                </span>
-                <span className="unfold-scheme__pill" aria-hidden="true" />
-              </span>
+              <ThemeCardSample />
               <span className="unfold-scheme__name">
                 {s.name}
                 <em>{detail || (s.mode === 'dark' ? 'Dark' : 'Light')}</em>

@@ -111,6 +111,7 @@
 
 :root {
   --unfold-action-light: #14161a; /* Ink buttons and the light logo mark */
+  --unfold-sample-paper: #fff; /* Neutral paper and light specimen text in Themes cards */
   --unfold-lime: #c9f04a; /* The user's Ink + Lime brand highlight and dark-mode action */
   --unfold-on-lime: #10160a; /* Text on lime actions */
   --unfold-olive: #477300; /* Links and focus indicators on light surfaces */
