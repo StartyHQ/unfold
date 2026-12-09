@@ -1,3 +1,5 @@
+import { stripThemeHint } from './color-schemes.js';
+
 const oldPrefix = [
   'You are Sightline’s design brief coach inside its design prompt.',
   'Help only with app and interface design or the Sightline design workflow. Ask a focused question or suggest an editable brief for one desktop or mobile screen: audience, primary action, key elements and visual style.',
@@ -70,9 +72,10 @@ export function designStudioUserMessage(message: string) {
     htmlOnlyPrefix,
     oldPrefix,
   ]) {
-    if (message.startsWith(start)) return message.slice(start.length);
+    if (message.startsWith(start))
+      return stripThemeHint(message.slice(start.length));
   }
-  return message;
+  return stripThemeHint(message);
 }
 
 const titleTag = '[chat_title:';
@@ -173,6 +176,7 @@ export function withDesignTarget(prompt: string, target: DesignElementTarget) {
 }
 
 export function displayDesignPrompt(prompt: string) {
+  prompt = stripThemeHint(prompt);
   prompt = prompt.replace(/^Target viewport: (?:desktop|mobile)\.\n\n/, '');
   if (prompt.startsWith(planFirst)) prompt = prompt.slice(planFirst.length);
   const marker = prompt.lastIndexOf(targetMarker);

@@ -50,6 +50,20 @@
       "when": 1796823533849,
       "tag": "0006_design_theme_fonts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796827641967,
+      "tag": "0007_design_themes_v3",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796827679091,
+      "tag": "0008_unique_automatic_theme",
+      "breakpoints": true
     }
   ]
 }

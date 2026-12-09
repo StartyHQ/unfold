@@ -1,4 +1,4 @@
-import { COLOR_SCHEMES, recolorHtml } from './color-schemes.js';
+import { recolorHtml, schemeFromId } from './color-schemes.js';
 import { designImageUrls } from './design-image.ts';
 import {
   completeDesignReply,
@@ -16,6 +16,7 @@ export type SchemeRevision = {
   scheme: string;
   fixesCss: string;
   fonts?: boolean;
+  surfaces?: boolean;
 };
 
 type DesignMessage = {
@@ -34,6 +35,7 @@ type DesignVersion = {
   viewport: 'desktop' | 'mobile';
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
+  theme?: { scheme: string; fonts: boolean; surfaces: boolean };
 };
 
 // Generated replies, image-only revisions and manual palettes all feed the
@@ -93,16 +95,22 @@ export function designVersions(
     if (versions.at(-1)?.id !== identity.id) continue;
     for (const recipe of byAnchor.get(anchor) ?? []) {
       const base = byId.get(recipe.base);
-      const scheme = COLOR_SCHEMES.find(({ id }) => id === recipe.scheme);
+      const scheme = schemeFromId(recipe.scheme);
       if (!base || !scheme) continue;
+      const theme = {
+        scheme: scheme.id,
+        fonts: recipe.fonts ?? false,
+        surfaces: recipe.surfaces ?? false,
+      };
       add({
         ...base,
         anchor,
         id: `scheme-${recipe.id}`,
-        label: `Theme: ${scheme.name}${recipe.fonts ? ' + fonts' : ''}`,
+        label: `Theme: ${scheme.name}${theme.fonts ? ' + fonts' : ''}${theme.surfaces ? ' + shapes' : ''}`,
+        theme,
         html: recolorHtml(base.html, scheme, undefined, {
+          ...theme,
           fixesCss: recipe.fixesCss,
-          fonts: recipe.fonts ?? false,
         }),
       });
     }

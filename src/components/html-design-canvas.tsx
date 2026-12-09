@@ -67,7 +67,10 @@ import { designVersions } from '@/lib/design-versions';
 import {
   designSchemeInput,
   designSchemesQuery,
+  designThemesQuery,
   saveDesignScheme,
+  setDefaultTheme,
+  setProjectTheme,
 } from '@/lib/design-schemes.functions';
 import { PublicError } from '@/lib/public-error';
 import {
@@ -139,6 +142,11 @@ export function HtmlDesignCanvas({
     [messages, schemes.data, writing, failed]
   );
   const latest = versions.at(-1);
+  const themeQuery = designThemesQuery(viewer?.id ?? '', chatId);
+  const themes = useQuery({
+    ...themeQuery,
+    enabled: workbench && Boolean(viewer && latest),
+  });
   const hasDesign = Boolean(latest);
   const [arrival, setArrival] = useState<{
     pending: boolean;
@@ -171,7 +179,13 @@ export function HtmlDesignCanvas({
   }));
   const applyScheme =
     workbench && chosen && latest && !writing && !pending && schemes.data
-      ? async (scheme: string, fixesCss: string, fonts: boolean) => {
+      ? async (
+          scheme: string,
+          fixesCss: string,
+          fonts: boolean,
+          surfaces: boolean,
+          automatic: boolean
+        ) => {
           const parsed = designSchemeInput.safeParse({
             chat: chatId,
             base: chosen.id,
@@ -179,10 +193,18 @@ export function HtmlDesignCanvas({
             scheme,
             fixesCss,
             fonts,
+            surfaces,
+            automatic,
           });
           if (!parsed.success)
             throw new PublicError('Could not save the theme. Try again.');
-          const saved = await saveDesignScheme({ data: parsed.data });
+          const saved = await saveDesignScheme({ data: parsed.data }).catch(
+            (error: unknown) => {
+              void client.invalidateQueries({ queryKey: query.queryKey });
+              void client.invalidateQueries({ queryKey: themeQuery.queryKey });
+              throw error;
+            }
+          );
           await client.cancelQueries({ queryKey: query.queryKey });
           const id = `scheme-${saved.id}`;
           setHandoff({
@@ -341,6 +363,36 @@ export function HtmlDesignCanvas({
             source={chosen.html}
             versionId={chosen.id}
             applyScheme={applyScheme}
+            themeControls={{
+              currentTheme: chosen.theme,
+              projectTheme: themes.data?.project,
+              defaultTheme: themes.data?.default,
+              autoApply: Boolean(
+                themes.data?.project &&
+                chosen.id === latest?.id &&
+                !chosen.theme &&
+                chosen.anchor >= themes.data.project.since
+              ),
+              onProjectTheme: themes.data
+                ? async (theme) => {
+                    const data = await setProjectTheme({
+                      data: { chat: chatId, theme },
+                    });
+                    client.setQueryData(themeQuery.queryKey, data);
+                  }
+                : undefined,
+              onDefaultTheme: themes.data
+                ? async (theme) => {
+                    const data = await setDefaultTheme({
+                      data: { chat: chatId, theme },
+                    });
+                    client.setQueryData(themeQuery.queryKey, data);
+                    void client.invalidateQueries({
+                      queryKey: ['design-themes', viewer?.id],
+                    });
+                  }
+                : undefined,
+            }}
             initialViewport={chosen.viewport}
             images={chosen.images}
             edits={chosen.edits}
@@ -353,6 +405,22 @@ export function HtmlDesignCanvas({
                 <>
                   {versionPicker}
                   {schemeLoadProblem}
+                  {themes.isError && !themes.data && (
+                    <div
+                      className="flex items-center gap-2 text-xs text-muted-foreground"
+                      role="status"
+                    >
+                      Couldn’t load project theme settings.
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        loading={themes.isFetching}
+                        onClick={() => void themes.refetch()}
+                      >
+                        Try again
+                      </Button>
+                    </div>
+                  )}
                 </>
               ) : null
             }
@@ -408,6 +476,7 @@ function HtmlPreview({
   source,
   versionId,
   applyScheme,
+  themeControls,
   initialViewport,
   images,
   edits,
@@ -430,11 +499,16 @@ function HtmlPreview({
 }: {
   source: string;
   versionId: string;
-  applyScheme?: (
-    scheme: string,
-    fixesCss: string,
-    fonts: boolean
-  ) => Promise<() => void>;
+  applyScheme?: React.ComponentProps<typeof ColorSchemeStrip>['onApply'];
+  themeControls: Pick<
+    React.ComponentProps<typeof ColorSchemeStrip>,
+    | 'currentTheme'
+    | 'projectTheme'
+    | 'defaultTheme'
+    | 'autoApply'
+    | 'onProjectTheme'
+    | 'onDefaultTheme'
+  >;
   initialViewport: Viewport;
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
@@ -803,8 +877,8 @@ function HtmlPreview({
               </div>
             ) : null
           }
-          frameSchemes={
-            applyScheme && !waiting && !prototype && !editActive && !target ? (
+          frameSchemes={(selected) =>
+            applyScheme && !waiting ? (
               <ColorSchemeStrip
                 className="pointer-events-auto absolute inset-x-0 top-full z-10 mt-12"
                 html={source}
@@ -812,7 +886,17 @@ function HtmlPreview({
                 versionId={versionId}
                 frameRef={iframe}
                 seed={chatId}
+                viewportWidth={width}
+                viewportHeight={viewportHeight}
                 onApply={applyScheme}
+                {...themeControls}
+                hidden={!selected || prototype || editActive || Boolean(target)}
+                autoApply={
+                  themeControls.autoApply &&
+                  !prototype &&
+                  !editActive &&
+                  !target
+                }
               />
             ) : null
           }

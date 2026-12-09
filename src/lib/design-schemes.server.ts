@@ -11,6 +11,7 @@ const projection = {
   scheme: table.scheme,
   fixesCss: table.fixesCss,
   fonts: table.fonts,
+  surfaces: table.surfaces,
 };
 
 function own(userId: string, chatId: string) {
@@ -43,11 +44,12 @@ export async function allDesignSchemes(userId: string) {
 export async function insertDesignScheme(
   userId: string,
   chatId: string,
-  recipe: Omit<SchemeRevision, 'id'>
+  recipe: Omit<SchemeRevision, 'id'> & { automatic: boolean }
 ) {
   const [saved] = await db()
     .insert(table)
     .values({ userId, chatId, ...recipe })
+    .onConflictDoNothing()
     .returning(projection);
   return saved;
 }

@@ -6,8 +6,10 @@ import {
   pgTable,
   primaryKey,
   text,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 import { users } from '@/db/auth-users';
 import type { ImagePlacement, SheetPlacement } from '@/lib/design-board';
@@ -92,6 +94,28 @@ export const designSchemeVersions = pgTable(
     scheme: text().notNull(),
     fixesCss: text().notNull(),
     fonts: boolean().notNull().default(false),
+    surfaces: boolean().notNull().default(false),
+    automatic: boolean().notNull().default(false),
   },
-  (version) => [index().on(version.userId, version.chatId, version.id)]
+  (version) => [
+    index().on(version.userId, version.chatId, version.id),
+    uniqueIndex('design_scheme_auto_once')
+      .on(version.userId, version.chatId, version.anchor)
+      .where(sql`${version.automatic}`),
+  ]
+);
+
+export const designProjectThemes = pgTable(
+  'design_project_themes',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    scheme: text().notNull(),
+    fonts: boolean().notNull(),
+    surfaces: boolean().notNull(),
+    since: integer().notNull(),
+  },
+  (theme) => [primaryKey({ columns: [theme.userId, theme.chatId] })]
 );

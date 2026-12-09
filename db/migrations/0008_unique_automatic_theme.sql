@@ -1,0 +1,2 @@
+ALTER TABLE "design_scheme_versions" ADD COLUMN "automatic" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "design_scheme_auto_once" ON "design_scheme_versions" USING btree ("user_id","chat_id","anchor") WHERE "design_scheme_versions"."automatic";

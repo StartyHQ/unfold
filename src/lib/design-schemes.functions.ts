@@ -5,9 +5,15 @@ import { z } from 'zod';
 import { trackServer } from '@/lib/analytics.server';
 import { requireUser } from '@/lib/auth.server';
 import { openChat } from '@/lib/capabilities.server';
-import { COLOR_SCHEMES } from '@/lib/color-schemes.js';
+import { isSchemeId } from '@/lib/color-schemes.js';
 import { designSchemes, insertDesignScheme } from '@/lib/design-schemes.server';
 import { designPageId } from '@/lib/design-studio';
+import {
+  deleteProjectTheme,
+  readDesignThemes,
+  saveDefaultTheme,
+  saveProjectTheme,
+} from '@/lib/design-themes.server';
 import { designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
 
@@ -22,13 +28,18 @@ const versionId = z
 // Only the engine's exact text-contrast repair rules can be persisted.
 const repair =
   /^body(?:>[a-z][\w-]*:nth-of-type\([1-9]\d*\))*\{color:#[a-f0-9]{6}!important\}$/;
+const schemeId = z.string().max(64).refine(isSchemeId);
+const themeInput = z.object({
+  scheme: schemeId,
+  fonts: z.boolean(),
+  surfaces: z.boolean(),
+});
+
 export const designSchemeInput = z.object({
   chat: chatId,
   base: versionId,
   latest: versionId,
-  scheme: z
-    .string()
-    .refine((id) => COLOR_SCHEMES.some((scheme) => scheme.id === id)),
+  scheme: schemeId,
   fixesCss: z
     .string()
     .max(256_000)
@@ -36,7 +47,54 @@ export const designSchemeInput = z.object({
       (value) => !value || value.split('\n').every((line) => repair.test(line))
     ),
   fonts: z.boolean().default(false),
+  surfaces: z.boolean().default(false),
+  automatic: z.boolean().default(false),
 });
+
+export const getDesignThemes = createServerFn({ method: 'GET' })
+  .validator(z.object({ chat: chatId.optional() }))
+  .handler(async ({ data }) =>
+    readDesignThemes((await requireUser()).id, data.chat)
+  );
+
+export const designThemesQuery = (viewerId: string, chat: string) =>
+  queryOptions({
+    queryKey: ['design-themes', viewerId, chat],
+    queryFn: () => getDesignThemes({ data: { chat } }),
+  });
+
+export const setProjectTheme = createServerFn({ method: 'POST' })
+  .validator(z.object({ chat: chatId, theme: themeInput.nullable() }))
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    if (data.theme) {
+      const { messages, running } = await openChat(data.chat, {
+        userId: user.id,
+      });
+      if (running || !designVersions(messages, []).length)
+        throw new PublicError(
+          'Open a finished design before setting its project theme.'
+        );
+      await saveProjectTheme(user.id, data.chat, data.theme, messages.length);
+    } else {
+      await deleteProjectTheme(user.id, data.chat);
+    }
+    await trackServer(user.id, 'design_project_theme_changed', {
+      enabled: Boolean(data.theme),
+    });
+    return readDesignThemes(user.id, data.chat);
+  });
+
+export const setDefaultTheme = createServerFn({ method: 'POST' })
+  .validator(z.object({ chat: chatId, theme: themeInput.nullable() }))
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    await saveDefaultTheme(user.id, data.theme);
+    await trackServer(user.id, 'design_default_theme_changed', {
+      enabled: Boolean(data.theme),
+    });
+    return readDesignThemes(user.id, data.chat);
+  });
 
 export const getDesignSchemes = createServerFn({ method: 'GET' })
   .validator(z.object({ chat: chatId }))
@@ -74,16 +132,38 @@ export const saveDesignScheme = createServerFn({ method: 'POST' })
       throw new PublicError(
         'The design changed. Open the latest version and try again.'
       );
+    if (data.automatic) {
+      const { project } = await readDesignThemes(user.id, data.chat);
+      if (
+        !project ||
+        latest.theme ||
+        latest.id !== data.base ||
+        latest.anchor < project.since ||
+        recipes.some(
+          ({ anchor, base }) => anchor === latest.anchor && base === latest.id
+        ) ||
+        data.scheme !== project.scheme ||
+        data.fonts !== project.fonts ||
+        data.surfaces !== project.surfaces
+      )
+        throw new PublicError(
+          'The project theme changed. Reopen this design and try again.'
+        );
+    }
     const saved = await insertDesignScheme(user.id, data.chat, {
       anchor: latest.anchor,
       base: data.base,
       scheme: data.scheme,
       fixesCss: data.fixesCss,
       fonts: data.fonts,
+      surfaces: data.surfaces,
+      automatic: data.automatic,
     });
     if (!saved) throw new PublicError('Could not save the theme. Try again.');
     await trackServer(user.id, 'design_scheme_applied', {
-      scheme: saved.scheme,
+      scheme: saved.scheme.startsWith('custom-') ? 'custom' : saved.scheme,
+      fonts: saved.fonts,
+      surfaces: saved.surfaces,
     });
     return saved;
   });

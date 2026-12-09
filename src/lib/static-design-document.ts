@@ -226,6 +226,8 @@ export function staticDesignDocument(
       } else {
         if (node.hasAttribute('data-unfold-scheme-fonts'))
           safe.setAttribute('data-unfold-scheme-fonts', '');
+        if (node.hasAttribute('data-unfold-scheme-surface'))
+          safe.setAttribute('data-unfold-scheme-surface', '');
         styles.push(safe.outerHTML);
       }
       return;

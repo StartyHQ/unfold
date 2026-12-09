@@ -14,7 +14,26 @@ export type ColorScheme = {
   accent2?: string;
   /** Font pair id from FONT_PAIRS, or an inline pair. */
   fonts?: string | FontPair;
+  /** Surface id from SURFACES, or an inline surface. */
+  surface?: string | Surface;
+  /** Set on schemes made by makeScheme(). */
+  custom?: true;
+  /** The colour the brand scheme was made from (custom schemes only). */
+  brand?: string;
 };
+
+export type Surface = {
+  id?: string;
+  name?: string;
+  /** Small, medium and large corner radius in px. */
+  radius: [number, number, number];
+  shadow: 'flat' | 'soft' | 'lifted' | 'hard';
+  /** Soft accent light at the top of the page. */
+  glow: boolean;
+};
+
+/** What a saved theme recipe applies on top of colours. */
+export type ThemeLook = { fonts: boolean; surfaces: boolean };
 
 export type FontPair = {
   id?: string;
@@ -41,6 +60,8 @@ export type DesignAnalysis = {
   fonts: { body: string | null; heading: string | null };
   /** Custom properties read from unmasked CSS, used to resolve font var()s. */
   fontVars: Record<string, string>;
+  /** Distinct corner radii in px, small to large (no pills, circles or 0). */
+  radii: number[];
 };
 
 /** Restores the document. `fixesCss` holds the contrast repairs made during the preview. */
@@ -68,8 +89,8 @@ export declare function previewOnDocument(
   doc: Document,
   scheme: ColorScheme,
   analysis: DesignAnalysis,
-  /** fonts defaults to false. */
-  options?: { repair?: boolean; fonts?: boolean }
+  /** fonts and surfaces default to false. */
+  options?: { repair?: boolean; fonts?: boolean; surfaces?: boolean }
 ): PreviewHandle;
 
 /** Runs update() inside an animated transition in the design's document ('wipe' in, 'fade' back). */
@@ -83,8 +104,8 @@ export declare function recolorHtml(
   html: string,
   scheme: ColorScheme,
   analysis?: DesignAnalysis,
-  /** fonts defaults to false, so recipes saved before v2 render exactly as before. */
-  options?: { fixesCss?: string; fonts?: boolean }
+  /** fonts and surfaces default to false, so older recipes render exactly as before. */
+  options?: { fixesCss?: string; fonts?: boolean; surfaces?: boolean }
 ): string;
 
 export declare function contrast(a: string, b: string): number;
@@ -122,3 +143,42 @@ export declare function designRootTags(html: string): {
   html?: string;
   body?: string;
 };
+
+export declare const SURFACES: (Surface & { id: string; name: string })[];
+export declare function surfaceOf(scheme: ColorScheme): Surface | null;
+export declare function createResurface(
+  analysis: DesignAnalysis,
+  scheme: ColorScheme
+): (prop: string, value: string) => string | null;
+export declare function mapCssSurfaces(
+  css: string,
+  resurface: (prop: string, value: string) => string | null
+): string;
+export declare function mapHtmlSurfaces(
+  html: string,
+  resurface: (prop: string, value: string) => string | null
+): string;
+
+/** Builds a brand scheme from one colour. fonts / surface: an id, or 'none' to keep the design's own. */
+export declare function makeScheme(options: {
+  accent: string;
+  mode?: 'light' | 'dark';
+  fonts?: string;
+  surface?: string;
+  name?: string;
+}): ColorScheme | null;
+/** A built-in scheme or a custom-… id from makeScheme(), or null. */
+export declare function schemeFromId(id: string): ColorScheme | null;
+/** Use to validate saved recipe scheme ids (built-in or custom). */
+export declare function isSchemeId(id: string): boolean;
+/** The design's main accent colour as hex, or null. */
+export declare function designAccent(analysis: DesignAnalysis): string | null;
+
+/** Appends the project's theme to a design prompt ([Project theme] … [/Project theme]). */
+export declare function withThemeHint(
+  prompt: string,
+  scheme: ColorScheme | null,
+  look?: Partial<ThemeLook>
+): string;
+/** Removes the theme hint for display. */
+export declare function stripThemeHint(prompt: string): string;

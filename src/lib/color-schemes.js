@@ -6,6 +6,10 @@
  * its role (background, text, surface, border, accent, accent tint) and maps
  * it onto a scheme while keeping the design's light/dark structure.
  *
+ * v3 adds surfaces (corner radius, shadows, an accent glow), custom brand
+ * schemes encoded in their id, and a prompt hint so new AI versions keep a
+ * project's theme. Surfaces are opt-in like fonts: { surfaces: true }.
+ *
  * v2 adds font pairs (heading + body) and an animated, Gamma-style wipe.
  * Both are opt-in: recolorHtml/previewOnDocument only touch fonts when called
  * with { fonts: true }, so saved colour-only versions render exactly as before.
@@ -30,6 +34,7 @@ export const COLOR_SCHEMES = [
     ink: '#1f1d1a',
     accent: '#b23c0a',
     fonts: 'editorial',
+    surface: 'paper',
   },
   {
     id: 'meadow',
@@ -39,6 +44,7 @@ export const COLOR_SCHEMES = [
     ink: '#16211a',
     accent: '#2d6a3a',
     fonts: 'friendly',
+    surface: 'round',
   },
   {
     id: 'lagoon',
@@ -48,6 +54,7 @@ export const COLOR_SCHEMES = [
     ink: '#0f1f2a',
     accent: '#0b6683',
     fonts: 'humanist',
+    surface: 'soft',
   },
   {
     id: 'orchid',
@@ -57,6 +64,7 @@ export const COLOR_SCHEMES = [
     ink: '#22121c',
     accent: '#8a1b4b',
     fonts: 'fashion',
+    surface: 'round',
   },
   {
     id: 'sunbeam',
@@ -66,6 +74,7 @@ export const COLOR_SCHEMES = [
     ink: '#2a1f0d',
     accent: '#8a5200',
     fonts: 'bookish',
+    surface: 'paper',
   },
   {
     id: 'cobalt',
@@ -75,6 +84,7 @@ export const COLOR_SCHEMES = [
     ink: '#111a33',
     accent: '#2443cf',
     fonts: 'geometric',
+    surface: 'soft',
   },
   // dark
   {
@@ -85,6 +95,7 @@ export const COLOR_SCHEMES = [
     ink: '#e8edf7',
     accent: '#7aa2ff',
     fonts: 'technical',
+    surface: 'soft',
   },
   {
     id: 'pine',
@@ -94,6 +105,7 @@ export const COLOR_SCHEMES = [
     ink: '#e5efe8',
     accent: '#7fd49b',
     fonts: 'sturdy',
+    surface: 'round',
   },
   {
     id: 'ember',
@@ -103,6 +115,7 @@ export const COLOR_SCHEMES = [
     ink: '#f6ece6',
     accent: '#ff8a4c',
     fonts: 'industrial',
+    surface: 'bold',
   },
   {
     id: 'velvet',
@@ -112,6 +125,7 @@ export const COLOR_SCHEMES = [
     ink: '#f3e9f2',
     accent: '#f29bbb',
     fonts: 'fashion',
+    surface: 'round',
   },
   {
     id: 'graphite',
@@ -121,6 +135,7 @@ export const COLOR_SCHEMES = [
     ink: '#f2f2f2',
     accent: '#e4f56b',
     fonts: 'swiss',
+    surface: 'bold',
   },
   {
     id: 'reef',
@@ -130,6 +145,7 @@ export const COLOR_SCHEMES = [
     ink: '#e1f2f4',
     accent: '#4fd1c5',
     fonts: 'geometric',
+    surface: 'soft',
   },
 ];
 
@@ -521,6 +537,10 @@ const isRepairStyle = (opening) =>
   opening && /^<style\s+data-unfold-scheme-fixes>/i.test(opening);
 const isFontsStyle = (opening) =>
   opening && /^<style\s+data-unfold-scheme-fonts>/i.test(opening);
+const isSurfaceStyle = (opening) =>
+  opening && /^<style\s+data-unfold-scheme-surface>/i.test(opening);
+const isEngineStyle = (opening) =>
+  isRepairStyle(opening) || isFontsStyle(opening) || isSurfaceStyle(opening);
 
 export function designRootTags(html) {
   const roots = {};
@@ -806,6 +826,403 @@ function fontBaseCss(pair) {
   return `:where(body,button,input,select,textarea){font-family:${pair.body}}:where(h1,h2,h3,${headings}){font-family:${pair.heading}}`;
 }
 
+/* --------------------------------------------------------------- surfaces */
+
+/**
+ * Surface styles: corner radius ladder (small, medium, large), shadow style and
+ * whether the page gets a soft accent glow. A scheme names one with `surface`.
+ */
+export const SURFACES = [
+  {
+    id: 'paper',
+    name: 'Paper',
+    radius: [2, 4, 6],
+    shadow: 'flat',
+    glow: false,
+  },
+  { id: 'soft', name: 'Soft', radius: [6, 12, 18], shadow: 'soft', glow: true },
+  {
+    id: 'round',
+    name: 'Round',
+    radius: [10, 18, 28],
+    shadow: 'lifted',
+    glow: true,
+  },
+  { id: 'bold', name: 'Bold', radius: [1, 2, 3], shadow: 'hard', glow: false },
+];
+
+/** The surface style for a scheme, or null. */
+export function surfaceOf(scheme) {
+  if (!scheme || !scheme.surface) return null;
+  if (typeof scheme.surface === 'object') return scheme.surface;
+  return SURFACES.find((x) => x.id === scheme.surface) || null;
+}
+
+const RADIUS_PROP =
+  /^(border(-(top|bottom|start|end)-(left|right|start|end))?-radius|--[\w-]*radius[\w-]*)$/i;
+const SHADOW_PROP = /^(box-shadow|--[\w-]*shadow[\w-]*)$/i;
+const LENGTH = /^(-?\d*\.?\d+)(px|rem|em)?$/i;
+const PILL_PX = 64;
+
+const toPx = (n, unit) => (/r?em/i.test(unit || '') ? n * 16 : n);
+
+/** Distinct corner radii (px) a design uses, small to large. Pills, circles and 0 are left out. */
+function designRadii(css) {
+  const set = new Set();
+  for (const d of css.matchAll(DECL_RE)) {
+    if (!RADIUS_PROP.test(d[1]) || /[(%\u0001]/.test(d[2])) continue;
+    for (const tok of d[2].replace('!important', '').split(/[\s/]+/)) {
+      const m = LENGTH.exec(tok);
+      if (!m) continue;
+      const px = toPx(+m[1], m[2]);
+      if (px > 0 && px < PILL_PX) set.add(Math.round(px * 100) / 100);
+    }
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+/** Splits a value on top-level commas. */
+function layers(value) {
+  const out = [];
+  let depth = 0,
+    cur = '';
+  for (const ch of value) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+const rgbList = (hex) =>
+  parseColor(hex)
+    .rgb.map((x) => Math.round(x * 255))
+    .join(',');
+
+/** Shadow presets. Each size keeps its blur class (<=6, <=24, >24) so re-theming is stable. */
+function shadowPreset(kind, size, scheme) {
+  const dark = scheme.mode === 'dark';
+  const base = dark ? '0,0,0' : rgbList(scheme.ink);
+  const acc = rgbList(scheme.accent);
+  const k = dark ? 2.6 : 1;
+  const a = (x) => +Math.min(0.9, x * k).toFixed(3);
+  const marker = [
+    '0 0 4px transparent',
+    '0 0 16px transparent',
+    '0 0 32px transparent',
+  ][size];
+  switch (kind) {
+    case 'flat':
+      return `0 0 0 1px rgba(${base},${a(dark ? 0.12 : 0.1)}), ${marker}`;
+    case 'hard': {
+      const o = [2, 4, 6][size];
+      return `${o}px ${o}px 0 0 ${dark ? scheme.accent : scheme.ink}, ${marker}`;
+    }
+    case 'lifted':
+      return [
+        `0 2px 4px rgba(${base},${a(0.08)})`,
+        `0 12px 24px -8px rgba(${acc},${a(0.28)})`,
+        `0 2px 4px rgba(${base},${a(0.06)}), 0 28px 56px -16px rgba(${acc},${a(0.35)})`,
+      ][size];
+    default: // soft
+      return [
+        `0 1px 3px rgba(${base},${a(0.1)}), 0 1px 2px rgba(${base},${a(0.06)})`,
+        `0 4px 6px -1px rgba(${base},${a(0.08)}), 0 10px 15px -3px rgba(${base},${a(0.1)})`,
+        `0 20px 25px -5px rgba(${base},${a(0.1)}), 0 30px 60px -12px rgba(${base},${a(0.22)})`,
+      ][size];
+  }
+}
+
+/**
+ * Builds resurface(prop, value) => new value or null, for one design and one
+ * scheme. Corner radii keep their rank in the design (smallest stays smallest)
+ * and move to the scheme's ladder; pills, circles and square corners stay.
+ * Drop shadows are replaced by the scheme's style at the same size; inset
+ * shadows, focus rings and var()-based values are left alone.
+ */
+export function createResurface(analysis, scheme) {
+  const sf = surfaceOf(scheme);
+  if (!sf) return () => null;
+  const radii = analysis.radii || [];
+  const tierOf = (px) => {
+    if (!radii.length) return 1;
+    let i = radii.findIndex((r) => Math.abs(r - px) < 0.01);
+    if (i < 0)
+      i = radii.reduce(
+        (best, r, j) =>
+          Math.abs(r - px) < Math.abs(radii[best] - px) ? j : best,
+        0
+      );
+    return radii.length === 1 ? 1 : Math.round((i * 2) / (radii.length - 1));
+  };
+  const radius = (value) => {
+    if (/[(%\u0001]/.test(value)) return null;
+    let changed = false;
+    const out = value.replace(
+      /-?\d*\.?\d+(?:px|rem|em)?(?![\w.%-])/gi,
+      (tok) => {
+        const m = LENGTH.exec(tok);
+        if (!m) return tok;
+        const px = toPx(+m[1], m[2]);
+        if (px <= 0 || px >= PILL_PX) return tok;
+        changed = true;
+        return sf.radius[tierOf(px)] + 'px';
+      }
+    );
+    return changed ? out : null;
+  };
+  const shadow = (value) => {
+    const v = value.trim();
+    if (
+      !v ||
+      /^(none|inherit|initial|unset|revert)$/i.test(v) ||
+      /var\(|\u0001/.test(v)
+    )
+      return null;
+    let blur = -1;
+    const preserved = [];
+    for (const layer of layers(v)) {
+      if (/\binset\b/i.test(layer)) {
+        preserved.push(layer);
+        continue;
+      }
+      const lens = layer
+        .replace(COLOR_RE, ' ')
+        .replace(/\b(transparent|currentcolor)\b/gi, ' ')
+        .trim()
+        .split(/\s+/)
+        .map((t) => LENGTH.exec(t))
+        .filter(Boolean)
+        .map((m) => toPx(+m[1], m[2]));
+      if (lens.length < 2) return null;
+      const [x, y, b = 0] = lens;
+      if (x === 0 && y === 0 && b === 0) {
+        preserved.push(layer); // a ring, not a drop shadow
+        continue;
+      }
+      blur = Math.max(blur, b);
+    }
+    if (blur < 0) return null;
+    const size = blur <= 6 ? 0 : blur <= 24 ? 1 : 2;
+    return [shadowPreset(sf.shadow, size, scheme), ...preserved].join(', ');
+  };
+  return (prop, value) => {
+    const important = /\s*!important\s*$/i.exec(value)?.[0] ?? '';
+    const bare = value.slice(0, value.length - important.length);
+    const next = RADIUS_PROP.test(prop)
+      ? radius(bare)
+      : SHADOW_PROP.test(prop)
+        ? shadow(bare)
+        : null;
+    return next == null ? null : ' ' + next.trim() + important;
+  };
+}
+
+/** Rewrites radii and drop shadows in CSS text with resurface() from createResurface(). */
+export function mapCssSurfaces(css, resurface) {
+  const saved = [];
+  const masked = maskCss(css, saved);
+  const out = masked.replace(DECL_RE, (whole, prop, value) => {
+    if (!RADIUS_PROP.test(prop) && !SHADOW_PROP.test(prop)) return whole;
+    const nv = resurface(prop, value);
+    return nv == null ? whole : whole.slice(0, -value.length) + nv;
+  });
+  return restore(out, saved);
+}
+
+/** Rewrites radii and drop shadows in an HTML string: <style> blocks and style="" attributes. */
+export function mapHtmlSurfaces(html, resurface) {
+  return html.replace(MARKUP, (tag, opening, type, content, ending) => {
+    if (opening)
+      return type.toLowerCase() === 'style' && !isEngineStyle(opening)
+        ? opening + mapCssSurfaces(content, resurface) + ending
+        : tag;
+    if (tag.startsWith('<!') || tag.startsWith('</')) return tag;
+    return tag.replace(ATTRIBUTE, (whole, name, double, single, bare) => {
+      if (name.toLowerCase() !== 'style') return whole;
+      const value = double ?? single ?? bare;
+      if (value == null) return whole;
+      const decoded = decode(value);
+      const next = mapCssSurfaces(decoded, resurface);
+      if (next === decoded) return whole;
+      const quote = single != null ? "'" : '"';
+      const encoded = next
+        .replace(/&/g, '&amp;')
+        .replace(
+          quote === '"' ? /"/g : /'/g,
+          quote === '"' ? '&quot;' : '&#39;'
+        );
+      const equal = whole.indexOf('=');
+      return (
+        whole.slice(0, equal + 1) +
+        (whole.slice(equal + 1).match(/^\s*/)?.[0] ?? '') +
+        quote +
+        encoded +
+        quote
+      );
+    });
+  });
+}
+
+/**
+ * The page glow: a soft accent light at the top of the page, blended over
+ * everything (multiply on light pages, screen on dark) so it never hides
+ * content. Returns { color, blend } or null.
+ */
+function glowOf(scheme) {
+  const a = parseColor(scheme.accent).rgb;
+  if (scheme.mode === 'dark')
+    return { rgb: a.map((x) => x * 0.16), blend: 'screen' };
+  return { rgb: a.map((x) => 1 - (1 - x) * 0.1), blend: 'multiply' };
+}
+
+function surfaceBaseCss(scheme) {
+  const g = glowOf(scheme);
+  const c = formatColor(g.rgb, 1);
+  return (
+    `html::after{content:"";position:absolute;top:0;left:0;right:0;height:min(100vh,1100px);` +
+    `pointer-events:none;z-index:2147483647;mix-blend-mode:${g.blend};` +
+    `background:radial-gradient(70% 60% at 12% 0%,${c},transparent 72%),` +
+    `radial-gradient(45% 45% at 92% 6%,${c},transparent 70%)}`
+  );
+}
+
+/** Text and background as they look under the glow at its strongest. */
+function underGlow(rgb, g) {
+  return g.blend === 'multiply'
+    ? rgb.map((x, i) => x * g.rgb[i])
+    : rgb.map((x, i) => 1 - (1 - x) * (1 - g.rgb[i]));
+}
+
+/* ------------------------------------------------------- custom (brand) schemes */
+
+const CUSTOM_ID = /^custom-([0-9a-f]{6})-([ld])-([a-z]+)-([a-z]+)$/;
+
+const lchHex = (L, C, H) => formatColor(oklchToRgb(L, C, H), 1);
+
+/**
+ * Builds a scheme from one brand colour. Background and text are tinted with
+ * its hue; the accent keeps the brand hue and is darkened (light) or lightened
+ * (dark) only as far as needed for 4.5:1 on the background.
+ */
+export function makeScheme({
+  accent,
+  mode = 'light',
+  fonts = 'swiss',
+  surface = 'soft',
+  name = 'Your brand',
+}) {
+  const c = parseColor(accent);
+  if (!c) return null;
+  const hex6 = formatColor(c.rgb, 1).slice(1);
+  // 'none' keeps the design's own fonts / shapes.
+  if (fonts !== 'none' && !FONT_PAIRS.some((p) => p.id === fonts))
+    fonts = 'swiss';
+  if (surface !== 'none' && !SURFACES.some((x) => x.id === surface))
+    surface = 'soft';
+  const { L, C, H } = c.lch;
+  const dark = mode === 'dark';
+  const bg = dark
+    ? lchHex(0.18, Math.min(0.025, C * 0.15), H)
+    : lchHex(0.975, Math.min(0.012, C * 0.1), H);
+  const ink = dark
+    ? lchHex(0.95, Math.min(0.012, C * 0.06), H)
+    : lchHex(0.22, Math.min(0.025, C * 0.15), H);
+  let l = L,
+    acc = formatColor(c.rgb, 1);
+  for (let i = 0; i < 80 && contrast(acc, bg) < 4.5; i++) {
+    l = clamp(l + (dark ? 0.01 : -0.01), 0, 1);
+    acc = lchHex(l, C, H);
+  }
+  return {
+    id: `custom-${hex6}-${dark ? 'd' : 'l'}-${fonts}-${surface}`,
+    name,
+    mode: dark ? 'dark' : 'light',
+    bg,
+    ink,
+    accent: acc,
+    brand: '#' + hex6,
+    fonts: fonts === 'none' ? undefined : fonts,
+    surface: surface === 'none' ? undefined : surface,
+    custom: true,
+  };
+}
+
+/** A scheme by id: one of COLOR_SCHEMES or a custom-… id made by makeScheme(). */
+export function schemeFromId(id) {
+  if (typeof id !== 'string') return null;
+  const builtIn = COLOR_SCHEMES.find((s) => s.id === id);
+  if (builtIn) return builtIn;
+  const m = CUSTOM_ID.exec(id);
+  if (!m) return null;
+  if (m[3] !== 'none' && !FONT_PAIRS.some((p) => p.id === m[3])) return null;
+  if (m[4] !== 'none' && !SURFACES.some((x) => x.id === m[4])) return null;
+  const s = makeScheme({
+    accent: '#' + m[1],
+    mode: m[2] === 'd' ? 'dark' : 'light',
+    fonts: m[3],
+    surface: m[4],
+  });
+  return s && s.id === id ? s : null;
+}
+
+/** The design's main accent colour as hex (a starting point for a brand theme), or null. */
+export function designAccent(analysis) {
+  const k = analysis?.families?.[0]?.key;
+  return k ? lchHex(k.L, k.C, k.H) : null;
+}
+
+/** True for ids recolorHtml() can rebuild: use this to validate saved recipes. */
+export const isSchemeId = (id) => Boolean(schemeFromId(id));
+
+/* ---------------------------------------------------------- project theme hint */
+
+const HINT_RE = /\n\n\[Project theme\][\s\S]*?\[\/Project theme\]/g;
+
+/**
+ * Appends the project's theme to a design prompt so new AI versions are
+ * generated in it (the engine then applies it exactly). stripThemeHint()
+ * removes it again for display.
+ */
+export function withThemeHint(
+  prompt,
+  scheme,
+  { fonts = false, surfaces = false } = {}
+) {
+  if (!scheme) return prompt;
+  const pair = fonts ? fontPairOf(scheme) : null;
+  const sf = surfaces ? surfaceOf(scheme) : null;
+  const parts = [
+    `page background ${scheme.bg}`,
+    `main text ${scheme.ink}`,
+    `accent ${scheme.accent}`,
+    `${scheme.mode} mode`,
+  ];
+  if (pair)
+    parts.push(
+      `heading font-family: ${pair.heading}`,
+      `body font-family: ${pair.body}`
+    );
+  if (sf)
+    parts.push(
+      `corner radius ${sf.radius.join('/')}px (small/medium/large)`,
+      `${sf.shadow} shadows`
+    );
+  if (sf?.glow) parts.push('a subtle accent glow at the top');
+  return (
+    stripThemeHint(prompt) +
+    `\n\n[Project theme] Keep using this project's theme unless I ask to change it: ${parts.join('; ')}. [/Project theme]`
+  );
+}
+
+export function stripThemeHint(prompt) {
+  return prompt.replace(HINT_RE, '');
+}
+
 /* --------------------------------------------------------------- analysis */
 
 function makeResolver(vars) {
@@ -833,9 +1250,9 @@ const TINT_C = 0.012; // between this and ACCENT_C, near an accent hue = a tint 
 
 /** Reads a design and describes its colour structure. Run once per design. */
 export function analyzeDesign(html) {
-  if (/data-unfold-scheme-(?:fixes|fonts)/.test(html)) {
+  if (/data-unfold-scheme-(?:fixes|fonts|surface)/.test(html)) {
     html = html.replace(MARKUP, (tag, opening) =>
-      isRepairStyle(opening) || isFontsStyle(opening) ? '' : tag
+      isEngineStyle(opening) ? '' : tag
     );
   }
   const seen = new Map(); // key -> { lch, a, count, props:Set }
@@ -992,6 +1409,7 @@ export function analyzeDesign(html) {
     textVars,
     fonts,
     fontVars,
+    radii: designRadii(css + ';' + inlineCss),
   };
 }
 
@@ -1151,11 +1569,20 @@ export function recolorHtml(
   html,
   scheme,
   analysis = analyzeDesign(html),
-  { fixesCss = '', fonts = false } = {}
+  { fixesCss = '', fonts = false, surfaces = false } = {}
 ) {
-  let source = /data-unfold-scheme-(?:fixes|fonts)|theme-color/i.test(html)
+  // A colour-only theme keeps earlier fonts and shapes; an earlier glow is
+  // re-made in the new colours (it blends differently on light and dark pages).
+  const hadGlow = /<style\s+data-unfold-scheme-surface>/i.test(html);
+  let source = /data-unfold-scheme-(?:fixes|fonts|surface)|theme-color/i.test(
+    html
+  )
     ? html.replace(MARKUP, (tag, opening) => {
-        if (isRepairStyle(opening) || (fonts && isFontsStyle(opening)))
+        if (
+          isRepairStyle(opening) ||
+          isSurfaceStyle(opening) ||
+          (fonts && isFontsStyle(opening))
+        )
           return '';
         if (/^<meta\s+name=["']theme-color["']\s+content=["']/i.test(tag)) {
           return tag.replace(
@@ -1168,11 +1595,15 @@ export function recolorHtml(
     : html;
   const pair = fonts ? fontPairOf(scheme) : null;
   if (pair) source = mapHtmlFonts(source, createRefont(analysis, pair));
-  const out = mapHtmlColors(source, createRecolor(analysis, scheme));
+  let out = mapHtmlColors(source, createRecolor(analysis, scheme));
+  const sf = surfaces ? surfaceOf(scheme) : null;
+  if (sf) out = mapHtmlSurfaces(out, createResurface(analysis, scheme));
   const base = pair ? fontBaseCss(pair) : '';
+  const glow = (sf ? sf.glow : hadGlow) ? surfaceBaseCss(scheme) : '';
   // Font base first, repairs last so they win.
   const tag =
     (base ? `<style data-unfold-scheme-fonts>${base}</style>` : '') +
+    (glow ? `<style data-unfold-scheme-surface>${glow}</style>` : '') +
     (fixesCss ? `<style data-unfold-scheme-fixes>${fixesCss}</style>` : '');
   if (!tag) return out;
   for (const match of out.matchAll(MARKUP)) {
@@ -1273,17 +1704,21 @@ export function previewOnDocument(
   doc,
   scheme,
   analysis,
-  { repair = true, fonts = false } = {}
+  { repair = true, fonts = false, surfaces = false } = {}
 ) {
   const fn = createRecolor(analysis, scheme);
   const pair = fonts ? fontPairOf(scheme) : null;
   const refont = pair ? createRefont(analysis, pair) : null;
-  const restyle = (css, inline, selector) =>
-    mapCssColors(
+  const sf = surfaces ? surfaceOf(scheme) : null;
+  const resurface = sf ? createResurface(analysis, scheme) : null;
+  const restyle = (css, inline, selector) => {
+    const out = mapCssColors(
       refont ? mapCssFonts(css, refont, inline, selector) : css,
       fn,
       inline
     );
+    return resurface ? mapCssSurfaces(out, resurface) : out;
+  };
   const undo = [];
   const win = doc.defaultView;
   const freeze = doc.createElement('style');
@@ -1303,8 +1738,8 @@ export function previewOnDocument(
   doc
     .querySelectorAll(
       pair
-        ? 'style[data-unfold-scheme-fixes],style[data-unfold-scheme-fonts]'
-        : 'style[data-unfold-scheme-fixes]'
+        ? 'style[data-unfold-scheme-fixes],style[data-unfold-scheme-fonts],style[data-unfold-scheme-surface]'
+        : 'style[data-unfold-scheme-fixes],style[data-unfold-scheme-surface]'
     )
     .forEach((el) => {
       const m = el.getAttribute('media');
@@ -1315,7 +1750,7 @@ export function previewOnDocument(
     });
   doc
     .querySelectorAll(
-      'style:not([data-unfold-scheme-fixes]):not([data-unfold-scheme-fonts]):not([data-unfold-transition])'
+      'style:not([data-unfold-scheme-fixes]):not([data-unfold-scheme-fonts]):not([data-unfold-scheme-surface]):not([data-unfold-transition])'
     )
     .forEach((el) => {
       if (el === freeze) return;
@@ -1363,6 +1798,19 @@ export function previewOnDocument(
     doc.head.appendChild(st);
     undo.push(() => st.remove());
   }
+  const hadGlow = Boolean(
+    doc.querySelector('style[data-unfold-scheme-surface]')
+  );
+  const glow = (sf ? sf.glow : hadGlow) ? glowOf(scheme) : null;
+  if (glow) {
+    const st = doc.createElement('style');
+    st.setAttribute('data-unfold-scheme-surface', '');
+    st.textContent = surfaceBaseCss(scheme);
+    doc.head.appendChild(st);
+    undo.push(() => st.remove());
+  }
+  // Contrast is judged under the glow at its strongest, so text stays readable anywhere on the page.
+  const seen = glow ? (rgb) => underGlow(rgb, glow) : (rgb) => rgb;
   let fixesCss = '';
   if (repair && win) {
     const bgRgb = parseColor(scheme.bg).rgb,
@@ -1373,7 +1821,8 @@ export function previewOnDocument(
       const p = textPair(el, win);
       if (!p) continue;
       const target = Math.min(before, 4.5);
-      if (p.c >= target) continue;
+      const pbg = seen(p.bg);
+      if (cRatio(seen(p.fg), pbg) >= target) continue;
       const { L, C, H } = rgbToOklch(...p.fg);
       const up = luminance(p.bg) < 0.18; // dark background: go lighter
       let best = null;
@@ -1384,10 +1833,7 @@ export function previewOnDocument(
           H
         );
         if (
-          cRatio(
-            rgb.map((v) => Math.round(v * 255) / 255),
-            p.bg
-          ) >= target
+          cRatio(seen(rgb.map((v) => Math.round(v * 255) / 255)), pbg) >= target
         ) {
           best = rgb;
           break;
@@ -1395,7 +1841,7 @@ export function previewOnDocument(
       }
       if (!best)
         best = [bgRgb, inkRgb, [0, 0, 0], [1, 1, 1]].sort(
-          (a, b) => cRatio(b, p.bg) - cRatio(a, p.bg)
+          (a, b) => cRatio(seen(b), pbg) - cRatio(seen(a), pbg)
         )[0];
       rules.push(`${cssPath(el)}{color:${formatColor(best, 1)}!important}`);
     }
@@ -1544,7 +1990,8 @@ export function suggestSchemes(
   const farFromPicks = (s, min = 60) =>
     picks.every((p) => hueDist(hueOf(p), hueOf(s)) >= min);
   const sameMode = (s) => s.mode === analysis.mode;
-  const fontNew = (s) => picks.every((p) => p.fonts !== s.fonts);
+  const fontNew = (s) =>
+    picks.every((p) => p.fonts !== s.fonts && p.surface !== s.surface);
   // Each pick tries its rules strictest first, then relaxes, so we always get `count`.
   const take = (...tests) => {
     for (const test of [...tests, () => true]) {

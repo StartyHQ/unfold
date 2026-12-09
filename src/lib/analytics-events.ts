@@ -2,8 +2,18 @@
 export const appEvents = {
   design_scheme_applied: {
     from: 'server',
-    about: 'A member saved a colour scheme as a design version',
-    props: {} as { scheme: string },
+    about: 'A theme was saved as a design version',
+    props: {} as { scheme: string; fonts: boolean; surfaces: boolean },
+  },
+  design_project_theme_changed: {
+    from: 'server',
+    about: 'A member changed whether new versions use a project theme',
+    props: {} as { enabled: boolean },
+  },
+  design_default_theme_changed: {
+    from: 'server',
+    about: 'A member changed whether new projects start with a theme',
+    props: {} as { enabled: boolean },
   },
   design_share_enabled: {
     from: 'server',

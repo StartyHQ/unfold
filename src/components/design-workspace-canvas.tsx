@@ -398,7 +398,7 @@ export function DesignWorkspaceCanvas({
   viewportHeight: number;
   frameLabel: string;
   frameTools: ReactNode;
-  frameSchemes?: ReactNode;
+  frameSchemes?: (selected: boolean) => ReactNode;
   frameContext: (handle: ReactElement) => ReactNode;
   pending: boolean;
   reveal: boolean;
@@ -874,9 +874,11 @@ export function DesignWorkspaceCanvas({
                 <div className="sight-frame-actions pointer-events-auto absolute top-full left-1/2 z-20 mt-2 w-max -translate-x-1/2">
                   {frameTools}
                 </div>
-                {frameTools && frameSchemes}
               </>
             ) : null}
+            {frameSchemes?.(
+              Boolean(frameTools && sheetSelected && objectSelected)
+            )}
           </div>
           {items.map((item) => (
             <ImageTile
