@@ -223,7 +223,11 @@ export function staticDesignDocument(
       if (node.hasAttribute('data-unfold-scheme-fixes')) {
         safe.setAttribute('data-unfold-scheme-fixes', '');
         repairs.push(safe.outerHTML);
-      } else styles.push(safe.outerHTML);
+      } else {
+        if (node.hasAttribute('data-unfold-scheme-fonts'))
+          safe.setAttribute('data-unfold-scheme-fonts', '');
+        styles.push(safe.outerHTML);
+      }
       return;
     }
     if (discard.has(tag)) return;

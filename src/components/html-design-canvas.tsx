@@ -171,18 +171,17 @@ export function HtmlDesignCanvas({
   }));
   const applyScheme =
     workbench && chosen && latest && !writing && !pending && schemes.data
-      ? async (scheme: string, fixesCss: string) => {
+      ? async (scheme: string, fixesCss: string, fonts: boolean) => {
           const parsed = designSchemeInput.safeParse({
             chat: chatId,
             base: chosen.id,
             latest: latest.id,
             scheme,
             fixesCss,
+            fonts,
           });
           if (!parsed.success)
-            throw new PublicError(
-              'Could not save the colour scheme. Try again.'
-            );
+            throw new PublicError('Could not save the theme. Try again.');
           const saved = await saveDesignScheme({ data: parsed.data });
           await client.cancelQueries({ queryKey: query.queryKey });
           const id = `scheme-${saved.id}`;
@@ -244,7 +243,7 @@ export function HtmlDesignCanvas({
         className="flex items-center gap-2 text-xs text-muted-foreground"
         role="status"
       >
-        Couldn’t load saved colour schemes.
+        Couldn’t load saved themes.
         <Button
           size="sm"
           variant="ghost"
@@ -431,7 +430,11 @@ function HtmlPreview({
 }: {
   source: string;
   versionId: string;
-  applyScheme?: (scheme: string, fixesCss: string) => Promise<() => void>;
+  applyScheme?: (
+    scheme: string,
+    fixesCss: string,
+    fonts: boolean
+  ) => Promise<() => void>;
   initialViewport: Viewport;
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];

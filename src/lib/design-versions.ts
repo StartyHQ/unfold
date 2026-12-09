@@ -15,6 +15,7 @@ export type SchemeRevision = {
   base: string;
   scheme: string;
   fixesCss: string;
+  fonts?: boolean;
 };
 
 type DesignMessage = {
@@ -98,9 +99,10 @@ export function designVersions(
         ...base,
         anchor,
         id: `scheme-${recipe.id}`,
-        label: `Colour scheme: ${scheme.name}`,
+        label: `Theme: ${scheme.name}${recipe.fonts ? ' + fonts' : ''}`,
         html: recolorHtml(base.html, scheme, undefined, {
           fixesCss: recipe.fixesCss,
+          fonts: recipe.fonts ?? false,
         }),
       });
     }

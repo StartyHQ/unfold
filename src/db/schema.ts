@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   index,
   jsonb,
@@ -90,6 +91,7 @@ export const designSchemeVersions = pgTable(
     base: text().notNull(),
     scheme: text().notNull(),
     fixesCss: text().notNull(),
+    fonts: boolean().notNull().default(false),
   },
   (version) => [index().on(version.userId, version.chatId, version.id)]
 );

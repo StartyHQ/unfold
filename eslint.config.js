@@ -12,6 +12,7 @@ export default defineConfig([
     'dist/',
     '.tanstack/',
     '.wrangler/',
+    '.agent/uploads/', // Source references can contain unmodified example code.
     'src/routeTree.gen.ts',
     'worker-configuration.d.ts',
   ]),

@@ -96,6 +96,16 @@
   letter-spacing: 0;
   color: var(--s-muted);
 }
+.unfold-scheme__aa {
+  font-family: var(--s-heading, var(--unfold-heading)), system-ui, sans-serif;
+}
+.unfold-scheme__aa small {
+  font-family: var(--s-body, var(--font-sans));
+}
+.unfold-schemes__toggle[aria-pressed='true'] {
+  background: color-mix(in oklab, var(--primary) 14%, var(--background));
+  border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+}
 .unfold-scheme__lines {
   display: grid;
   gap: 5px;
@@ -200,7 +210,7 @@
   }
 }
 
-@container (max-width: 260px) {
+@container (max-width: 320px) {
   .unfold-schemes__head {
     flex-wrap: wrap;
   }

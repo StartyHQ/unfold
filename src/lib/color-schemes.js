@@ -6,6 +6,13 @@
  * its role (background, text, surface, border, accent, accent tint) and maps
  * it onto a scheme while keeping the design's light/dark structure.
  *
+ * v2 adds font pairs (heading + body) and an animated, Gamma-style wipe.
+ * Both are opt-in: recolorHtml/previewOnDocument only touch fonts when called
+ * with { fonts: true }, so saved colour-only versions render exactly as before.
+ * Generated designs can't load web fonts (their CSP has no font-src), so the
+ * pairs are system font stacks that look right on macOS/iOS, Windows, Android
+ * and Linux.
+ *
  * No dependencies. Works on an HTML string (to save a new version) and on a
  * live iframe document (for instant hover previews).
  */
@@ -22,6 +29,7 @@ export const COLOR_SCHEMES = [
     bg: '#f6f4ef',
     ink: '#1f1d1a',
     accent: '#b23c0a',
+    fonts: 'editorial',
   },
   {
     id: 'meadow',
@@ -30,6 +38,7 @@ export const COLOR_SCHEMES = [
     bg: '#f2f6f0',
     ink: '#16211a',
     accent: '#2d6a3a',
+    fonts: 'friendly',
   },
   {
     id: 'lagoon',
@@ -38,6 +47,7 @@ export const COLOR_SCHEMES = [
     bg: '#eff5f7',
     ink: '#0f1f2a',
     accent: '#0b6683',
+    fonts: 'humanist',
   },
   {
     id: 'orchid',
@@ -46,6 +56,7 @@ export const COLOR_SCHEMES = [
     bg: '#fbf5f8',
     ink: '#22121c',
     accent: '#8a1b4b',
+    fonts: 'fashion',
   },
   {
     id: 'sunbeam',
@@ -54,6 +65,7 @@ export const COLOR_SCHEMES = [
     bg: '#fdf8ea',
     ink: '#2a1f0d',
     accent: '#8a5200',
+    fonts: 'bookish',
   },
   {
     id: 'cobalt',
@@ -62,6 +74,7 @@ export const COLOR_SCHEMES = [
     bg: '#f3f5fb',
     ink: '#111a33',
     accent: '#2443cf',
+    fonts: 'geometric',
   },
   // dark
   {
@@ -71,6 +84,7 @@ export const COLOR_SCHEMES = [
     bg: '#0d1220',
     ink: '#e8edf7',
     accent: '#7aa2ff',
+    fonts: 'technical',
   },
   {
     id: 'pine',
@@ -79,6 +93,7 @@ export const COLOR_SCHEMES = [
     bg: '#0e1913',
     ink: '#e5efe8',
     accent: '#7fd49b',
+    fonts: 'sturdy',
   },
   {
     id: 'ember',
@@ -87,6 +102,7 @@ export const COLOR_SCHEMES = [
     bg: '#1a1210',
     ink: '#f6ece6',
     accent: '#ff8a4c',
+    fonts: 'industrial',
   },
   {
     id: 'velvet',
@@ -95,6 +111,7 @@ export const COLOR_SCHEMES = [
     bg: '#1b1220',
     ink: '#f3e9f2',
     accent: '#f29bbb',
+    fonts: 'fashion',
   },
   {
     id: 'graphite',
@@ -103,6 +120,7 @@ export const COLOR_SCHEMES = [
     bg: '#141414',
     ink: '#f2f2f2',
     accent: '#e4f56b',
+    fonts: 'swiss',
   },
   {
     id: 'reef',
@@ -111,8 +129,106 @@ export const COLOR_SCHEMES = [
     bg: '#0a191e',
     ink: '#e1f2f4',
     accent: '#4fd1c5',
+    fonts: 'geometric',
   },
 ];
+
+/* ------------------------------------------------------------------ fonts */
+
+// System font stacks (after modernfontstacks.com, CC0). Each degrades to a
+// close local equivalent on every platform; nothing is downloaded.
+export const FONT_STACKS = {
+  system:
+    'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  neoGrotesque:
+    'Inter, Roboto, "Helvetica Neue", "Arial Nova", "Nimbus Sans", Arial, sans-serif',
+  humanist:
+    'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro, sans-serif',
+  geometric:
+    'Avenir, "Avenir Next", Montserrat, Corbel, "URW Gothic", source-sans-pro, sans-serif',
+  rounded:
+    'ui-rounded, "Hiragino Maru Gothic ProN", Quicksand, Comfortaa, Manjari, "Arial Rounded MT", "Arial Rounded MT Bold", Calibri, source-sans-pro, sans-serif',
+  industrial:
+    'Bahnschrift, "DIN Alternate", "Franklin Gothic Medium", "Nimbus Sans Narrow", sans-serif-condensed, sans-serif',
+  oldStyle:
+    '"Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, serif',
+  transitional: 'Charter, "Bitstream Charter", "Sitka Text", Cambria, serif',
+  didone:
+    'Didot, "Bodoni MT", "Noto Serif Display", "URW Palladio L", P052, Sylfaen, serif',
+  slab: 'Rockwell, "Rockwell Nova", "Roboto Slab", "DejaVu Serif", "Sitka Small", serif',
+  mono: 'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace',
+};
+
+/** Heading + body pairings. A scheme names one with `fonts`. */
+export const FONT_PAIRS = [
+  {
+    id: 'editorial',
+    name: 'Editorial',
+    heading: FONT_STACKS.oldStyle,
+    body: FONT_STACKS.system,
+  },
+  {
+    id: 'bookish',
+    name: 'Bookish',
+    heading: FONT_STACKS.transitional,
+    body: FONT_STACKS.transitional,
+  },
+  {
+    id: 'fashion',
+    name: 'Fashion',
+    heading: FONT_STACKS.didone,
+    body: FONT_STACKS.neoGrotesque,
+  },
+  {
+    id: 'swiss',
+    name: 'Swiss',
+    heading: FONT_STACKS.neoGrotesque,
+    body: FONT_STACKS.neoGrotesque,
+  },
+  {
+    id: 'humanist',
+    name: 'Humanist',
+    heading: FONT_STACKS.humanist,
+    body: FONT_STACKS.humanist,
+  },
+  {
+    id: 'geometric',
+    name: 'Geometric',
+    heading: FONT_STACKS.geometric,
+    body: FONT_STACKS.humanist,
+  },
+  {
+    id: 'friendly',
+    name: 'Friendly',
+    heading: FONT_STACKS.rounded,
+    body: FONT_STACKS.system,
+  },
+  {
+    id: 'industrial',
+    name: 'Industrial',
+    heading: FONT_STACKS.industrial,
+    body: FONT_STACKS.system,
+  },
+  {
+    id: 'sturdy',
+    name: 'Sturdy',
+    heading: FONT_STACKS.slab,
+    body: FONT_STACKS.humanist,
+  },
+  {
+    id: 'technical',
+    name: 'Technical',
+    heading: FONT_STACKS.mono,
+    body: FONT_STACKS.system,
+  },
+];
+
+/** The font pair for a scheme (by id, or an inline { heading, body } object), or null. */
+export function fontPairOf(scheme) {
+  if (!scheme || !scheme.fonts) return null;
+  if (typeof scheme.fonts === 'object') return scheme.fonts;
+  return FONT_PAIRS.find((p) => p.id === scheme.fonts) || null;
+}
 
 /* ------------------------------------------------------------ colour math */
 
@@ -398,8 +514,13 @@ const ATTRIBUTE =
   /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 const SVG_TAG =
   /^<(?:svg|path|circle|rect|ellipse|line|polyline|polygon|g|text|tspan|stop|use|symbol|feFlood|feDiffuseLighting|feSpecularLighting)\b/i;
+// Engine-owned <style> blocks. Repairs are always replaced; the font-pair base
+// rule only when a new pair is applied, so a colour-only theme keeps the fonts
+// an earlier theme gave the design.
 const isRepairStyle = (opening) =>
   opening && /^<style\s+data-unfold-scheme-fixes>/i.test(opening);
+const isFontsStyle = (opening) =>
+  opening && /^<style\s+data-unfold-scheme-fonts>/i.test(opening);
 
 export function designRootTags(html) {
   const roots = {};
@@ -462,6 +583,229 @@ export function mapHtmlColors(html, fn) {
   });
 }
 
+/* ------------------------------------------------- walking a design's fonts */
+
+const GENERIC_FONT =
+  /\b(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z]+|-apple-system)\b/i;
+const MONO_FONT = /monospace|\bmono\b|courier|consolas|menlo|monaco|code\b/i;
+const HEADING_TAG = /(^|[\s>+~,(])h[1-3](?![\w-])/i;
+const HEADING_SEL =
+  /(^|[\s>+~,(])h[1-3](?![\w-])|\.[\w-]*(title|heading|headline|display)(?![\w-])/i;
+const fontKey = (v) =>
+  (v.split(',')[0] || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .toLowerCase();
+
+/** Splits `font:` shorthand into [everything before the family, family] or null. */
+function splitFontShorthand(value) {
+  const v = value.trim();
+  if (
+    !v ||
+    /^(inherit|initial|unset|revert|caption|icon|menu|message-box|small-caption|status-bar)$/i.test(
+      v
+    )
+  )
+    return null;
+  const toks = [];
+  let cur = '',
+    depth = 0,
+    q = null;
+  for (const ch of v) {
+    if (q) {
+      cur += ch;
+      if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+      continue;
+    }
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (/\s/.test(ch) && depth === 0) {
+      if (cur) toks.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) toks.push(cur);
+  const SIZE =
+    /^([\d.]+(px|rem|em|%|pt|pc|vw|vh|vmin|vmax|ch|ex|cap|lh|q|cm|mm|in)|xx?-small|small|medium|large|xx?-large|xxx-large|smaller|larger|(clamp|calc|min|max|var)\(.*\))(\/.*)?$/i;
+  let i = toks.findIndex((t) => SIZE.test(t));
+  if (i < 0) return null;
+  if (!toks[i].includes('/') && toks[i + 1] === '/')
+    i += 2; // 16px / 1.4
+  else if (!toks[i].includes('/') && /^\//.test(toks[i + 1] || '')) i += 1; // 16px /1.4
+  const family = toks.slice(i + 1).join(' ');
+  if (!family) return null;
+  return [toks.slice(0, i + 1).join(' ') + ' ', family];
+}
+
+/**
+ * Builds refont(prop, value, selector) => new value or null, for one design and
+ * one font pair. Headings (h1-h3, *title/*heading/*display classes, or anything
+ * using the design's own heading family) get the heading stack, monospace stays,
+ * everything else gets the body stack.
+ */
+export function createRefont(analysis, pair) {
+  const f = analysis.fonts || {};
+  const separateHeading = f.heading && f.body && f.heading !== f.body;
+  const resolve = makeResolver(analysis.fontVars || {});
+  const roleOf = (family, sel, prop) => {
+    const fam = resolve(family);
+    // A technical theme's heading stack is replaceable; an original code
+    // font isn't. The supplied stack is distinctive enough to recognize.
+    if (
+      MONO_FONT.test(fam) &&
+      fam.trim() !== FONT_STACKS.mono &&
+      !/serif|sans/i.test(fontKey(fam))
+    )
+      return null;
+    const key = fontKey(fam);
+    if (prop.startsWith('--')) {
+      if (/mono|code/i.test(prop)) return null;
+      if (
+        /head|display|title/i.test(prop) ||
+        (separateHeading && key === f.heading) ||
+        fam.trim() === FONT_STACKS.mono
+      )
+        return 'heading';
+      return 'body';
+    }
+    if (
+      (separateHeading && key === f.heading) ||
+      fam.trim() === FONT_STACKS.mono
+    )
+      return 'heading';
+    if (sel && HEADING_SEL.test(sel)) return 'heading';
+    return 'body';
+  };
+  return (prop, value, sel) => {
+    const p = prop.toLowerCase();
+    if (p === 'font-family') {
+      if (
+        /^\s*(inherit|initial|unset|revert)\s*$/i.test(value) ||
+        /^\s*var\(/.test(value)
+      )
+        return null;
+      const role = roleOf(value, sel, p);
+      return role ? ' ' + pair[role] : null;
+    }
+    if (p === 'font') {
+      const parts = splitFontShorthand(value);
+      if (!parts || /^\s*var\(/.test(parts[1])) return null;
+      const role = roleOf(parts[1], sel, p);
+      return role ? ' ' + parts[0].trimStart() + pair[role] : null;
+    }
+    if (
+      p.startsWith('--') &&
+      GENERIC_FONT.test(value) &&
+      !HAS_COLOR.test(value)
+    ) {
+      const role = roleOf(value, sel, p);
+      return role ? ' ' + pair[role] : null;
+    }
+    return null;
+  };
+}
+
+/** Rewrites font families in CSS text with refont() from createRefont(). */
+export function mapCssFonts(css, refont, inline = false, inlineSelector = '') {
+  const protectedValues = [];
+  const masked = maskCss(css, protectedValues);
+  const decls = (body, sel) =>
+    body.replace(DECL_RE, (whole, prop, value) => {
+      if (!/^(font|font-family|--[\w-]+)$/i.test(prop)) return whole;
+      const original = restore(value, protectedValues);
+      if (/\/\*|url\(/i.test(original)) return whole;
+      const priority = /\s*!important\s*$/i.exec(original)?.[0] ?? '';
+      const nv = refont(
+        prop,
+        original.slice(0, original.length - priority.length),
+        sel
+      );
+      return nv == null
+        ? whole
+        : whole.slice(0, -value.length) +
+            maskCss(nv + priority, protectedValues);
+    });
+  const out = inline
+    ? decls(masked, inlineSelector)
+    : masked.replace(
+        /([^{}]*)\{([^{}]*)\}/g,
+        (_, sel, body) =>
+          sel + '{' + decls(body, restore(sel, protectedValues).trim()) + '}'
+      );
+  return restore(out, protectedValues);
+}
+
+function fontSelector(tag, classes = '') {
+  return `${tag}${classes
+    .trim()
+    .split(/\s+/)
+    .map((name) => (name ? '.' + name : ''))
+    .join('')}`;
+}
+
+/** Rewrites font families in an HTML string: <style> blocks and style="" attributes. */
+export function mapHtmlFonts(html, refont) {
+  return html.replace(MARKUP, (tag, opening, type, content, ending) => {
+    if (opening)
+      return type.toLowerCase() === 'style' &&
+        !isRepairStyle(opening) &&
+        !isFontsStyle(opening)
+        ? opening + mapCssFonts(content, refont) + ending
+        : tag;
+    if (tag.startsWith('<!') || tag.startsWith('</')) return tag;
+    const elementName = /^<([\w-]+)/.exec(tag)?.[1] ?? '';
+    let classes = '';
+    tag.replace(ATTRIBUTE, (whole, attr, double, single, bare) => {
+      if (attr.toLowerCase() === 'class')
+        classes = decode(double ?? single ?? bare ?? '');
+      return whole;
+    });
+    return tag.replace(ATTRIBUTE, (whole, name, double, single, bare) => {
+      if (name.toLowerCase() !== 'style') return whole;
+      const value = double ?? single ?? bare;
+      if (value == null) return whole;
+      const decoded = decode(value);
+      const next = mapCssFonts(
+        decoded,
+        refont,
+        true,
+        fontSelector(elementName, classes)
+      );
+      if (next === decoded) return whole;
+      const quote = single != null ? "'" : '"';
+      const encoded = next
+        .replace(/&/g, '&amp;')
+        .replace(
+          quote === '"' ? /"/g : /'/g,
+          quote === '"' ? '&quot;' : '&#39;'
+        );
+      const equal = whole.indexOf('=');
+      return (
+        whole.slice(0, equal + 1) +
+        (whole.slice(equal + 1).match(/^\s*/)?.[0] ?? '') +
+        quote +
+        encoded +
+        quote
+      );
+    });
+  });
+}
+
+/** Extra CSS a font pair needs: headings that only inherited the body font get the heading stack. */
+function fontBaseCss(pair) {
+  const headings = ['title', 'heading', 'headline', 'display']
+    .flatMap((name) => [`[class$="${name}"]`, `[class*="${name} "]`])
+    .join(',');
+  return `:where(body,button,input,select,textarea){font-family:${pair.body}}:where(h1,h2,h3,${headings}){font-family:${pair.heading}}`;
+}
+
 /* --------------------------------------------------------------- analysis */
 
 function makeResolver(vars) {
@@ -489,9 +833,9 @@ const TINT_C = 0.012; // between this and ACCENT_C, near an accent hue = a tint 
 
 /** Reads a design and describes its colour structure. Run once per design. */
 export function analyzeDesign(html) {
-  if (html.includes('data-unfold-scheme-fixes')) {
+  if (/data-unfold-scheme-(?:fixes|fonts)/.test(html)) {
     html = html.replace(MARKUP, (tag, opening) =>
-      isRepairStyle(opening) ? '' : tag
+      isRepairStyle(opening) || isFontsStyle(opening) ? '' : tag
     );
   }
   const seen = new Map(); // key -> { lch, a, count, props:Set }
@@ -598,6 +942,46 @@ export function analyzeDesign(html) {
     if (f) f.members.push(e);
     else families.push({ H: e.lch.H, key: e.lch, members: [e] });
   }
+  // Fonts: body family and, if different, heading family. Read from unmasked
+  // CSS, because maskCss() hides quoted family names.
+  const rawCss = markup
+    .filter(
+      (m) =>
+        m[2]?.toLowerCase() === 'style' &&
+        !isRepairStyle(m[1]) &&
+        !isFontsStyle(m[1])
+    )
+    .map((m) => m[3])
+    .join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const fontVars = Object.create(null);
+  for (const v of rawCss.matchAll(DECL_RE))
+    if (v[1].startsWith('--') && !(v[1] in fontVars))
+      fontVars[v[1]] = v[2].trim();
+  const resolveFont = makeResolver(fontVars);
+  const famOf = (body) => {
+    for (const v of body.matchAll(DECL_RE)) {
+      if (/^font-family$/i.test(v[1])) return fontKey(resolveFont(v[2]));
+      if (/^font$/i.test(v[1])) {
+        const sp = splitFontShorthand(resolveFont(v[2]));
+        if (sp) return fontKey(sp[1]);
+      }
+    }
+    return null;
+  };
+  let bodyFont = null,
+    headingFont = null;
+  for (const m of rawCss.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const sel = m[1].trim(),
+      fam = famOf(m[2]);
+    if (!fam) continue;
+    if (!bodyFont && /(^|[\s,])(html|body|:root)(?![\w-])/i.test(sel))
+      bodyFont = fam;
+    if (!headingFont && HEADING_TAG.test(sel)) headingFont = fam;
+  }
+  if (!bodyFont) bodyFont = famOf(rootCss.join(';'));
+  const fonts = { body: bodyFont, heading: headingFont || bodyFont };
+
   return {
     bg,
     ink,
@@ -606,6 +990,8 @@ export function analyzeDesign(html) {
     colors: all.length,
     vars,
     textVars,
+    fonts,
+    fontVars,
   };
 }
 
@@ -765,11 +1151,12 @@ export function recolorHtml(
   html,
   scheme,
   analysis = analyzeDesign(html),
-  { fixesCss = '' } = {}
+  { fixesCss = '', fonts = false } = {}
 ) {
-  const source = /data-unfold-scheme-fixes|theme-color/i.test(html)
+  let source = /data-unfold-scheme-(?:fixes|fonts)|theme-color/i.test(html)
     ? html.replace(MARKUP, (tag, opening) => {
-        if (isRepairStyle(opening)) return '';
+        if (isRepairStyle(opening) || (fonts && isFontsStyle(opening)))
+          return '';
         if (/^<meta\s+name=["']theme-color["']\s+content=["']/i.test(tag)) {
           return tag.replace(
             /(\scontent=["'])([^"']*)/i,
@@ -779,9 +1166,15 @@ export function recolorHtml(
         return tag;
       })
     : html;
+  const pair = fonts ? fontPairOf(scheme) : null;
+  if (pair) source = mapHtmlFonts(source, createRefont(analysis, pair));
   const out = mapHtmlColors(source, createRecolor(analysis, scheme));
-  if (!fixesCss) return out;
-  const tag = `<style data-unfold-scheme-fixes>${fixesCss}</style>`;
+  const base = pair ? fontBaseCss(pair) : '';
+  // Font base first, repairs last so they win.
+  const tag =
+    (base ? `<style data-unfold-scheme-fonts>${base}</style>` : '') +
+    (fixesCss ? `<style data-unfold-scheme-fixes>${fixesCss}</style>` : '');
+  if (!tag) return out;
   for (const match of out.matchAll(MARKUP)) {
     if (/^<\/head\s*>$/i.test(match[0]))
       return out.slice(0, match.index) + tag + out.slice(match.index);
@@ -880,9 +1273,17 @@ export function previewOnDocument(
   doc,
   scheme,
   analysis,
-  { repair = true } = {}
+  { repair = true, fonts = false } = {}
 ) {
   const fn = createRecolor(analysis, scheme);
+  const pair = fonts ? fontPairOf(scheme) : null;
+  const refont = pair ? createRefont(analysis, pair) : null;
+  const restyle = (css, inline, selector) =>
+    mapCssColors(
+      refont ? mapCssFonts(css, refont, inline, selector) : css,
+      fn,
+      inline
+    );
   const undo = [];
   const win = doc.defaultView;
   const freeze = doc.createElement('style');
@@ -897,20 +1298,29 @@ export function previewOnDocument(
     }
     baseline.set(doc, base);
   }
-  // Repairs saved with an earlier scheme are dropped by recolorHtml(); switch them off here too.
-  doc.querySelectorAll('style[data-unfold-scheme-fixes]').forEach((el) => {
-    const m = el.getAttribute('media');
-    el.setAttribute('media', 'not all');
-    undo.push(() =>
-      m == null ? el.removeAttribute('media') : el.setAttribute('media', m)
-    );
-  });
+  // recolorHtml() drops repairs saved with an earlier scheme (and its font base
+  // rule when a new pair comes in); switch them off here too.
   doc
-    .querySelectorAll('style:not([data-unfold-scheme-fixes])')
+    .querySelectorAll(
+      pair
+        ? 'style[data-unfold-scheme-fixes],style[data-unfold-scheme-fonts]'
+        : 'style[data-unfold-scheme-fixes]'
+    )
+    .forEach((el) => {
+      const m = el.getAttribute('media');
+      el.setAttribute('media', 'not all');
+      undo.push(() =>
+        m == null ? el.removeAttribute('media') : el.setAttribute('media', m)
+      );
+    });
+  doc
+    .querySelectorAll(
+      'style:not([data-unfold-scheme-fixes]):not([data-unfold-scheme-fonts]):not([data-unfold-transition])'
+    )
     .forEach((el) => {
       if (el === freeze) return;
       const old = el.textContent;
-      const nv = mapCssColors(old, fn);
+      const nv = restyle(old, false);
       if (nv !== old) {
         el.textContent = nv;
         undo.push(() => {
@@ -920,7 +1330,11 @@ export function previewOnDocument(
     });
   doc.querySelectorAll('[style]').forEach((el) => {
     const old = el.getAttribute('style');
-    const nv = mapCssColors(old, fn, true);
+    const nv = restyle(
+      old,
+      true,
+      fontSelector(el.localName, el.getAttribute('class') ?? '')
+    );
     if (nv !== old) {
       el.setAttribute('style', nv);
       undo.push(() => el.setAttribute('style', old));
@@ -941,6 +1355,14 @@ export function previewOnDocument(
         }
       }
     });
+  const fontBase = pair ? fontBaseCss(pair) : '';
+  if (fontBase) {
+    const st = doc.createElement('style');
+    st.setAttribute('data-unfold-scheme-fonts', '');
+    st.textContent = fontBase;
+    doc.head.appendChild(st);
+    undo.push(() => st.remove());
+  }
   let fixesCss = '';
   if (repair && win) {
     const bgRgb = parseColor(scheme.bg).rgb,
@@ -997,6 +1419,81 @@ export function previewOnDocument(
   return revert;
 }
 
+/* ------------------------------------------------------ animated switching */
+
+// Gamma-style wipe: the new look sweeps in from the left over the old one.
+// Uses the View Transitions API inside the design's own document, so the old
+// state is a snapshot and nothing reloads. Falls back to an instant swap.
+const VT_CSS = `
+html.unfold-vt-wipe::view-transition-group(root){animation-duration:620ms}
+html.unfold-vt-wipe::view-transition-old(root){animation:none;mix-blend-mode:normal}
+html.unfold-vt-wipe::view-transition-new(root){animation:unfold-vt-wipe 620ms cubic-bezier(.65,0,.35,1) both;mix-blend-mode:normal}
+html.unfold-vt-fade::view-transition-group(root),html.unfold-vt-fade::view-transition-old(root),html.unfold-vt-fade::view-transition-new(root){animation-duration:180ms}
+@keyframes unfold-vt-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}`;
+const activeTransitions = new WeakMap();
+
+/**
+ * Runs update() (e.g. starting or reverting a preview) with an animated
+ * transition in the design's document. effect: 'wipe' (scheme in), 'fade'
+ * (back to the original) or 'none'. Resolves when the animation ends; update()
+ * runs a frame later than a direct call, after the old state is captured.
+ * Reduced motion, hidden pages and browsers without View Transitions get an
+ * instant swap.
+ */
+export function transitionDocument(doc, update, { effect = 'wipe' } = {}) {
+  const win = doc && doc.defaultView;
+  const motion = win?.matchMedia?.('(prefers-reduced-motion: reduce)');
+  activeTransitions.get(doc)?.skipTransition();
+  const root = doc?.documentElement;
+  root?.classList.remove('unfold-vt-wipe', 'unfold-vt-fade');
+  if (
+    !doc?.head ||
+    !root ||
+    effect === 'none' ||
+    motion?.matches ||
+    typeof doc.startViewTransition !== 'function' ||
+    doc.visibilityState === 'hidden'
+  ) {
+    update();
+    return Promise.resolve();
+  }
+  if (!doc.querySelector('style[data-unfold-transition]')) {
+    const st = doc.createElement('style');
+    st.setAttribute('data-unfold-transition', '');
+    st.textContent = VT_CSS;
+    doc.head.appendChild(st);
+  }
+  root.classList.add('unfold-vt-' + effect);
+  let vt;
+  try {
+    vt = doc.startViewTransition(update);
+  } catch {
+    root.classList.remove('unfold-vt-' + effect);
+    update();
+    return Promise.resolve();
+  }
+  activeTransitions.set(doc, vt);
+  const skipIfNeeded = () => {
+    if (motion?.matches || doc.visibilityState === 'hidden')
+      vt.skipTransition();
+  };
+  doc.addEventListener('visibilitychange', skipIfNeeded);
+  motion?.addEventListener?.('change', skipIfNeeded);
+  // A skipped transition rejects ready, but still runs its update callback.
+  void vt.ready.catch(() => {});
+  void vt.updateCallbackDone.catch(() => {});
+  return vt.finished
+    .catch(() => {})
+    .finally(() => {
+      doc.removeEventListener('visibilitychange', skipIfNeeded);
+      motion?.removeEventListener?.('change', skipIfNeeded);
+      if (activeTransitions.get(doc) === vt) {
+        activeTransitions.delete(doc);
+        root.classList.remove('unfold-vt-wipe', 'unfold-vt-fade');
+      }
+    });
+}
+
 /* ------------------------------------------------------------- suggestions */
 
 function hashString(s) {
@@ -1047,6 +1544,7 @@ export function suggestSchemes(
   const farFromPicks = (s, min = 60) =>
     picks.every((p) => hueDist(hueOf(p), hueOf(s)) >= min);
   const sameMode = (s) => s.mode === analysis.mode;
+  const fontNew = (s) => picks.every((p) => p.fonts !== s.fonts);
   // Each pick tries its rules strictest first, then relaxes, so we always get `count`.
   const take = (...tests) => {
     for (const test of [...tests, () => true]) {
@@ -1059,6 +1557,7 @@ export function suggestSchemes(
   };
   take((s) => sameMode(s) && fresh(s), sameMode);
   take(
+    (s) => !sameMode(s) && fresh(s) && farFromPicks(s) && fontNew(s),
     (s) => !sameMode(s) && fresh(s) && farFromPicks(s),
     (s) => !sameMode(s) && fresh(s) && farFromPicks(s, 30),
     (s) => !sameMode(s) && fresh(s),
@@ -1066,6 +1565,7 @@ export function suggestSchemes(
   );
   while (picks.length < Math.min(count, schemes.length)) {
     take(
+      (s) => fresh(s) && farFromPicks(s) && fontNew(s),
       (s) => fresh(s) && farFromPicks(s),
       (s) => fresh(s) && farFromPicks(s, 30),
       fresh,

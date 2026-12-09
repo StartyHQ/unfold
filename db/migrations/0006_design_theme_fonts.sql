@@ -1,0 +1,1 @@
+ALTER TABLE "design_scheme_versions" ADD COLUMN "fonts" boolean DEFAULT false NOT NULL;

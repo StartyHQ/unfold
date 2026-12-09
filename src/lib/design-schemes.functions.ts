@@ -35,6 +35,7 @@ export const designSchemeInput = z.object({
     .refine(
       (value) => !value || value.split('\n').every((line) => repair.test(line))
     ),
+  fonts: z.boolean().default(false),
 });
 
 export const getDesignSchemes = createServerFn({ method: 'GET' })
@@ -78,9 +79,9 @@ export const saveDesignScheme = createServerFn({ method: 'POST' })
       base: data.base,
       scheme: data.scheme,
       fixesCss: data.fixesCss,
+      fonts: data.fonts,
     });
-    if (!saved)
-      throw new PublicError('Could not save the colour scheme. Try again.');
+    if (!saved) throw new PublicError('Could not save the theme. Try again.');
     await trackServer(user.id, 'design_scheme_applied', {
       scheme: saved.scheme,
     });

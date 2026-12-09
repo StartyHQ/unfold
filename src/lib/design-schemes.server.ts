@@ -10,6 +10,7 @@ const projection = {
   base: table.base,
   scheme: table.scheme,
   fixesCss: table.fixesCss,
+  fonts: table.fonts,
 };
 
 function own(userId: string, chatId: string) {
