@@ -97,7 +97,7 @@ function BuildLink({
         buttonVariants({ size: 'xl' }),
         light
           ? 'bg-ul-white text-ul-navy hover:bg-ul-white/90'
-          : 'bg-ul-blue text-ul-white hover:bg-ul-blue-hover'
+          : 'bg-ul-blue text-ul-on-blue hover:bg-ul-blue-hover'
       )}
     >
       {label}
@@ -176,7 +176,7 @@ function LandingPage() {
 
   return (
     <div className="sl-landing ul-home" data-appearance={theme} id="top">
-      <a href="#main" className="sl-skip">
+      <a href="#main" className="sl-skip sr-only focus:not-sr-only">
         Skip to content
       </a>
       <header className="sl-nav" data-compact={compact}>

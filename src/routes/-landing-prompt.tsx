@@ -142,7 +142,7 @@ export function LandingPrompt({
               <Button
                 type="submit"
                 size="xl"
-                className="bg-ul-blue text-ul-white hover:bg-ul-blue-hover"
+                className="bg-ul-blue text-ul-on-blue hover:bg-ul-blue-hover"
                 loading={starting}
               >
                 Build your design <ArrowUpRight aria-hidden="true" />

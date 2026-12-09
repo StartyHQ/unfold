@@ -144,7 +144,7 @@ export function PricingCards({
           const ctaClass = cn(
             'w-full',
             id === 'pro'
-              ? 'bg-ul-blue text-ul-white hover:bg-ul-blue-hover'
+              ? 'bg-ul-blue text-ul-on-blue hover:bg-ul-blue-hover'
               : 'border-ul-control bg-transparent text-ul-ink hover:bg-ul-soft hover:text-ul-ink'
           );
           return (

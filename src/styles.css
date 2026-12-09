@@ -86,8 +86,9 @@
   --color-ul-navy: var(--ul-navy); /* Ink on white landing actions */
   --color-ul-blue-hover: var(
     --ul-blue-hover
-  ); /* Hover surface on royal blue landing actions */
+  ); /* Hover surface on ink and lime landing actions */
   --color-ul-blue: var(--ul-blue); /* Landing action surface */
+  --color-ul-on-blue: var(--ul-on-blue); /* Text on filled landing actions */
   --color-ul-ink: var(--ul-ink); /* Landing heading and control ink */
   --color-ul-card: var(--ul-card); /* Landing popovers and control surfaces */
   --color-ul-paper: var(--ul-paper); /* Landing background */
@@ -109,6 +110,30 @@
 }
 
 :root {
+  --unfold-action-light: #14161a; /* Ink buttons and the light logo mark */
+  --unfold-lime: #c9f04a; /* The user's Ink + Lime brand highlight and dark-mode action */
+  --unfold-on-lime: #10160a; /* Text on lime actions */
+  --unfold-olive: #477300; /* Links and focus indicators on light surfaces */
+  --unfold-action: light-dark(
+    var(--unfold-action-light),
+    var(--unfold-lime)
+  ); /* Filled buttons across Unfold */
+  --unfold-on-action: light-dark(
+    #fff,
+    var(--unfold-on-lime)
+  ); /* Text on filled buttons */
+  --unfold-link: light-dark(
+    var(--unfold-olive),
+    var(--unfold-lime)
+  ); /* Links and focus rings */
+  --unfold-highlight-soft: light-dark(#eef9cc, #222c12); /* Soft brand accent */
+  --unfold-fold: light-dark(
+    var(--unfold-lime),
+    #8fbf1c
+  ); /* Fold in the compact logo */
+  --unfold-boo-paper: #f4f8ea; /* Boo's illustrated body */
+  --unfold-boo-line: #879b59; /* Outline on Boo's illustrated body */
+  --unfold-boo-glow: #dff59c; /* Boo's halo and celebration highlights */
   --design-brand-start: #2443cf; /* Starting colour for a brand palette when the artboard has no accent */
   --sight-unit: 4px; /* Studio spacing scale */
   --sight-quick: 120ms; /* Press and attachment feedback */
@@ -129,36 +154,22 @@
   --sight-grid-pitch: 24px; /* Canvas draft grid spacing */
   --sight-google:
     'Google Sans Flex Variable', sans-serif; /* Studio and account typeface */
-  --background: #f2faff;
-  --foreground: #172c40;
-  --card: #fff;
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --primary: #b90057;
-  --primary-foreground: #fff;
-  --secondary: #e0f3ff;
-  --secondary-foreground: #1b4b69;
-  --muted: #edf6fc;
-  --muted-foreground: #486178;
-  --accent: #d6eeff;
-  --accent-foreground: var(--secondary-foreground);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: #cee3f1;
-  --input: #a7c6da;
-  --ring: var(--primary);
-  --sky-board: #e0f3ff; /* Sky-blue canvas and pale artwork highlights */
-  --sky-line: #85caef; /* Drafting grid and orbit outlines */
-  --signal: #ff4296; /* The active orbit and paper tabs */
+  --sky-board: var(--background); /* Neutral base of the drafting field */
+  --sky-line: var(--unfold-link); /* Drafting grid and orbit outlines */
+  --signal: var(--unfold-lime); /* The active orbit and paper tabs */
   --landing-paper: #fff; /* White type and highlights on the landing artwork */
-  --landing-deep: #172c40; /* Blue ink and deepest recesses on the landing */
-  --landing-action: #b90057; /* The dark pink landing and sign-in action */
-  --landing-sky: var(--sky-line); /* Sky-blue metal and reflected light */
-  --landing-sky-shadow: #397ba4; /* Shaded midtone on the sky-blue screen */
+  --landing-deep: var(
+    --unfold-action-light
+  ); /* Deepest recesses on the landing */
+  --landing-action: var(
+    --unfold-action
+  ); /* Filled landing and sign-in actions */
+  --landing-sky: var(--sky-line); /* Metal and reflected light */
+  --landing-sky-shadow: var(--unfold-olive); /* Shaded olive midtone */
   --landing-glint: var(--sky-board); /* Pale edges and inlaid interface lines */
-  --landing-pink: var(--signal); /* Hot-pink enamel on the raised control */
-  --landing-pink-edge: #8e0045; /* Shadow on the raised control and account button hover */
-  --landing-petal: #ffbbd8; /* Light catching the hot-pink enamel */
+  --landing-pink: var(--signal); /* Lime enamel on the raised control */
+  --landing-pink-edge: var(--unfold-olive); /* Shadow on the raised control */
+  --landing-petal: #dff59c; /* Light catching the lime enamel */
   --sight-bezel:
     inset 0 1px 0 var(--card),
     inset 0 0 24px
@@ -167,26 +178,26 @@
     0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent),
     0 12px 28px -18px
       color-mix(in oklab, var(--landing-sky-shadow) 40%, transparent); /* Elevation on the studio's white surfaces */
-  --studio-field-pink: color-mix(
+  --studio-field-wash: color-mix(
     in oklab,
-    var(--signal) 18%,
-    var(--card)
-  ); /* Soft pink at the right edge of the studio background */
+    var(--unfold-highlight-soft) 60%,
+    var(--background)
+  ); /* Soft olive tint at the right edge of the studio background */
   --studio-dot-rest: color-mix(
     in oklab,
-    var(--landing-sky-shadow) 31%,
+    var(--foreground) 19%,
     transparent
-  ); /* Quiet blue dots across the studio work surface */
-  --studio-dot-blue: color-mix(
+  ); /* Quiet dots across the studio work surface */
+  --studio-dot-near: color-mix(
     in oklab,
     var(--sky-line) 60%,
     transparent
-  ); /* Enlarged sky-blue dots near the pointer */
-  --studio-dot-pink: color-mix(
+  ); /* Enlarged olive or lime dots near the pointer */
+  --studio-dot-active: color-mix(
     in oklab,
-    var(--signal) 40%,
+    var(--unfold-link) 85%,
     transparent
-  ); /* The largest, hot-pink dots closest to the pointer */
+  ); /* The strongest dots closest to the pointer */
   --studio-dot-pitch: 16px; /* Spacing between drafting dots */
   --studio-dot-lens-half: calc(
     9 * var(--studio-dot-pitch)
@@ -196,16 +207,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
   --button-radius: 9999px; /* Corners of buttons: 9999px for pills, or a step of --radius */
-  --sidebar: oklch(0.976 0 0);
-  --sidebar-foreground: oklch(0.168 0 0);
-  --sidebar-primary: oklch(0.168 0 0);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(1 0 0);
-  --sidebar-accent-foreground: oklch(0.168 0 0);
-  --sidebar-border: oklch(0.946 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
   --reveal-duration: 0.46s; /* How long a section takes to arrive */
   --reveal-distance: 0.625rem; /* How far a section rises as it arrives */
   --ease-reveal: cubic-bezier(
@@ -224,45 +226,28 @@
 
 /* Public landing tokens. Studio and account surfaces keep their own appearance. */
 :root {
-  --unfold-primary: #8a1b4b; /* Berry used on public buttons and the drafting field */
-  --unfold-pink: #f29bbb; /* Soft pink used on the mark fold, grid and dark actions */
-  --unfold-ink: #22121c; /* Headline and body ink in the public light appearance */
-  --unfold-muted: #4a3542; /* Supporting public text in light mode */
-  --unfold-paper: #fcf7f9; /* Public light background */
+  --unfold-pink: var(
+    --unfold-lime
+  ); /* Lime highlights in the interface study */
   --unfold-heading: 'Bricolage Grotesque', sans-serif; /* Public headings */
   --unfold-sans: 'Inter', sans-serif; /* Public body and controls */
-  --sl-paper: light-dark(
-    var(--unfold-paper),
-    #151217
-  ); /* Public page background */
-  --sl-ink: light-dark(
-    var(--unfold-ink),
-    #f9edf5
-  ); /* Public headings and body text */
-  --sl-muted: light-dark(
-    var(--unfold-muted),
-    #c5b2c1
-  ); /* Supporting public text */
-  --sl-card: light-dark(#fff, #211b24); /* Menus and panel surfaces */
-  --sl-soft: light-dark(#f8edf2, #2b202c); /* Workflow and controls */
-  --sl-line: light-dark(#e8d8e1, #493847); /* Public hairlines */
-  --sl-control-line: light-dark(#aa879a, #8a6e82); /* Outlined controls */
-  --sl-action: light-dark(
-    var(--unfold-primary),
-    var(--unfold-pink)
-  ); /* Main public action and focus */
-  --sl-action-ink: light-dark(
-    #fff,
-    var(--unfold-ink)
-  ); /* Main public action text */
-  --sl-stage: var(--unfold-primary); /* Pink drafting backdrop */
-  --sl-stage-edge: #721032; /* Drafting backdrop depth */
-  --sl-stage-ink: #fff4f8; /* Labels on the drafting backdrop */
-  --sl-stage-dot: var(--unfold-pink); /* Grid on the drafting backdrop */
-  --sl-plum: #231723; /* Dark editor frame and closing section */
-  --sl-plum-light: #331f31; /* Raised editor surfaces */
-  --sl-plum-text: #fcebf5; /* Editor text */
-  --sl-plum-muted: #dec2d3; /* Editor metadata */
+  --sl-paper: var(--ul-paper); /* Sign-in and sign-up canvas */
+  --sl-ink: var(--ul-ink); /* Public headings and body text */
+  --sl-muted: var(--ul-muted); /* Supporting public text */
+  --sl-card: var(--ul-card); /* Menus and panel surfaces */
+  --sl-soft: var(--ul-soft); /* Workflow and controls */
+  --sl-line: var(--ul-line); /* Public hairlines */
+  --sl-control-line: var(--input); /* Outlined account controls */
+  --sl-action: var(--unfold-action); /* Filled account actions */
+  --sl-action-ink: var(--unfold-on-action); /* Text on filled account actions */
+  --sl-stage: #263019; /* Olive drafting backdrop */
+  --sl-stage-edge: #151b10; /* Drafting backdrop depth */
+  --sl-stage-ink: #f2f4ee; /* Labels on the drafting backdrop */
+  --sl-stage-dot: var(--unfold-lime); /* Grid on the drafting backdrop */
+  --sl-plum: #131518; /* Dark editor frame in the account study */
+  --sl-plum-light: #1c2020; /* Raised editor surfaces */
+  --sl-plum-text: #eef0ea; /* Editor text */
+  --sl-plum-muted: #a2a69c; /* Editor metadata */
   --sl-paper-map: #fff1de; /* Terrain prototype background */
   --sl-map-ink: #422331; /* Terrain prototype text */
   --sl-map-base: #f0a58c; /* Contour map background */
@@ -321,7 +306,7 @@
   }
   .sl-billing button[aria-pressed='true'] {
     background: var(--ul-blue);
-    color: var(--ul-white);
+    color: var(--ul-on-blue);
   }
   .sl-billing small {
     padding: 0.2rem 0.45rem;
@@ -567,16 +552,13 @@
     margin-inline: auto;
     padding-inline: var(--sl-gutter);
   }
-  .sl-skip {
-    position: fixed;
-    z-index: 49;
-    inset: 0.5rem auto auto 0.5rem;
-    translate: 0 -200%;
+  .sl-skip:focus {
+    display: inline-block;
+    max-inline-size: calc(100% - 1rem);
+    margin: 0.5rem;
     padding: 0.75rem;
     background: var(--ul-paper);
-  }
-  .sl-skip:focus {
-    translate: 0;
+    color: var(--ul-link);
   }
   .sl-nav {
     position: sticky;
@@ -1488,38 +1470,28 @@
 }
 
 :root {
-  --sight-base-palette: light-dark(#f3f3f5, #0e0f11); /* Drafting surface */
-  --sight-card-palette: light-dark(
-    #fff,
-    #16171a
-  ); /* Sidebar, chrome and panels */
-  --sight-popover-palette: light-dark(#fff, #1e2024); /* Floating menus */
+  --sight-base-palette: light-dark(#f6f7f4, #0b0c0e); /* Drafting surface */
+  --sight-card-palette: var(--ul-card); /* Sidebar, chrome and panels */
+  --sight-popover-palette: light-dark(#fff, #1c1e22); /* Floating menus */
   --sight-secondary-palette: light-dark(
-    #ededf0,
-    #1e2024
+    #eff1ec,
+    #1c1e22
   ); /* Secondary controls */
   --sight-hover-palette: light-dark(
-    #e3e4e8,
-    #2a2c31
+    #e8eddf,
+    #292f24
   ); /* Selected and hovered controls */
-  --sight-ink-palette: light-dark(#1d1e23, #ecedee); /* Main studio text */
-  --sight-muted-palette: light-dark(
-    #50535d,
-    #a1a4ab
-  ); /* Secondary studio text */
+  --sight-ink-palette: var(--ul-ink); /* Main studio text */
+  --sight-muted-palette: var(--ul-muted); /* Secondary studio text */
   --sight-tertiary: light-dark(
-    #636772,
-    #868990
+    #616659,
+    #92978d
   ); /* Quiet metadata, lifted for legibility */
   --sight-border-palette: light-dark(
     rgb(25 28 34 / 12%),
     rgb(255 255 255 / 8%)
   ); /* Hairline dividers */
-  --sight-input-palette: light-dark(
-    rgb(25 28 34 / 20%),
-    rgb(255 255 255 / 16%)
-  ); /* Strong borders */
-  --sight-action-ink: #171019; /* Ink on pink actions */
+  --sight-input-palette: light-dark(#83897b, #6d7368); /* Strong borders */
   --sight-error-palette: light-dark(#b42339, #ff818e); /* Errors */
   --sight-dot: light-dark(
     rgb(25 28 34 / 13%),
@@ -1542,15 +1514,15 @@
   --muted-foreground: var(--sight-muted-palette);
   --border: var(--sight-border-palette);
   --input: var(--sight-input-palette);
-  --primary: var(--signal);
-  --primary-foreground: var(--sight-action-ink);
+  --primary: var(--unfold-action); /* The user's Ink + Lime theme */
+  --primary-foreground: var(--unfold-on-action);
   --destructive: var(--sight-error-palette);
   --radius: var(--sight-radius-soft);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
   --accent-foreground: var(--foreground);
-  --ring: var(--primary);
+  --ring: var(--unfold-link);
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-border: var(--border);
@@ -1560,10 +1532,8 @@
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sight-surface: var(--sight-frame-shadow); /* Shared artboard shadow */
-  --sight-accent-soft: color-mix(
-    in oklab,
-    var(--primary) 15%,
-    transparent
+  --sight-accent-soft: var(
+    --unfold-highlight-soft
   ); /* Selection and focus glow */
 }
 
@@ -1968,7 +1938,7 @@
         var(--studio-dot-rest) 1px,
         transparent 1.5px
       ),
-      linear-gradient(to right, var(--sky-board), var(--studio-field-pink));
+      linear-gradient(to right, var(--sky-board), var(--studio-field-wash));
     background-size:
       var(--studio-dot-pitch) var(--studio-dot-pitch),
       100% 100%;
@@ -2011,7 +1981,7 @@
       .studio-dot-lens::before {
         background-image: radial-gradient(
           circle at center,
-          var(--studio-dot-blue) 1.9px,
+          var(--studio-dot-near) 1.9px,
           transparent 2.5px
         );
         mask-image: radial-gradient(
@@ -2032,7 +2002,7 @@
       .studio-dot-lens::after {
         background-image: radial-gradient(
           circle at center,
-          var(--studio-dot-pink) 2.8px,
+          var(--studio-dot-active) 2.8px,
           transparent 3.4px
         );
         mask-image: radial-gradient(
@@ -2529,15 +2499,15 @@
   --ul-art-wall-78: #9fb592; /* Original wall illustration paint */
   --ul-art-wall-79: #6e8a63; /* Original wall illustration paint */
   --ul-art-wall-80: #38e0a0; /* Original wall illustration paint */
-  --ul-art-night-9: #091433; /* Original night illustration paint */
-  --ul-art-night-10: #12225a; /* Original night illustration paint */
-  --ul-art-night-11: #2f3a99; /* Original night illustration paint */
-  --ul-art-night-12: #6a52c2; /* Original night illustration paint */
-  --ul-art-night-13: #b462c6; /* Original night illustration paint */
-  --ul-art-night-14: #ec86c0; /* Original night illustration paint */
-  --ul-art-night-15: #f9b2cf; /* Original night illustration paint */
-  --ul-art-night-16: #dfe4ff; /* Original night illustration paint */
-  --ul-art-night-17: #0b1f4d; /* Original night illustration paint */
+  --ul-art-night-9: #0b0c0e; /* Night sky */
+  --ul-art-night-10: #131518; /* Night sky upper gradient */
+  --ul-art-night-11: #1c2020; /* Night sky midtone */
+  --ul-art-night-12: #2a3324; /* Night sky olive transition */
+  --ul-art-night-13: #4c6a24; /* Night sky olive glow */
+  --ul-art-night-14: #97c53a; /* Lime horizon */
+  --ul-art-night-15: #dff59c; /* Bright edge of the horizon */
+  --ul-art-night-16: #e6ecd8; /* Night body copy */
+  --ul-art-night-17: var(--ul-navy); /* Ink on white night actions */
   --ul-art-night-18: rgba(
     4,
     10,
@@ -3514,6 +3484,7 @@
       height: 46%;
       z-index: -1;
       pointer-events: none;
+      filter: hue-rotate(115deg) saturate(0.6);
     }
     .night-head {
       position: relative;
@@ -3996,26 +3967,23 @@
 
 :root {
   --ul-white: #fff; /* White night-stage copy and actions */
-  --ul-navy: #0b1f4d; /* The archive's navy headings in light mode */
-  --ul-paper: light-dark(#fff, #080e1d); /* Landing page canvas */
-  --ul-ink: light-dark(var(--ul-navy), #eaf0ff); /* Landing headings */
-  --ul-text: light-dark(#393d4c, #c4cbdc); /* Landing body copy */
-  --ul-muted: light-dark(#5a6178, #9aa3ba); /* Landing supporting copy */
-  --ul-card: light-dark(#fff, #0f172b); /* Prompt and pricing surfaces */
-  --ul-soft: light-dark(#f4f7fc, #131d35); /* Landing segmented controls */
-  --ul-line: light-dark(#e1e7f2, #1d2742); /* Landing hairlines */
-  --ul-control: light-dark(#cdd6e7, #405074); /* Landing control outlines */
-  --ul-wash: light-dark(#e7efff, #0f1b38); /* Hero sky wash */
-  --ul-wash-deep: light-dark(#d6e4ff, #142450); /* Far edge of the hero wash */
-  --ul-blue: light-dark(#0540ad, #2f66e0); /* Landing calls to action */
-  --ul-blue-hover: light-dark(#04348d, #2859c6); /* Landing action hover */
-  --ul-link: light-dark(
-    #1450c8,
-    #a6c1ff
-  ); /* Text links and focus on the landing */
-  --ul-blue-soft: light-dark(
-    #e5edfc,
-    #16264d
+  --ul-navy: #15171c; /* Ink headings in light mode */
+  --ul-paper: light-dark(#fff, #0b0c0e); /* Landing page canvas */
+  --ul-ink: light-dark(var(--ul-navy), #eef0ea); /* Landing headings */
+  --ul-text: light-dark(#393d4c, #c9ccc4); /* Landing body copy */
+  --ul-muted: light-dark(#5a6178, #a2a69c); /* Landing supporting copy */
+  --ul-card: light-dark(#fff, #141518); /* Prompt and pricing surfaces */
+  --ul-soft: light-dark(#f4f7fc, #181a1c); /* Landing segmented controls */
+  --ul-line: light-dark(#e1e7f2, #25282c); /* Landing hairlines */
+  --ul-control: light-dark(#cdd6e7, #474b52); /* Landing control outlines */
+  --ul-wash: light-dark(#f4fbdf, #141a0e); /* Hero lime wash */
+  --ul-wash-deep: light-dark(#e3f5aa, #1e2a10); /* Far edge of the hero wash */
+  --ul-blue: var(--unfold-action); /* Landing calls to action */
+  --ul-blue-hover: light-dark(#2c2f35, #b4dd2c); /* Landing action hover */
+  --ul-on-blue: var(--unfold-on-action); /* White on ink or ink on lime */
+  --ul-link: var(--unfold-link); /* Text links and focus on the landing */
+  --ul-blue-soft: var(
+    --unfold-highlight-soft
   ); /* Landing badge and focus halo */
   --ul-shadow-sm:
     0 1px 2px color-mix(in srgb, var(--ul-navy) 9%, transparent),
@@ -4028,13 +3996,13 @@
     0 40px 80px -24px color-mix(in srgb, var(--ul-navy) 30%, transparent); /* Featured plan depth */
   --ul-footer-bg: linear-gradient(
     180deg,
-    #121d4f 0%,
-    #1f2d72 34%,
-    #34479a 68%,
-    #3e5fb0 100%
+    #0b0c0e 0%,
+    #141518 34%,
+    #1c1e22 68%,
+    #26292e 100%
   ); /* The archive's starry footer */
-  --ul-footer-ink: #e6ebff; /* Footer body and translucent stars */
-  --ul-footer-line: #b4c8ff59; /* Fine divider over the night footer */
+  --ul-footer-ink: #e8eae4; /* Footer body and translucent stars */
+  --ul-footer-line: #c9f04a40; /* Fine lime divider over the night footer */
   --ul-sans:
     'Hanken Grotesk', sans-serif; /* Landing type, including the light display headlines */
   --ul-serif:
@@ -4282,7 +4250,7 @@
     inset: 4px auto 4px 4px;
     width: calc((100% - 8px) * 0.4);
     border-radius: var(--button-radius);
-    background: var(--ul-card);
+    background: var(--ul-blue);
     box-shadow: var(--ul-shadow-sm);
     transition:
       left 360ms var(--ul-ease),
@@ -4301,7 +4269,7 @@
   }
   .ul-home .sl-billing button[aria-pressed='true'] {
     background: transparent;
-    color: var(--ul-ink);
+    color: var(--ul-on-blue);
   }
   .ul-home .sl-billing small,
   .ul-home .sl-billing button[aria-pressed='true'] small {
@@ -4336,10 +4304,13 @@
     font-weight: 600;
     color: var(--ul-ink);
   }
+  .ul-home .sl-plan[data-featured] :focus-visible {
+    outline-color: var(--ul-link);
+  }
   .ul-home .sl-plan-badge {
     border-color: transparent;
     background: var(--ul-blue);
-    color: var(--ul-white);
+    color: var(--ul-on-blue);
   }
   .ul-home .sl-plan-desc {
     font-size: 1rem;

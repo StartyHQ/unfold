@@ -7,7 +7,7 @@ function UnfoldMark({ className }: { className?: string }) {
       fill="currentColor"
     >
       <path d="M10 4H30L44 18V38A6 6 0 0 1 38 44H10A6 6 0 0 1 4 38V10A6 6 0 0 1 10 4Z" />
-      <path d="M30 4L44 18H34A4 4 0 0 1 30 14Z" fill="var(--unfold-pink)" />
+      <path d="M30 4L44 18H34A4 4 0 0 1 30 14Z" fill="var(--unfold-fold)" />
     </svg>
   );
 }
@@ -20,14 +20,14 @@ function Logo() {
         <span className="sr-only">Unfold</span>
         <img
           className="unfold-logo-light"
-          src="/unfold-logo.svg"
+          src="/images/unfold-landing/unfold-logo-blue.svg"
           width={538}
           height={136}
           alt=""
         />
         <img
           className="unfold-logo-dark"
-          src="/unfold-logo-reversed.svg"
+          src="/images/unfold-landing/unfold-logo-blue-reversed.svg"
           width={538}
           height={136}
           alt=""

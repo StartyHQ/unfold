@@ -57,9 +57,9 @@
 
   /* ---------------------------------------------------------------- palette */
   const C = {
-    body: '#ff77b2', shade: '#f0579c', belly: '#ffd6e8', cheek: '#ff4296', ink: '#22121c',
-    tip: '#f29bbb', tipRing: '#8a1b4b', heart: '#ff4296', tongue: '#f29bbb',
-    ghost: '#efe9ff', ghostLine: '#c4b6f3', glow: '#d9ccff',
+    cheek: 'var(--unfold-lime)', ink: 'var(--unfold-action-light)',
+    heart: 'var(--unfold-link)', tongue: 'var(--unfold-boo-glow)',
+    ghost: 'var(--unfold-boo-paper)', ghostLine: 'var(--unfold-boo-line)', glow: 'var(--unfold-boo-glow)',
   };
 
   /* ---------------------------------------------------------------- physics */
@@ -100,12 +100,12 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
 .drag .hit{cursor:grabbing}
 .fx{position:absolute;left:50%;top:48%;width:0;height:0;pointer-events:none;overflow:visible}
 .p{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity;line-height:0}
-.glyph{font:800 17px/1 ${FONT};color:var(--primary,#ff4296);line-height:1}
-.zz{font:700 12px/1 ${FONT};color:#c4b6f3;line-height:1}
+.glyph{font:800 17px/1 ${FONT};color:var(--unfold-link);line-height:1}
+.zz{font:700 12px/1 ${FONT};color:var(--unfold-link);line-height:1}
 </style>
 <div class="stage">
 <svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" aria-hidden="true">
- <ellipse id="shadow" cx="50" cy="101" rx="21" ry="3.2" fill="#22121c" opacity=".13"/>
+ <ellipse id="shadow" cx="50" cy="101" rx="21" ry="3.2" fill="${C.ink}" opacity=".13"/>
  <g id="all">
   <g id="body" class="hit">
    <circle id="halo" cx="50" cy="66" r="36" fill="${C.glow}" opacity="0"/>
@@ -396,7 +396,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
     const an = el.animate(frames, { duration: dur, easing: easing || 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
     an.onfinish = () => el.remove();
   }
-  const CONF = ['#ff4296', '#f29bbb', '#8a1b4b', '#ffbbd8', '#c4b6f3', '#ffd166'];
+  const CONF = [C.cheek, C.glow, C.ghostLine, C.heart];
   function confetti(n) {
     const k = SW / 84;
     for (let i = 0; i < (RM ? 6 : n); i++) {

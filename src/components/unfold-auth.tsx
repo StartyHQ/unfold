@@ -20,7 +20,7 @@ export function UnfoldAuth({
         <Link
           to="/"
           aria-label="Unfold home"
-          className="inline-flex min-h-11 items-center outline-none focus-visible:ring-2 focus-visible:ring-sl-action"
+          className="inline-flex min-h-11 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <PendingIcon to="/">
             <Logo />
@@ -43,21 +43,18 @@ export function UnfoldAuth({
             labels="hidden"
             align="center"
             headingClassName="font-unfold-heading text-[clamp(2rem,3vw,3rem)] leading-[1.04] font-bold tracking-[-0.055em] wrap-break-word"
-            className="[&_.bg-primary]:bg-sl-action [&_.bg-primary]:text-sl-action-ink [&_.bg-primary:hover]:bg-sl-action/85 [&_.text-muted-foreground]:text-sl-muted [&_.text-primary]:text-sl-action [&_:is(a,button,input):focus-visible]:outline-2 [&_:is(a,button,input):focus-visible]:outline-offset-2 [&_:is(a,button,input):focus-visible]:outline-sl-action [&_[data-slot=button].border-input]:border-sl-control-line [&_[data-slot=button].border-input]:bg-sl-card [&_[data-slot=button].border-input:hover]:bg-sl-soft [&_[data-slot=input]]:border-sl-control-line [&_[data-slot=input]]:bg-sl-card [&_[data-slot=input]::placeholder]:text-sl-muted [&_[data-slot=input][aria-invalid=true]]:border-destructive"
+            className="[&_.text-muted-foreground]:text-sl-muted [&_.text-primary]:text-ring [&_:is(a,button,input):focus-visible]:outline-2 [&_:is(a,button,input):focus-visible]:outline-offset-2 [&_:is(a,button,input):focus-visible]:outline-ring [&_[data-slot=button].border-input]:border-sl-control-line [&_[data-slot=button].border-input]:bg-sl-card [&_[data-slot=button].border-input:hover]:bg-sl-soft [&_[data-slot=input]]:border-sl-control-line [&_[data-slot=input]]:bg-sl-card [&_[data-slot=input]::placeholder]:text-sl-muted [&_[data-slot=input][aria-invalid=true]]:border-destructive"
             title="Sign in to Unfold"
             signUpTitle="Join Unfold"
             description="Create HTML designs and return to your conversations."
             aside={
-              <Link
-                to="/"
-                className="font-medium text-sl-action hover:underline"
-              >
+              <Link to="/" className="font-medium text-ring hover:underline">
                 About Unfold
               </Link>
             }
           />
           <footer className="mt-6 w-full border-t border-sl-line pt-3 text-center text-sm text-sl-muted empty:hidden">
-            <PrivacyChoices className="min-h-11 underline-offset-4 hover:text-sl-action hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sl-action" />
+            <PrivacyChoices className="min-h-11 underline-offset-4 hover:text-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
           </footer>
         </Reveal>
       </div>
