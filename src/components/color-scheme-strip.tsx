@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -199,6 +200,16 @@ function draftOf(s: ColorScheme): BrandDraft {
   };
 }
 
+function readyArtboard(frame: HTMLIFrameElement, html: string) {
+  const doc = frame.contentDocument;
+  return doc?.URL === 'about:srcdoc' &&
+    doc.body &&
+    doc.readyState === 'complete' &&
+    frame.getAttribute('srcdoc') === html
+    ? doc
+    : null;
+}
+
 function ThemeCardSample() {
   return (
     <span className="unfold-scheme__card" aria-hidden="true">
@@ -305,6 +316,10 @@ export function ColorSchemeStrip({
     null
   );
   const pending = useRef<Promise<Shown | null>>(Promise.resolve(null));
+  const loadedFrame = useRef<{ doc: Document; html: string } | null>(null);
+  const queued = useRef<{ scheme: ColorScheme; versionId: string } | null>(
+    null
+  );
   const applying = useRef(false);
   const keep = useRef<{ html: string; version: string } | null>(null);
   const seenVersion = useRef(versionId);
@@ -332,6 +347,7 @@ export function ColorSchemeStrip({
   /** Instant revert: version changes and unmount, when nothing should animate. */
   const stopNow = useCallback(() => {
     const doc = target.current?.doc ?? handle.current?.doc;
+    queued.current = null;
     target.current = null;
     if (doc) void transitionDocument(doc, clear, { effect: 'none' });
     else clear();
@@ -340,6 +356,7 @@ export function ColorSchemeStrip({
   /** Fades the design back to how it was. */
   const stop = useCallback(() => {
     if (keep.current) return;
+    queued.current = null;
     const incoming = target.current;
     target.current = null;
     setPreviewed(null);
@@ -385,33 +402,6 @@ export function ColorSchemeStrip({
     return () => cancelAnimationFrame(id);
   }, [hidden, stopNow]);
 
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    const changed = seenVersion.current !== versionId;
-    seenVersion.current = versionId;
-    if (changed && !keep.current) stopNow();
-    function loaded() {
-      // The outgoing document is no longer visible. Until this load event it
-      // retains the scheme, even if React has already switched version labels.
-      keep.current = null;
-      stopNow();
-      setPreviewed(null);
-      setComparing(false);
-    }
-    if (
-      keep.current &&
-      keep.current.version !== versionId &&
-      keep.current.html === frameHtml
-    ) {
-      // The saved version can serialize identically (e.g. nothing to recolour).
-      keep.current = null;
-      stopNow();
-    }
-    frame.addEventListener('load', loaded);
-    return () => frame.removeEventListener('load', loaded);
-  }, [stopNow, frameHtml, frameRef, versionId]);
-
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 6000);
@@ -437,7 +427,11 @@ export function ColorSchemeStrip({
       if (busy || keep.current || compared.current)
         return Promise.resolve(null);
       const doc = frameRef.current?.contentDocument;
-      if (!doc?.body || doc.URL !== 'about:srcdoc')
+      if (
+        !doc ||
+        loadedFrame.current?.doc !== doc ||
+        loadedFrame.current.html !== frameHtml
+      )
         return Promise.resolve(null);
       setComparing(false);
       setPreviewed({ versionId, id: s.id });
@@ -485,8 +479,53 @@ export function ColorSchemeStrip({
       );
       return pending.current;
     },
-    [analysis, busy, clear, frameRef, lookOf, stop, versionId]
+    [analysis, busy, clear, frameHtml, frameRef, lookOf, stop, versionId]
   );
+
+  const onArtboardLoad = useEffectEvent((frame: HTMLIFrameElement) => {
+    const doc = readyArtboard(frame, frameHtml);
+    if (!doc) return;
+    const previous = loadedFrame.current;
+    if (previous?.doc === doc && previous.html !== frameHtml) return;
+    const request = queued.current;
+    // A late load event for the already usable document must not cancel an
+    // active preview. A new document, however, ends the previous preview.
+    if (previous?.doc !== doc) {
+      keep.current = null;
+      stopNow();
+      setPreviewed(null);
+      setComparing(false);
+    }
+    loadedFrame.current = { doc, html: frameHtml };
+    queued.current = null;
+    if (!hidden && request?.versionId === versionId)
+      void preview(request.scheme);
+  });
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const changed = seenVersion.current !== versionId;
+    seenVersion.current = versionId;
+    if (changed && !keep.current) stopNow();
+    if (
+      keep.current &&
+      keep.current.version !== versionId &&
+      keep.current.html === frameHtml
+    ) {
+      // A saved version that serializes identically won't fire a load event.
+      keep.current = null;
+      stopNow();
+    }
+    // The theme picker can mount after the artboard (e.g. saved recipes finish
+    // loading later). Never associate the outgoing document with a new srcdoc.
+    const doc = readyArtboard(frame, frameHtml);
+    if (doc && !loadedFrame.current)
+      loadedFrame.current = { doc, html: frameHtml };
+    const loaded = () => onArtboardLoad(frame);
+    frame.addEventListener('load', loaded);
+    return () => frame.removeEventListener('load', loaded);
+  }, [stopNow, frameHtml, frameRef, versionId]);
 
   const apply = useCallback(
     async (
@@ -636,6 +675,7 @@ export function ColorSchemeStrip({
   };
 
   const openBrand = () => {
+    queued.current = null;
     if (brand) {
       setBrand(null);
       stop();
@@ -690,6 +730,14 @@ export function ColorSchemeStrip({
   const choose = (s: ColorScheme) => {
     if (busy || keep.current) return;
     if (brand) setBrand(null);
+    if (
+      !loadedFrame.current ||
+      loadedFrame.current.html !== frameHtml ||
+      loadedFrame.current.doc !== frameRef.current?.contentDocument
+    ) {
+      queued.current = { scheme: s, versionId };
+      return;
+    }
     void preview(s);
   };
 
@@ -1036,7 +1084,7 @@ export function ColorSchemeStrip({
             } as CSSProperties
           }
           onClick={() => {
-            if (!busy && (active || brand)) discard();
+            if (!busy && (active || brand || queued.current)) discard();
           }}
         >
           <ThemeCardSample />
