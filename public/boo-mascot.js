@@ -1,5 +1,5 @@
 /*!
- * Boo — the Unfold mascot: a little lilac ghost that lives on the prompt box.
+ * Boo — the Unfold mascot: a little Ink + Lime ghost that lives on the prompt box.
  * Floats and glides along the prompt box's top edge, follows your caret while you type, reacts to
  * generating / finished designs / errors, and drags each new page onto the screen on navigation.
  * Zero dependencies, client-only, renders in its own Shadow DOM, makes no network requests.
@@ -57,9 +57,10 @@
 
   /* ---------------------------------------------------------------- palette */
   const C = {
-    cheek: 'var(--unfold-lime)', ink: 'var(--unfold-action-light)',
-    heart: 'var(--unfold-link)', tongue: 'var(--unfold-boo-glow)',
+    cheek: 'var(--unfold-boo-cheek)', ink: 'var(--unfold-boo-face)',
+    heart: 'var(--unfold-link)', tongue: 'var(--unfold-boo-tongue)',
     ghost: 'var(--unfold-boo-paper)', ghostLine: 'var(--unfold-boo-line)', glow: 'var(--unfold-boo-glow)',
+    shine: 'var(--unfold-boo-shine)', eyeShine: 'var(--unfold-boo-eye-shine)',
   };
 
   /* ---------------------------------------------------------------- physics */
@@ -92,7 +93,7 @@
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
 <style>
-:host{all:initial;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:host{all:initial;color-scheme:inherit;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 *{box-sizing:border-box}
 .stage{position:absolute;inset:0;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -111,12 +112,12 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:bl
    <circle id="halo" cx="50" cy="66" r="36" fill="${C.glow}" opacity="0"/>
    <path id="ghost" fill="${C.ghost}" stroke="${C.ghostLine}" stroke-width="1.5" stroke-linejoin="round"/>
    <path id="stem" fill="none" stroke="${C.ghostLine}" stroke-width="2.4" stroke-linecap="round"/>
-   <path d="M33 54Q36.5 43.5 46 40.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+   <path d="M33 54Q36.5 43.5 46 40.5" fill="none" stroke="${C.shine}" stroke-width="3.2" stroke-linecap="round"/>
    <ellipse id="ckL" cx="35" cy="69" rx="4.8" ry="2.9" fill="${C.cheek}"/>
    <ellipse id="ckR" cx="65" cy="69" rx="4.8" ry="2.9" fill="${C.cheek}"/>
    <g id="face">
-    <g id="eyeL" transform="translate(42 62)"><path class="e"/><circle class="c1" cx="1.5" cy="-2.3" r="1.6" fill="#fff"/><circle class="c2" cx="-1.4" cy="2" r=".8" fill="#fff" opacity=".7"/><path class="br" fill="none" stroke="${C.ink}" stroke-width="2" stroke-linecap="round"/></g>
-    <g id="eyeR" transform="translate(58 62)"><path class="e"/><circle class="c1" cx="1.5" cy="-2.3" r="1.6" fill="#fff"/><circle class="c2" cx="-1.4" cy="2" r=".8" fill="#fff" opacity=".7"/><path class="br" fill="none" stroke="${C.ink}" stroke-width="2" stroke-linecap="round"/></g>
+    <g id="eyeL" transform="translate(42 62)"><path class="e"/><circle class="c1" cx="1.5" cy="-2.3" r="1.6" fill="${C.eyeShine}"/><circle class="c2" cx="-1.4" cy="2" r=".8" fill="${C.eyeShine}" opacity=".7"/><path class="br" fill="none" stroke="${C.ink}" stroke-width="2" stroke-linecap="round"/></g>
+    <g id="eyeR" transform="translate(58 62)"><path class="e"/><circle class="c1" cx="1.5" cy="-2.3" r="1.6" fill="${C.eyeShine}"/><circle class="c2" cx="-1.4" cy="2" r=".8" fill="${C.eyeShine}" opacity=".7"/><path class="br" fill="none" stroke="${C.ink}" stroke-width="2" stroke-linecap="round"/></g>
     <g id="mouthG" transform="translate(50 71.5)"><path id="mouth" stroke-linecap="round" stroke-linejoin="round"/><ellipse id="tongue" cx="0" cy="2.6" rx="2.1" ry="1.3" fill="${C.tongue}"/></g>
    </g>
    <path id="armLo" fill="none" stroke="${C.ghostLine}" stroke-width="8.6" stroke-linecap="round"/>
