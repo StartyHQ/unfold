@@ -9,6 +9,7 @@
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
 @import 'streamdown/styles.css';
+@import './styles/color-scheme-strip.css' layer(base);
 @source '../node_modules/streamdown/dist/*.js';
 
 @custom-variant dark (&:is(.dark *));

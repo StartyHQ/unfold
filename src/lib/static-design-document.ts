@@ -3,6 +3,7 @@ import {
   type EmbeddedDesignImage,
 } from './design-image.ts';
 import type { DesignImagePlacement } from './design-studio.ts';
+import { designRootTags } from './color-schemes.js';
 
 // An AI reply is untrusted. Parse it inertly and rebuild only presentational
 // markup. The only img we emit uses decoded bytes from an approved tool file.
@@ -25,14 +26,29 @@ const discard = new Set([
   'noscript',
   'object',
   'script',
-  'svg',
   'template',
   'video',
 ]);
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const staticSvg = new Set(
+  'svg g defs symbol use path circle rect ellipse line polyline polygon text tspan title desc linearGradient radialGradient stop clipPath mask pattern filter feFlood feGaussianBlur feOffset feComposite feColorMatrix feMerge feMergeNode feDiffuseLighting feSpecularLighting feDistantLight fePointLight feSpotLight'.split(
+    ' '
+  )
+);
+const svgAttributes = new Set(
+  'viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry fx fy fr d points transform gradientTransform gradientUnits spreadMethod offset fill fill-opacity fill-rule stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stop-color stop-opacity color clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits opacity display visibility vector-effect text-anchor dominant-baseline dx dy patternUnits patternContentUnits patternTransform filter filterUnits primitiveUnits in in2 result stdDeviation operator type values flood-color flood-opacity lighting-color surfaceScale diffuseConstant specularConstant specularExponent azimuth elevation z'.split(
+    ' '
+  )
+);
+const rootsOf = new WeakMap<
+  HTMLTemplateElement,
+  { html?: string; body?: string }
+>();
 
 function parseDesign(source: string) {
   const input = document.createElement('template');
   input.innerHTML = source;
+  rootsOf.set(input, designRootTags(source));
   return input;
 }
 
@@ -140,11 +156,50 @@ export function staticDesignDocument(
 ) {
   const output = document.createElement('div');
   const styles: string[] = [];
+  const repairs: string[] = [];
   let title = 'Unfold design';
+
+  function copyAttributes(from: Element, to: Element, svg = false) {
+    for (const { name, value } of from.attributes) {
+      if (
+        attributes.has(name) ||
+        /^aria-[a-z-]+$/.test(name) ||
+        (svg && svgAttributes.has(name))
+      )
+        to.setAttribute(name, value);
+      if (
+        svg &&
+        from.localName === 'use' &&
+        /^(?:xlink:)?href$/.test(name) &&
+        /^#[\w:.-]+$/.test(value)
+      )
+        to.setAttribute('href', value);
+    }
+  }
+
+  function rootAttributes(opening?: string) {
+    if (!opening) return '';
+    const template = document.createElement('template');
+    template.innerHTML = opening.replace(/^<(?:body|html)/i, '<div') + '</div>';
+    const node = template.content.firstElementChild;
+    const safe = document.createElement('div');
+    if (node) copyAttributes(node, safe);
+    return safe.outerHTML.slice(4, -7);
+  }
 
   function copy(node: Node, parent: Node) {
     if (node.nodeType === Node.TEXT_NODE) {
       parent.appendChild(document.createTextNode(node.textContent ?? ''));
+      return;
+    }
+    if (node instanceof Element && node.namespaceURI === svgNamespace) {
+      if (!staticSvg.has(node.localName)) return;
+      const kept = document.createElementNS(svgNamespace, node.localName);
+      copyAttributes(node, kept, true);
+      parent.appendChild(kept);
+      for (const child of node.childNodes)
+        if (!(child instanceof Element) || child.namespaceURI === svgNamespace)
+          copy(child, kept);
       return;
     }
     if (
@@ -158,7 +213,17 @@ export function staticDesignDocument(
       return;
     }
     if (tag === 'style') {
-      styles.push((node.textContent ?? '').replace(/<(?=\/style)/gi, '\\3c '));
+      const safe = document.createElement('style');
+      const media = node.getAttribute('media');
+      if (media) safe.setAttribute('media', media);
+      safe.textContent = (node.textContent ?? '').replace(
+        /<(?=\/style)/gi,
+        '\\3c '
+      );
+      if (node.hasAttribute('data-unfold-scheme-fixes')) {
+        safe.setAttribute('data-unfold-scheme-fixes', '');
+        repairs.push(safe.outerHTML);
+      } else styles.push(safe.outerHTML);
       return;
     }
     if (discard.has(tag)) return;
@@ -167,10 +232,7 @@ export function staticDesignDocument(
     if (isImage && !image) return;
     const kept = tags.has(tag) || isImage ? document.createElement(tag) : null;
     if (kept) {
-      for (const { name, value } of node.attributes) {
-        if (attributes.has(name) || /^aria-[a-z-]+$/.test(name))
-          kept.setAttribute(name, value);
-      }
+      copyAttributes(node, kept);
       if (tag === 'button') kept.setAttribute('type', 'button');
       if (isImage && image) {
         kept.setAttribute('src', image.data);
@@ -189,16 +251,19 @@ export function staticDesignDocument(
   for (const child of input.content.childNodes) copy(child, output);
   const escapedTitle = document.createElement('span');
   escapedTitle.textContent = title;
+  const roots = rootsOf.get(input);
+  const root = rootAttributes(roots?.html);
   return `<!doctype html>
-<html lang="en">
+<html${root.includes(' lang=') ? '' : ' lang="en"'}${root}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escapedTitle.innerHTML}</title>
-<style>img{max-width:100%;height:auto}
-${styles.join('\n')}</style>
+<style>img{max-width:100%;height:auto}</style>
+${styles.join('\n')}
+${repairs.join('\n')}
 </head>
-<body>${output.innerHTML}</body>
+<body${rootAttributes(roots?.body)}>${output.innerHTML}</body>
 </html>`;
 }

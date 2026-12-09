@@ -1,5 +1,12 @@
 import { cn } from 'cn';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 
 import type { SheetSurfaceDrag } from '@/components/design-workspace-canvas';
 import {
@@ -83,6 +90,7 @@ export function EditableDesignFrame({
   onReady,
   measure,
   scrollLocked,
+  iframeRef,
 }: {
   html: string;
   width: number;
@@ -96,6 +104,7 @@ export function EditableDesignFrame({
   onTarget: (target: DesignElementTarget | null) => void;
   onReady: (ready: boolean) => void;
   scrollLocked: boolean;
+  iframeRef?: RefObject<HTMLIFrameElement | null>;
   measure?: (node: HTMLDivElement | null) => void | (() => void);
 }) {
   const [sheet, setSheet] = useState<{ doc: Document; html: string } | null>(
@@ -103,6 +112,13 @@ export function EditableDesignFrame({
   );
   const [items, setItems] = useState<ReturnType<typeof choices>>([]);
   const frame = useRef<HTMLIFrameElement>(null);
+  const bindFrame = useCallback(
+    (node: HTMLIFrameElement | null) => {
+      frame.current = node;
+      if (iframeRef) iframeRef.current = node;
+    },
+    [iframeRef]
+  );
   const doc = workbench && !waiting && sheet?.html === html ? sheet.doc : null;
   const position = target?.path;
   const canDragSurface = !!surfaceDrag && !editing;
@@ -305,7 +321,7 @@ export function EditableDesignFrame({
               <Skeleton className="size-full" />
             ) : (
               <iframe
-                ref={frame}
+                ref={bindFrame}
                 key={workbench ? 'editor' : 'preview'}
                 title="Generated HTML design preview"
                 data-boo-canvas

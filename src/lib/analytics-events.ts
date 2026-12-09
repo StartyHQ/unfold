@@ -1,5 +1,10 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  design_scheme_applied: {
+    from: 'server',
+    about: 'A member saved a colour scheme as a design version',
+    props: {} as { scheme: string },
+  },
   design_share_enabled: {
     from: 'server',
     about: 'A member created a view-only link for a design',

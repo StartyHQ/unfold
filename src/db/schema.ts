@@ -1,5 +1,6 @@
 import {
   integer,
+  index,
   jsonb,
   pgTable,
   primaryKey,
@@ -75,4 +76,20 @@ export const designShares = pgTable(
     shareKey: uuid().notNull().unique().defaultRandom(),
   },
   (share) => [primaryKey({ columns: [share.userId, share.chatId] })]
+);
+
+export const designSchemeVersions = pgTable(
+  'design_scheme_versions',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    anchor: integer().notNull(),
+    base: text().notNull(),
+    scheme: text().notNull(),
+    fixesCss: text().notNull(),
+  },
+  (version) => [index().on(version.userId, version.chatId, version.id)]
 );

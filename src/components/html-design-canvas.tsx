@@ -1,5 +1,10 @@
-import { useQueries, type UseQueryResult } from '@tanstack/react-query';
-import { ClientOnly, Link } from '@tanstack/react-router';
+import {
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { ClientOnly, Link, useRouteContext } from '@tanstack/react-router';
 import {
   Ellipsis,
   Monitor,
@@ -12,11 +17,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
 import { DesignWait } from '@/components/design-wait';
+import { ColorSchemeStrip } from '@/components/color-scheme-strip';
 import { DesignExportMenu } from '@/components/design-export-menu';
 import {
   DesignWorkspaceCanvas,
@@ -54,18 +61,15 @@ import { boardImages } from '@/lib/design-board';
 import { downloadDesignFile } from '@/lib/design-export';
 import { useDesignAccess } from '@/hooks/use-design-access';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
+import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
+import type { DesignElementTarget } from '@/lib/design-studio';
+import { designVersions } from '@/lib/design-versions';
 import {
-  designImageUrls,
-  loadDesignImage,
-  type EmbeddedDesignImage,
-} from '@/lib/design-image';
-import {
-  completeDesignReply,
-  designImagePlacements,
-  htmlDesignOf,
-  isDesignImageReply,
-  type DesignElementTarget,
-} from '@/lib/design-studio';
+  designSchemeInput,
+  designSchemesQuery,
+  saveDesignScheme,
+} from '@/lib/design-schemes.functions';
+import { PublicError } from '@/lib/public-error';
 import {
   designImageReferences,
   prepareDesignImages,
@@ -122,55 +126,18 @@ export function HtmlDesignCanvas({
     value: string;
     latest: string;
   }>();
-  const versions = useMemo(() => {
-    let viewport: Viewport = 'desktop';
-    const images = new Set<string>();
-    const collected: {
-      html: string;
-      viewport: Viewport;
-      id: string;
-      images: Set<string>;
-      edits: DesignImageEdit[];
-    }[] = [];
-    for (const [index, message] of messages.entries()) {
-      if (message.role === 'user') {
-        if (message.content.startsWith('Target viewport: mobile.'))
-          viewport = 'mobile';
-        if (message.content.startsWith('Target viewport: desktop.'))
-          viewport = 'desktop';
-      }
-      if (
-        !completeDesignReply(message) ||
-        (index === messages.length - 1 && (writing || failed))
-      )
-        continue;
-      const newImages = new Set(designImageUrls(message.files));
-      for (const url of newImages) images.add(url);
-      const previous = collected.at(-1);
-      if (isDesignImageReply(message.content) && previous) {
-        collected.push({
-          ...previous,
-          id: String(index),
-          images: new Set(images),
-          edits: [
-            ...previous.edits,
-            { placements: designImagePlacements(message.content), newImages },
-          ],
-        });
-        continue;
-      }
-      const html = htmlDesignOf(message.content);
-      if (html)
-        collected.push({
-          html,
-          viewport,
-          id: String(index),
-          images: new Set(images),
-          edits: [],
-        });
-    }
-    return collected;
-  }, [messages, writing, failed]);
+  const { viewer } = useRouteContext({ from: '__root__' });
+  const client = useQueryClient();
+  const query = designSchemesQuery(viewer?.id ?? '', chatId);
+  const schemes = useQuery({ ...query, enabled: workbench && Boolean(viewer) });
+  const [handoff, setHandoff] = useState<{
+    versions: string[];
+    frame: string;
+  }>();
+  const versions = useMemo(
+    () => designVersions(messages, schemes.data ?? [], writing || failed),
+    [messages, schemes.data, writing, failed]
+  );
   const latest = versions.at(-1);
   const hasDesign = Boolean(latest);
   const [arrival, setArrival] = useState<{
@@ -194,10 +161,49 @@ export function HtmlDesignCanvas({
     (selection?.latest === latest?.id
       ? versions.find((item) => item.id === selection?.value)
       : null) ?? latest;
-  const items = versions.map(({ id }, i) => ({
+  const frameIdentity =
+    chosen && handoff?.versions.includes(chosen.id)
+      ? handoff.frame
+      : chosen?.id;
+  const items = versions.map(({ id, label }, i) => ({
     value: id,
-    label: `Version ${i + 1}`,
+    label: label ? `Version ${i + 1} · ${label}` : `Version ${i + 1}`,
   }));
+  const applyScheme =
+    workbench && chosen && latest && !writing && !pending && schemes.data
+      ? async (scheme: string, fixesCss: string) => {
+          const parsed = designSchemeInput.safeParse({
+            chat: chatId,
+            base: chosen.id,
+            latest: latest.id,
+            scheme,
+            fixesCss,
+          });
+          if (!parsed.success)
+            throw new PublicError(
+              'Could not save the colour scheme. Try again.'
+            );
+          const saved = await saveDesignScheme({ data: parsed.data });
+          await client.cancelQueries({ queryKey: query.queryKey });
+          const id = `scheme-${saved.id}`;
+          setHandoff({
+            versions: [chosen.id, id],
+            frame: frameIdentity ?? chosen.id,
+          });
+          setSelection({ value: id, latest: id });
+          client.setQueryData(query.queryKey, (all) =>
+            [...(all ?? []).filter((item) => item.id !== saved.id), saved].sort(
+              (a, b) => a.id - b.id
+            )
+          );
+          void client.invalidateQueries({
+            queryKey: ['chats', 'conversational_agent'],
+          });
+          return () => {
+            setSelection({ value: chosen.id, latest: id });
+          };
+        }
+      : undefined;
   const assets = useMemo(
     () =>
       workbench
@@ -231,6 +237,23 @@ export function HtmlDesignCanvas({
           ))}
         </SelectContent>
       </Select>
+    ) : null;
+  const schemeLoadProblem =
+    schemes.isError && !schemes.data ? (
+      <div
+        className="flex items-center gap-2 text-xs text-muted-foreground"
+        role="status"
+      >
+        Couldn’t load saved colour schemes.
+        <Button
+          size="sm"
+          variant="ghost"
+          loading={schemes.isFetching}
+          onClick={() => void schemes.refetch()}
+        >
+          Try again
+        </Button>
+      </div>
     ) : null;
 
   return (
@@ -315,8 +338,10 @@ export function HtmlDesignCanvas({
           fallback={<Skeleton className="h-80 w-full rounded-2xl bg-card/70" />}
         >
           <HtmlPreview
-            key={`${chatId}:${chosen.id}:${chosen.viewport}`}
+            key={`${chatId}:${frameIdentity}:${chosen.viewport}`}
             source={chosen.html}
+            versionId={chosen.id}
+            applyScheme={applyScheme}
             initialViewport={chosen.viewport}
             images={chosen.images}
             edits={chosen.edits}
@@ -324,7 +349,14 @@ export function HtmlDesignCanvas({
             chatId={chatId}
             reopenFitRequest={reopenFitRequest}
             assets={assets}
-            versionPicker={workbench ? versionPicker : null}
+            versionPicker={
+              workbench ? (
+                <>
+                  {versionPicker}
+                  {schemeLoadProblem}
+                </>
+              ) : null
+            }
             canEdit={chosen.id === latest?.id && !writing && !pending}
             target={target}
             onTarget={onTarget}
@@ -375,6 +407,8 @@ function combineImages(results: UseQueryResult<EmbeddedDesignImage>[]) {
 
 function HtmlPreview({
   source,
+  versionId,
+  applyScheme,
   initialViewport,
   images,
   edits,
@@ -396,6 +430,8 @@ function HtmlPreview({
   reveal,
 }: {
   source: string;
+  versionId: string;
+  applyScheme?: (scheme: string, fixesCss: string) => Promise<() => void>;
   initialViewport: Viewport;
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
@@ -422,6 +458,7 @@ function HtmlPreview({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
+  const iframe = useRef<HTMLIFrameElement>(null);
   const prepared = useMemo(() => {
     const { input, missed } = prepareDesignImages(source, edits, images);
     const references = designImageReferences(input);
@@ -456,7 +493,10 @@ function HtmlPreview({
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
   const designHeight = viewport === 'desktop' ? 900 : 844;
   const compactCanvas = size.width < 600;
-  const canvasPadding = Math.min(compactCanvas ? 136 : 230, size.height * 0.6);
+  // Leave space for the actions, palette and fixed zoom dock at Fit. On a
+  // very short canvas, keep part of the height for the artboard itself.
+  const bottomRoom = compactCanvas ? 265 : 285;
+  const canvasPadding = Math.min(bottomRoom + 28, size.height * 0.76);
   const fitScale = size.width
     ? Math.min(
         1,
@@ -511,6 +551,7 @@ function HtmlPreview({
   const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (
     <EditableDesignFrame
       html={html}
+      iframeRef={iframe}
       width={width}
       viewportHeight={viewportHeight}
       scale={scale}
@@ -661,11 +702,8 @@ function HtmlPreview({
           fitScale={fitScale}
           editing={editActive}
           sheetTop={Math.max(
-            Math.min(compactCanvas ? 36 : 42, size.height * 0.2),
-            (size.height -
-              (compactCanvas ? 96 : 150) -
-              viewportHeight * fitScale) /
-              2
+            Math.min(28, size.height * 0.12),
+            (size.height - bottomRoom - viewportHeight * fitScale) / 2
           )}
           waiting={waiting}
           renderSheet={frame}
@@ -760,6 +798,19 @@ function HtmlPreview({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+            ) : null
+          }
+          frameSchemes={
+            applyScheme && !waiting && !prototype && !editActive && !target ? (
+              <ColorSchemeStrip
+                className="pointer-events-auto absolute inset-x-0 top-full z-10 mt-12"
+                html={source}
+                frameHtml={html}
+                versionId={versionId}
+                frameRef={iframe}
+                seed={chatId}
+                onApply={applyScheme}
+              />
             ) : null
           }
           pending={pending}

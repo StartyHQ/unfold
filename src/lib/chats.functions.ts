@@ -14,7 +14,12 @@ import {
   saveProjectTitle,
 } from '@/lib/design-projects.server';
 import { disableDesignShare } from '@/lib/design-shares.server';
+import {
+  allDesignSchemes,
+  deleteDesignSchemes,
+} from '@/lib/design-schemes.server';
 import { designPageId } from '@/lib/design-studio';
+import { designCover, designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
 
 // The signed-in person's chats with an AI agent (<AgentChat> uses these): theirs only, from the session.
@@ -25,7 +30,25 @@ export const myChats = createServerFn({ method: 'GET' })
   .validator(z.object({ agent }))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    return listChats(data.agent, { userId: user.id });
+    const chats = await listChats(data.agent, { userId: user.id });
+    if (data.agent !== 'conversational_agent') return chats;
+    const schemes = await allDesignSchemes(user.id);
+    for (let offset = 0; offset < chats.length; offset += 8) {
+      await Promise.all(
+        chats.slice(offset, offset + 8).map(async (project) => {
+          const recipes = schemes.get(project.chat);
+          if (!recipes?.length || !project.cover) return;
+          const { messages, running } = await openChat(project.chat, {
+            userId: user.id,
+          });
+          const latest = designVersions(messages, recipes, Boolean(running)).at(
+            -1
+          );
+          if (latest) project.cover = designCover(latest);
+        })
+      );
+    }
+    return chats;
   });
 
 export const myChat = createServerFn({ method: 'GET' })
@@ -60,6 +83,7 @@ export const forgetChat = createServerFn({ method: 'POST' })
         deleteBoard(user.id, data.chat),
         deleteProjectTitle(user.id, data.chat),
         disableDesignShare(user.id, data.chat),
+        deleteDesignSchemes(user.id, data.chat),
       ]);
     return { deleted: true };
   });

@@ -3,73 +3,25 @@ import { and, eq } from 'drizzle-orm';
 import { designProjects, designShares } from '@/db/schema';
 import { openChat } from '@/lib/capabilities.server';
 import { db } from '@/lib/db.server';
-import { designImageUrls } from '@/lib/design-image';
 import { designPlanFor } from '@/lib/design-plans.server';
+import { designSchemes } from '@/lib/design-schemes.server';
 import {
   completeDesignReply,
   designConversationTitle,
-  designImagePlacements,
-  htmlDesignOf,
-  isDesignImageReply,
 } from '@/lib/design-studio';
+import { designCover, designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
 
 async function readArtboard(userId: string, chatId: string) {
-  const { messages, running } = await openChat(chatId, { userId });
-  const images = new Set<string>();
-  const assistants = [];
-  type Viewport = 'desktop' | 'mobile';
-  let viewport: Viewport = 'desktop';
-  let cover:
-    | {
-        html: string;
-        viewport: Viewport;
-        edits: {
-          placements: ReturnType<typeof designImagePlacements>;
-          images: string[];
-        }[];
-      }
-    | undefined;
-  for (const [index, message] of messages.entries()) {
-    if (message.role === 'user') {
-      if (message.content.startsWith('Target viewport: mobile.'))
-        viewport = 'mobile';
-      if (message.content.startsWith('Target viewport: desktop.'))
-        viewport = 'desktop';
-      continue;
-    }
-    if (
-      !completeDesignReply(message) ||
-      (running && index === messages.length - 1)
-    )
-      continue;
-    assistants.push(message);
-    const newImages = designImageUrls(message.files);
-    for (const url of newImages) images.add(url);
-    if (isDesignImageReply(message.content) && cover) {
-      cover.edits.push({
-        placements: designImagePlacements(message.content),
-        images: newImages,
-      });
-      continue;
-    }
-    const html = htmlDesignOf(message.content);
-    if (html) cover = { html, viewport, edits: [] };
-  }
-  if (!cover) return null;
+  const [{ messages, running }, recipes] = await Promise.all([
+    openChat(chatId, { userId }),
+    designSchemes(userId, chatId),
+  ]);
+  const latest = designVersions(messages, recipes, Boolean(running)).at(-1);
+  if (!latest) return null;
   return {
-    title: designConversationTitle(assistants),
-    cover: {
-      ...cover,
-      images: [...images].filter(
-        (url) =>
-          cover.html.includes(url) ||
-          cover.html.includes(url.replaceAll('&', '&amp;')) ||
-          cover.edits.some(({ placements }) =>
-            placements.some((item) => item.url === url)
-          )
-      ),
-    },
+    title: designConversationTitle(messages.filter(completeDesignReply)),
+    cover: designCover(latest),
   };
 }
 
