@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
   DEFAULT_THEME,
-  isTheme,
+  readAppearance,
   THEME_STORAGE_KEY,
   type Theme,
 } from '@/lib/theme';
@@ -16,7 +16,7 @@ interface ThemeState {
 type PersistedThemeState = Pick<ThemeState, 'theme'>;
 
 // localStorage throws when storage is blocked (cookies disabled, sandboxed
-// iframes); the theme then lasts only for the current page.
+// iframes); the theme then lasts until this tab reloads.
 function withLocalStorage<T>(action: (storage: Storage) => T): T | null {
   try {
     return action(window.localStorage);
@@ -28,10 +28,7 @@ function withLocalStorage<T>(action: (storage: Storage) => T): T | null {
 // Stores the bare theme string (not zustand's JSON envelope) so the inline
 // restore script in src/lib/theme.ts can read it before React loads.
 const themeStorage: PersistStorage<PersistedThemeState> = {
-  getItem: (name) => {
-    const storedTheme = withLocalStorage((storage) => storage.getItem(name));
-    return isTheme(storedTheme) ? { state: { theme: storedTheme } } : null;
-  },
+  getItem: () => ({ state: { theme: readAppearance() } }),
   setItem: (name, { state }) => {
     withLocalStorage((storage) => storage.setItem(name, state.theme));
   },

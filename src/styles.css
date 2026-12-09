@@ -533,36 +533,12 @@
   .unfold-rail-mark {
     display: none;
   }
-  :is(
-      .sl-landing[data-appearance='dark'],
-      .dark :is(.sight-studio, .unfold-auth)
-    )
-    .unfold-logo-light {
+  .dark :is(.sl-landing, .sight-studio, .unfold-auth) .unfold-logo-light {
     display: none;
   }
-  :is(
-      .sl-landing[data-appearance='dark'],
-      .dark :is(.sight-studio, .unfold-auth)
-    )
-    .unfold-logo-dark,
+  .dark :is(.sl-landing, .sight-studio, .unfold-auth) .unfold-logo-dark,
   .sight-dashboard[data-rail='collapsed'] .sight-sidebar .unfold-rail-mark {
     display: block;
-  }
-  .sl-landing,
-  .sl-site-popup {
-    color-scheme: light;
-    font-family: var(--unfold-sans);
-  }
-  .sl-landing[data-appearance='dark'],
-  .sl-site-popup[data-appearance='dark'] {
-    color-scheme: dark;
-  }
-  /* Boo lives directly under html, outside Home's independent appearance scope. */
-  html:has(.ul-home[data-appearance='light']) > [data-unfold-mascot] {
-    color-scheme: light;
-  }
-  html:has(.ul-home[data-appearance='dark']) > [data-unfold-mascot] {
-    color-scheme: dark;
   }
   .sl-landing {
     min-height: 100svh;
@@ -581,13 +557,18 @@
     margin-inline: auto;
     padding-inline: var(--sl-gutter);
   }
-  .sl-skip:focus {
-    display: inline-block;
+  .sl-skip {
+    position: fixed;
+    z-index: 50;
+    inset-block-start: 0.5rem;
+    inset-inline-start: 0.5rem;
     max-inline-size: calc(100% - 1rem);
-    margin: 0.5rem;
     padding: 0.75rem;
     background: var(--ul-paper);
     color: var(--ul-link);
+  }
+  .sl-skip:not(:focus) {
+    clip-path: inset(50%);
   }
   .sl-nav {
     position: sticky;
@@ -4090,10 +4071,10 @@
     height: 30px;
   }
   .ul-logo-dark,
-  .ul-home[data-appearance='dark'] .ul-logo-light {
+  .dark .ul-home .ul-logo-light {
     display: none;
   }
-  .ul-home[data-appearance='dark'] .ul-logo-dark {
+  .dark .ul-home .ul-logo-dark {
     display: block;
   }
   .ul-home .sl-nav-links {

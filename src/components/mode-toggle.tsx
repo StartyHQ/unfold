@@ -1,17 +1,33 @@
 import { Moon, Sun } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DEFAULT_THEME, getSystemTheme, watchSystemTheme } from '@/lib/theme';
 import { useThemeStore } from '@/stores/theme-store';
 
-export function ModeToggle() {
+export function ModeToggle({
+  size = 'icon-sm',
+  className = 'text-muted-foreground',
+}: {
+  size?: 'icon' | 'icon-sm';
+  className?: string;
+}) {
+  const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
+  const systemTheme = useSyncExternalStore(
+    watchSystemTheme,
+    getSystemTheme,
+    () => DEFAULT_THEME
+  );
 
   return (
     <Button
-      size="icon-sm"
+      size={size}
       variant="ghost"
-      className="text-muted-foreground"
-      title="Toggle studio color mode"
+      className={className}
+      aria-label="Dark appearance"
+      aria-pressed={(theme === 'system' ? systemTheme : theme) === 'dark'}
+      title="Dark appearance"
       onClick={() =>
         setTheme(
           document.documentElement.classList.contains('dark') ? 'light' : 'dark'
@@ -20,10 +36,6 @@ export function ModeToggle() {
     >
       <Moon aria-hidden="true" className="dark:hidden" />
       <Sun aria-hidden="true" className="hidden dark:block" />
-      <span className="sr-only dark:hidden">Switch studio to dark mode</span>
-      <span className="sr-only hidden dark:block">
-        Switch studio to light mode
-      </span>
     </Button>
   );
 }

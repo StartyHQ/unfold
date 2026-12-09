@@ -2,6 +2,7 @@ import { ScriptOnce } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import {
   applyTheme,
+  LEGACY_HOME_THEME_KEY,
   RESTORE_THEME_SCRIPT,
   THEME_STORAGE_KEY,
   watchSystemTheme,
@@ -17,7 +18,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY) useThemeStore.persist.rehydrate();
+      if (
+        event.key === THEME_STORAGE_KEY ||
+        event.key === LEGACY_HOME_THEME_KEY ||
+        event.key === null
+      )
+        useThemeStore.persist.rehydrate();
     };
 
     window.addEventListener('storage', handleStorage);
@@ -31,6 +37,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (theme !== 'system') return;
+    applyTheme('system');
     return watchSystemTheme(() => applyTheme('system'));
   }, [theme]);
 

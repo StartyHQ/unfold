@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowUpRight, Menu, Moon, Sun } from 'lucide-react';
+import { ArrowUpRight, Menu } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PricingCards } from '@/components/pricing-cards';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -49,34 +50,6 @@ const sections = [
   { href: '#examples', label: 'Examples' },
   { href: '#pricing', label: 'Pricing' },
 ] as const;
-
-const themeKey = 'sightline-public-theme';
-const themeChange = 'sightline-public-theme-change';
-let inMemoryTheme: 'light' | 'dark' | undefined;
-
-function subscribeTheme(notify: () => void) {
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  media.addEventListener('change', notify);
-  window.addEventListener('storage', notify);
-  window.addEventListener(themeChange, notify);
-  return () => {
-    media.removeEventListener('change', notify);
-    window.removeEventListener('storage', notify);
-    window.removeEventListener(themeChange, notify);
-  };
-}
-
-function readTheme() {
-  const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light';
-  try {
-    const stored = localStorage.getItem(themeKey);
-    return stored === 'dark' || stored === 'light' ? stored : preferred;
-  } catch {
-    return inMemoryTheme ?? preferred;
-  }
-}
 
 function subscribeScroll(notify: () => void) {
   window.addEventListener('scroll', notify, { passive: true });
@@ -163,11 +136,6 @@ function LandingPage() {
     enabled: Boolean(viewer),
     select: (access) => access?.plan,
   });
-  const theme = useSyncExternalStore<'light' | 'dark'>(
-    subscribeTheme,
-    readTheme,
-    () => 'light'
-  );
   const compact = useSyncExternalStore(
     subscribeScroll,
     () => window.scrollY > 8,
@@ -175,8 +143,8 @@ function LandingPage() {
   );
 
   return (
-    <div className="sl-landing ul-home" data-appearance={theme} id="top">
-      <a href="#main" className="sl-skip sr-only focus:not-sr-only">
+    <div className="sl-landing ul-home" id="top">
+      <a href="#main" className="sl-skip">
         Skip to content
       </a>
       <header className="sl-nav" data-compact={compact}>
@@ -222,8 +190,7 @@ function LandingPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="sl-site-popup ul-popup min-w-52 bg-ul-card text-ul-ink"
-                data-appearance={theme}
+                className="ul-popup min-w-52 bg-ul-card text-ul-ink"
               >
                 {sections.map(({ href, label }) => (
                   <DropdownMenuItem
@@ -245,26 +212,10 @@ function LandingPage() {
             </DropdownMenu>
           </nav>
           <div className="sl-nav-actions">
-            <Button
-              type="button"
+            <ModeToggle
               size="icon"
-              variant="ghost"
               className="text-ul-ink hover:bg-ul-soft hover:text-ul-ink"
-              aria-label="Dark appearance"
-              aria-pressed={theme === 'dark'}
-              onClick={() => {
-                const next = theme === 'light' ? 'dark' : 'light';
-                inMemoryTheme = next;
-                try {
-                  localStorage.setItem(themeKey, next);
-                } catch {
-                  // The current tab can still switch when storage is blocked.
-                }
-                window.dispatchEvent(new Event(themeChange));
-              }}
-            >
-              {theme === 'light' ? <Moon /> : <Sun />}
-            </Button>
+            />
             {viewer ? (
               <div className="sl-nav-account">
                 <AccountButton settingsTo="/settings" />

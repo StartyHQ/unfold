@@ -315,7 +315,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
       {!workbench ? (
         <>
           <aside className="sight-sidebar hidden min-h-0 flex-col gap-3 border-r bg-card px-3 py-4 md:flex">
-            <div className="sight-sidebar-top flex items-center justify-between gap-2 px-1">
+            <div className="sight-sidebar-top flex items-center justify-between gap-2">
               {home}
               <Button
                 size="icon-sm"
@@ -358,7 +358,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               />
             )}
             <div className="sight-side-account mt-auto flex flex-col gap-2 border-t pt-3">
-              <ModeToggle />
               {account}
               <PrivacyChoices className="sight-side-privacy px-2 text-xs text-muted-foreground hover:underline" />
             </div>
@@ -543,8 +542,9 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
           </header>
         ) : (
           <>
-            <div className="absolute top-3 right-4 z-10 hidden md:block">
+            <div className="absolute top-3 right-4 z-10 hidden items-center gap-2 md:flex">
               <CreditGuide />
+              <ModeToggle />
             </div>
             <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
               <div className="sight-particle-wave" aria-hidden="true" />
