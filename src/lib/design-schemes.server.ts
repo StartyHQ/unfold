@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import { designSchemeVersions as table } from '@/db/schema';
 import { db } from '@/lib/db.server';
@@ -16,6 +16,25 @@ const projection = {
 
 function own(userId: string, chatId: string) {
   return and(eq(table.userId, userId), eq(table.chatId, chatId));
+}
+
+function lockProject(userId: string, chatId: string) {
+  return sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${chatId}`}, 0))`;
+}
+
+function unchangedHead(
+  d: ReturnType<typeof db>,
+  userId: string,
+  chatId: string,
+  head: number | null
+) {
+  const newest = d
+    .select({ id: table.id })
+    .from(table)
+    .where(own(userId, chatId))
+    .orderBy(desc(table.id))
+    .limit(1);
+  return sql`(${newest}) is not distinct from ${head}::integer`;
 }
 
 export function designSchemes(userId: string, chatId: string) {
@@ -44,14 +63,54 @@ export async function allDesignSchemes(userId: string) {
 export async function insertDesignScheme(
   userId: string,
   chatId: string,
-  recipe: Omit<SchemeRevision, 'id'> & { automatic: boolean }
+  recipe: Omit<SchemeRevision, 'id'> & { automatic: boolean },
+  head: number | null
 ) {
-  const [saved] = await db()
-    .insert(table)
-    .values({ userId, chatId, ...recipe })
-    .onConflictDoNothing()
-    .returning(projection);
+  const d = db();
+  // The lock and the write are separate statements in one transaction. The
+  // write reads the head after a competing save/undo has released the lock.
+  const [, [saved]] = await d.batch([
+    d.execute(lockProject(userId, chatId)),
+    d
+      .insert(table)
+      .select(
+        sql`
+          overriding system value
+          select nextval(pg_get_serial_sequence('design_scheme_versions', 'id'))::integer,
+            ${userId}::uuid, ${chatId}::text, ${recipe.anchor}::integer,
+            ${recipe.base}::text, ${recipe.scheme}::text, ${recipe.fixesCss}::text,
+            ${recipe.fonts ?? false}::boolean, ${recipe.surfaces ?? false}::boolean,
+            ${recipe.automatic}::boolean
+          where ${unchangedHead(d, userId, chatId, head)}
+        `
+      )
+      .onConflictDoNothing()
+      .returning(projection),
+  ]);
   return saved;
+}
+
+export async function deleteDesignSchemeRow(
+  userId: string,
+  chatId: string,
+  id: number
+) {
+  const d = db();
+  const [, rows] = await d.batch([
+    d.execute(lockProject(userId, chatId)),
+    d
+      .delete(table)
+      .where(
+        and(
+          own(userId, chatId),
+          eq(table.id, id),
+          eq(table.automatic, false),
+          unchangedHead(d, userId, chatId, id)
+        )
+      )
+      .returning({ id: table.id }),
+  ]);
+  return rows.length > 0;
 }
 
 export async function deleteDesignSchemes(userId: string, chatId: string) {

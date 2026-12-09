@@ -182,3 +182,14 @@ export declare function withThemeHint(
 ): string;
 /** Removes the theme hint for display. */
 export declare function stripThemeHint(prompt: string): string;
+
+/** The design's own colours (hex), for an "Original" card next to the themes. */
+export declare function designSwatch(analysis: DesignAnalysis): {
+  bg: string;
+  ink: string;
+  accent: string;
+  mode: 'light' | 'dark';
+};
+
+/** Recipe scheme id that copies an older version back as the newest one. */
+export declare const RESTORE_ID: 'restore';

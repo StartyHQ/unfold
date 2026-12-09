@@ -5,8 +5,12 @@ import { z } from 'zod';
 import { trackServer } from '@/lib/analytics.server';
 import { requireUser } from '@/lib/auth.server';
 import { openChat } from '@/lib/capabilities.server';
-import { isSchemeId } from '@/lib/color-schemes.js';
-import { designSchemes, insertDesignScheme } from '@/lib/design-schemes.server';
+import { RESTORE_ID, isSchemeId } from '@/lib/color-schemes.js';
+import {
+  deleteDesignSchemeRow,
+  designSchemes,
+  insertDesignScheme,
+} from '@/lib/design-schemes.server';
 import { designPageId } from '@/lib/design-studio';
 import {
   deleteProjectTheme,
@@ -39,7 +43,11 @@ export const designSchemeInput = z.object({
   chat: chatId,
   base: versionId,
   latest: versionId,
-  scheme: schemeId,
+  // A theme, or RESTORE_ID to copy the base version back as the newest one.
+  scheme: z
+    .string()
+    .max(64)
+    .refine((id) => id === RESTORE_ID || isSchemeId(id)),
   fixesCss: z
     .string()
     .max(256_000)
@@ -132,11 +140,22 @@ export const saveDesignScheme = createServerFn({ method: 'POST' })
       throw new PublicError(
         'The design changed. Open the latest version and try again.'
       );
+    const restore = data.scheme === RESTORE_ID;
+    if (
+      restore &&
+      (data.automatic ||
+        data.fixesCss ||
+        data.fonts ||
+        data.surfaces ||
+        data.base === latest.id)
+    )
+      throw new PublicError('Could not restore that version. Try again.');
     if (data.automatic) {
       const { project } = await readDesignThemes(user.id, data.chat);
       if (
         !project ||
         latest.theme ||
+        latest.restored ||
         latest.id !== data.base ||
         latest.anchor < project.since ||
         recipes.some(
@@ -150,20 +169,61 @@ export const saveDesignScheme = createServerFn({ method: 'POST' })
           'The project theme changed. Reopen this design and try again.'
         );
     }
-    const saved = await insertDesignScheme(user.id, data.chat, {
-      anchor: latest.anchor,
-      base: data.base,
-      scheme: data.scheme,
-      fixesCss: data.fixesCss,
-      fonts: data.fonts,
-      surfaces: data.surfaces,
-      automatic: data.automatic,
-    });
-    if (!saved) throw new PublicError('Could not save the theme. Try again.');
+    const saved = await insertDesignScheme(
+      user.id,
+      data.chat,
+      {
+        anchor: latest.anchor,
+        base: data.base,
+        scheme: data.scheme,
+        fixesCss: data.fixesCss,
+        fonts: data.fonts,
+        surfaces: data.surfaces,
+        automatic: data.automatic,
+      },
+      recipes.at(-1)?.id ?? null
+    );
+    if (!saved)
+      throw new PublicError(
+        'The design changed. Open the latest version and try again.'
+      );
+    if (restore) {
+      await trackServer(user.id, 'design_version_restored', {});
+      return saved;
+    }
     await trackServer(user.id, 'design_scheme_applied', {
       scheme: saved.scheme.startsWith('custom-') ? 'custom' : saved.scheme,
       fonts: saved.fonts,
       surfaces: saved.surfaces,
     });
     return saved;
+  });
+
+/**
+ * Undo for a theme or restore: removes the version again, only while it is
+ * still the newest one (nothing has been built on top of it).
+ */
+export const deleteDesignScheme = createServerFn({ method: 'POST' })
+  .validator(z.object({ chat: chatId, id: z.number().int().positive() }))
+  .handler(async ({ data }) => {
+    const user = await requireUser();
+    const [conversation, recipes] = await Promise.all([
+      openChat(data.chat, { userId: user.id }),
+      designSchemes(user.id, data.chat),
+    ]);
+    const latest = designVersions(
+      conversation.messages,
+      recipes,
+      Boolean(conversation.running)
+    ).at(-1);
+    if (conversation.running || latest?.id !== `scheme-${data.id}`)
+      throw new PublicError(
+        'This version can’t be undone any more. Pick an older version and restore it instead.'
+      );
+    if (!(await deleteDesignSchemeRow(user.id, data.chat, data.id)))
+      throw new PublicError(
+        'This version can’t be undone any more. Pick an older version and restore it instead.'
+      );
+    await trackServer(user.id, 'design_scheme_undone', {});
+    return { id: data.id };
   });

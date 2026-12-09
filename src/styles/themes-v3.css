@@ -1,4 +1,4 @@
-/* Themes v3: header tools, live mini previews, brand panel, project theme row.
+/* Theme picker: header tools, brand panel and project theme row.
    Add after the existing .unfold-scheme* rules in src/styles.css. */
 
 .unfold-schemes__tools {
@@ -17,31 +17,6 @@
     color-mix(in oklab, var(--foreground) 22%, transparent);
 }
 
-/* Live mini preview: the user's own design, scaled into the card. */
-.unfold-scheme__mini {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  background: var(--s-bg);
-  opacity: 0;
-  transition: opacity var(--change-duration) var(--ease-reveal);
-  pointer-events: none;
-}
-.unfold-scheme__mini[data-ready] {
-  opacity: 1;
-}
-.unfold-scheme__mini iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border: 0;
-  transform-origin: 0 0;
-  pointer-events: none;
-}
-.unfold-scheme__dots {
-  z-index: 1;
-}
 .unfold-scheme__name {
   gap: 6px;
   white-space: nowrap;
@@ -174,9 +149,4 @@
 .unfold-brand :is(input, button):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .unfold-scheme__mini {
-    transition: none;
-  }
 }

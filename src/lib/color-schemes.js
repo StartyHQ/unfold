@@ -1176,6 +1176,20 @@ export function designAccent(analysis) {
   return k ? lchHex(k.L, k.C, k.H) : null;
 }
 
+/** Recipe scheme id that copies an older version back as the newest one. */
+export const RESTORE_ID = 'restore';
+
+/** The design's own colours, for an "Original" card next to the themes. */
+export function designSwatch(analysis) {
+  const { bg, ink } = analysis;
+  return {
+    bg: lchHex(bg.L, bg.C, bg.H),
+    ink: lchHex(ink.L, ink.C, ink.H),
+    accent: designAccent(analysis) ?? lchHex(ink.L, ink.C, ink.H),
+    mode: analysis.mode,
+  };
+}
+
 /** True for ids recolorHtml() can rebuild: use this to validate saved recipes. */
 export const isSchemeId = (id) => Boolean(schemeFromId(id));
 

@@ -5,6 +5,15 @@ export const appEvents = {
     about: 'A theme was saved as a design version',
     props: {} as { scheme: string; fonts: boolean; surfaces: boolean },
   },
+  design_version_restored: {
+    from: 'server',
+    about: 'A member made an older design version current again',
+  },
+  design_scheme_undone: {
+    from: 'server',
+    about:
+      'A member removed their newest manually saved theme version with Undo',
+  },
   design_project_theme_changed: {
     from: 'server',
     about: 'A member changed whether new versions use a project theme',

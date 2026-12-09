@@ -63,8 +63,10 @@ import { useDesignAccess } from '@/hooks/use-design-access';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import type { DesignElementTarget } from '@/lib/design-studio';
+import { RESTORE_ID } from '@/lib/color-schemes.js';
 import { designVersions } from '@/lib/design-versions';
 import {
+  deleteDesignScheme,
   designSchemeInput,
   designSchemesQuery,
   designThemesQuery,
@@ -72,7 +74,7 @@ import {
   setDefaultTheme,
   setProjectTheme,
 } from '@/lib/design-schemes.functions';
-import { PublicError } from '@/lib/public-error';
+import { PublicError, errorMessage } from '@/lib/public-error';
 import {
   designImageReferences,
   prepareDesignImages,
@@ -220,9 +222,78 @@ export function HtmlDesignCanvas({
           void client.invalidateQueries({
             queryKey: ['chats', 'conversational_agent'],
           });
-          return () => {
-            setSelection({ value: chosen.id, latest: id });
+          const previous = latest.id;
+          return async () => {
+            if (automatic) {
+              // Project themes stay in history, so they are not re-applied.
+              setSelection({ value: chosen.id, latest: id });
+              return;
+            }
+            await deleteDesignScheme({
+              data: { chat: chatId, id: saved.id },
+            }).catch((error: unknown) => {
+              void client.invalidateQueries({ queryKey: query.queryKey });
+              throw error;
+            });
+            await client.cancelQueries({ queryKey: query.queryKey });
+            client.setQueryData(query.queryKey, (all) =>
+              (all ?? []).filter((item) => item.id !== saved.id)
+            );
+            setSelection({ value: chosen.id, latest: previous });
+            void client.invalidateQueries({
+              queryKey: ['chats', 'conversational_agent'],
+            });
           };
+        }
+      : undefined;
+  const [restoring, setRestoring] = useState<{
+    from: string;
+    error?: string;
+  }>();
+  // Copies an older version back as the newest one, so it can be edited again.
+  const restoreVersion =
+    workbench &&
+    chosen &&
+    latest &&
+    chosen.id !== latest.id &&
+    !writing &&
+    !pending &&
+    schemes.data
+      ? async () => {
+          setRestoring({ from: chosen.id });
+          try {
+            const parsed = designSchemeInput.parse({
+              chat: chatId,
+              base: chosen.id,
+              latest: latest.id,
+              scheme: RESTORE_ID,
+              fixesCss: '',
+            });
+            const saved = await saveDesignScheme({ data: parsed });
+            await client.cancelQueries({ queryKey: query.queryKey });
+            const id = `scheme-${saved.id}`;
+            setHandoff({
+              versions: [chosen.id, id],
+              frame: frameIdentity ?? chosen.id,
+            });
+            setSelection({ value: id, latest: id });
+            client.setQueryData(query.queryKey, (all) =>
+              [
+                ...(all ?? []).filter((item) => item.id !== saved.id),
+                saved,
+              ].sort((a, b) => a.id - b.id)
+            );
+            void client.invalidateQueries({
+              queryKey: ['chats', 'conversational_agent'],
+            });
+            setRestoring(undefined);
+          } catch (error) {
+            void client.invalidateQueries({ queryKey: query.queryKey });
+            setRestoring({
+              from: chosen.id,
+              error: errorMessage(error),
+            });
+          }
         }
       : undefined;
   const assets = useMemo(
@@ -371,6 +442,7 @@ export function HtmlDesignCanvas({
                 themes.data?.project &&
                 chosen.id === latest?.id &&
                 !chosen.theme &&
+                !chosen.restored &&
                 chosen.anchor >= themes.data.project.since
               ),
               onProjectTheme: themes.data
@@ -404,6 +476,25 @@ export function HtmlDesignCanvas({
               workbench ? (
                 <>
                   {versionPicker}
+                  {restoreVersion && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="bg-card"
+                      loading={
+                        restoring?.from === chosen.id && !restoring.error
+                      }
+                      title="Make a copy of this version the newest one, so you can keep editing it"
+                      onClick={() => void restoreVersion()}
+                    >
+                      Restore this version
+                    </Button>
+                  )}
+                  {restoring?.error && restoring.from === chosen.id && (
+                    <span className="text-xs text-destructive" role="alert">
+                      {restoring.error}
+                    </span>
+                  )}
                   {schemeLoadProblem}
                   {themes.isError && !themes.data && (
                     <div
@@ -572,7 +663,7 @@ function HtmlPreview({
   const compactCanvas = size.width < 600;
   // Leave space for the actions, palette and fixed zoom dock at Fit. On a
   // very short canvas, keep part of the height for the artboard itself.
-  const bottomRoom = compactCanvas ? 265 : 285;
+  const bottomRoom = compactCanvas ? 310 : 315;
   const canvasPadding = Math.min(bottomRoom + 28, size.height * 0.76);
   const fitScale = size.width
     ? Math.min(
@@ -886,8 +977,7 @@ function HtmlPreview({
                 versionId={versionId}
                 frameRef={iframe}
                 seed={chatId}
-                viewportWidth={width}
-                viewportHeight={viewportHeight}
+                scrollable={paid}
                 onApply={applyScheme}
                 {...themeControls}
                 hidden={!selected || prototype || editActive || Boolean(target)}

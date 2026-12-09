@@ -1,4 +1,4 @@
-import { recolorHtml, schemeFromId } from './color-schemes.js';
+import { RESTORE_ID, recolorHtml, schemeFromId } from './color-schemes.js';
 import { designImageUrls } from './design-image.ts';
 import {
   completeDesignReply,
@@ -36,6 +36,8 @@ type DesignVersion = {
   images: ReadonlySet<string>;
   edits: readonly DesignImageEdit[];
   theme?: { scheme: string; fonts: boolean; surfaces: boolean };
+  /** A copy of an older version, made with "Restore this version". */
+  restored?: boolean;
 };
 
 // Generated replies, image-only revisions and manual palettes all feed the
@@ -80,6 +82,7 @@ export function designVersions(
         ...previous,
         ...identity,
         label: undefined,
+        restored: undefined,
         edits: [
           ...previous.edits,
           {
@@ -95,6 +98,17 @@ export function designVersions(
     if (versions.at(-1)?.id !== identity.id) continue;
     for (const recipe of byAnchor.get(anchor) ?? []) {
       const base = byId.get(recipe.base);
+      if (base && recipe.scheme === RESTORE_ID) {
+        // Same page and same theme as the old version, now the newest one.
+        add({
+          ...base,
+          anchor,
+          id: `scheme-${recipe.id}`,
+          label: `Restored Version ${versions.indexOf(base) + 1}`,
+          restored: true,
+        });
+        continue;
+      }
       const scheme = schemeFromId(recipe.scheme);
       if (!base || !scheme) continue;
       const theme = {
