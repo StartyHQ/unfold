@@ -11,6 +11,7 @@ import {
 import { deleteBoard } from '@/lib/design-board.server';
 import {
   deleteProjectTitle,
+  projectMetadata,
   saveProjectTitle,
 } from '@/lib/design-projects.server';
 import { disableDesignShare } from '@/lib/design-shares.server';
@@ -31,12 +32,17 @@ export const myChats = createServerFn({ method: 'GET' })
   .validator(z.object({ agent }))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    const chats = (await listChats(data.agent, { userId: user.id })).filter(
+    const all = (await listChats(data.agent, { userId: user.id })).filter(
       ({ chat }) =>
         !/^(?:conversational_agent:)?design_section_[a-f0-9]{32}$/.test(chat)
     );
-    if (data.agent !== 'conversational_agent') return chats;
-    const schemes = await allDesignSchemes(user.id);
+    if (data.agent !== 'conversational_agent') return all;
+    const [schemes, metadata] = await Promise.all([
+      allDesignSchemes(user.id),
+      projectMetadata(user.id),
+    ]);
+    // Older conversations can predate the metadata row; they are all designs.
+    const chats = all.filter(({ chat }) => metadata.get(chat)?.kind !== 'deck');
     for (let offset = 0; offset < chats.length; offset += 8) {
       await Promise.all(
         chats.slice(offset, offset + 8).map(async (project) => {

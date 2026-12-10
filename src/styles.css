@@ -62,6 +62,8 @@
   --color-sky-board: var(--sky-board);
   --color-sky-line: var(--sky-line);
   --color-signal: var(--signal);
+  --color-unfold-highlight-soft: var(--unfold-highlight-soft);
+  --color-unfold-on-lime: var(--unfold-on-lime);
   --color-landing-paper: var(--landing-paper);
   --color-landing-deep: var(--landing-deep);
   --color-landing-action: var(--landing-action);
@@ -1588,19 +1590,9 @@
   }
   .sight-dashboard[data-rail='collapsed']
     .sight-sidebar
-    :is(
-      [data-slot='name'],
-      [data-slot='account-name'],
-      .sight-new span,
-      .sight-side-search,
-      .sight-side-privacy
-    ),
+    :is([data-slot='name'], [data-slot='account-name']),
   .sight-avatar-only [data-slot='account-name'] {
     display: none;
-  }
-  .sight-dashboard[data-rail='collapsed'] .sight-sidebar .sight-new {
-    justify-content: center;
-    padding-inline: 0;
   }
   .sight-mobile-header {
     display: none;
@@ -1856,6 +1848,11 @@
     }
     .sight-mobile-header {
       display: grid;
+    }
+    .sight-dashboard.sight-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
     }
     .sight-dash-main {
       padding-top: 4.25rem;

@@ -1,6 +1,12 @@
 import { ClientOnly, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { AppWindow, Plus, Search, Smartphone } from 'lucide-react';
+import {
+  AppWindow,
+  Plus,
+  Presentation,
+  Search,
+  Smartphone,
+} from 'lucide-react';
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import { PendingIcon } from '@/components/page-pending';
@@ -15,8 +21,10 @@ import {
   prepareDesignImages,
   staticDesignDocument,
 } from '@/lib/static-design-document';
+import type { StudioProduct } from '@/lib/products';
 
 type Projects = ReturnType<typeof useSightlineProjects>;
+type ProjectEntry = { chat: string; title: string };
 
 export function ProjectSearch({
   input,
@@ -47,22 +55,37 @@ export function ProjectLinks({
   projects,
   filter,
   onOpen,
+  product,
+  activeChat,
 }: {
-  projects: Projects;
+  projects: { data?: ProjectEntry[]; isPending: boolean; isError: boolean };
   filter: string;
-  onOpen: () => void;
+  onOpen: (chat: string) => void;
+  product: StudioProduct;
+  activeChat?: string;
 }) {
   const matches = (projects.data ?? []).filter((item) =>
     item.title.toLowerCase().includes(filter.trim().toLowerCase())
   );
   return (
     <nav
-      aria-label="Recent projects and conversations"
+      aria-label={`Recent ${product.name.toLowerCase()}`}
       className="sight-side-list flex min-h-0 flex-col gap-1 overflow-auto"
     >
       <p className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
-        Recent activity
+        Recent {product.name.toLowerCase()}
       </p>
+      {projects.isPending ? <Skeleton className="mx-2 h-7" /> : null}
+      {projects.isError ? (
+        <p className="px-2 text-xs text-muted-foreground">
+          Couldn’t load projects.
+        </p>
+      ) : null}
+      {!projects.isPending && !projects.isError && !matches.length ? (
+        <p className="px-2 text-xs text-muted-foreground">
+          {filter.trim() ? 'No matching projects' : 'No recent projects'}
+        </p>
+      ) : null}
       {matches.slice(0, 20).map((entry) => {
         const id = designPageId(entry.chat);
         if (!id) return null;
@@ -71,15 +94,23 @@ export function ProjectLinks({
             key={entry.chat}
             to="/studio/design/$designId"
             params={{ designId: id }}
-            onClick={onOpen}
+            onClick={() => onOpen(entry.chat)}
             title={entry.title}
+            aria-current={activeChat === entry.chat ? 'location' : undefined}
             className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <PendingIcon to="/studio/design/$designId">
-              <AppWindow className="size-4 shrink-0" />
+              {product.kind === 'deck' ? (
+                <Presentation className="size-4 shrink-0" />
+              ) : (
+                <AppWindow className="size-4 shrink-0" />
+              )}
             </PendingIcon>
             <span className="truncate">
-              {entry.title || 'Design conversation'}
+              {entry.title ||
+                (product.kind === 'deck'
+                  ? 'Untitled presentation'
+                  : 'Design conversation')}
             </span>
           </Link>
         );
@@ -112,7 +143,7 @@ export function RecentProjects({
           id="recent-designs"
           className="font-heading text-xl font-medium tracking-tight"
         >
-          Recent projects
+          Your designs
         </h2>
         {matches.length > 0 ? (
           <span className="text-xs text-muted-foreground">

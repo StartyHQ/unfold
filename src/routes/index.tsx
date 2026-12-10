@@ -108,7 +108,7 @@ function LandingPage() {
     }
     setStarting(true);
     try {
-      await router.navigate({ to: '/studio' });
+      await router.navigate({ to: '/studio', search: { product: 'designs' } });
     } catch (error) {
       setProblem(errorMessage(error));
     } finally {

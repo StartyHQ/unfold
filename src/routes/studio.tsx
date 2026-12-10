@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
@@ -13,8 +14,6 @@ import {
   PanelLeft,
   PanelLeftClose,
   Play,
-  Plus,
-  Search,
   Smartphone,
 } from 'lucide-react';
 import {
@@ -28,7 +27,6 @@ import {
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
 import { HtmlDesignCanvas } from '@/components/html-design-canvas';
-import { Logo } from '@/components/logo';
 import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -37,13 +35,11 @@ import { AccountButton } from '@/components/studio/account-button';
 import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { CreditGuide } from '@/components/studio/credit-guide';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
+import { PresentationsPage } from '@/components/studio/presentations-page';
+import { ProductSidebar } from '@/components/studio/product-sidebar';
 import { ProjectShare } from '@/components/studio/project-share';
 import { ProjectTitle } from '@/components/studio/project-title';
-import {
-  ProjectLinks,
-  ProjectSearch,
-  RecentProjects,
-} from '@/components/studio/sightline-projects';
+import { RecentProjects } from '@/components/studio/sightline-projects';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,6 +51,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from '@/components/ui/toast';
 import {
   Popover,
   PopoverContent,
@@ -80,16 +78,34 @@ import {
   withDesignTarget,
   type DesignElementTarget,
 } from '@/lib/design-studio';
+import { designs, presentations } from '@/lib/products';
+import { errorMessage } from '@/lib/public-error';
+import {
+  lastStudioProductQuery,
+  rememberStudioProduct,
+} from '@/lib/studio-products.functions';
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
 
 export const Route = createFileRoute('/studio')({
-  beforeLoad: ({ context, location }) => {
+  validateSearch: (search): { product?: 'designs' } =>
+    search.product === designs.id ? { product: designs.id } : {},
+  beforeLoad: async ({ context, location, search }) => {
     if (!context.viewer)
       throw redirect({
         to: '/sign-in',
         search: { next: location.href },
         replace: true,
       });
+    if (
+      location.pathname.replace(/\/$/, '') === designs.to &&
+      !search.product
+    ) {
+      const last = await context.queryClient.ensureQueryData(
+        lastStudioProductQuery(context.viewer.id)
+      );
+      if (last === presentations.id)
+        throw redirect({ to: presentations.to, replace: true });
+    }
   },
   head: () => ({
     meta: [
@@ -119,24 +135,120 @@ function subscribeToWorkspaceWidth(notify: () => void) {
 
 function StudioPage() {
   const { viewer } = Route.useRouteContext();
-  return <DesignWorkspace key={viewer?.id ?? 'guest'} viewerId={viewer?.id} />;
+  return viewer ? (
+    <>
+      <StudioProductPage key={viewer.id} viewerId={viewer.id} />
+      <Outlet />
+    </>
+  ) : null;
 }
 
-function DesignWorkspace({ viewerId }: { viewerId?: string }) {
+function StudioProductPage({ viewerId }: { viewerId: string }) {
+  const workspace = useMatch({
+    from: '/studio/design/$designId',
+    shouldThrow: false,
+  });
+  const presentationPage = useMatch({
+    from: '/studio/presentations',
+    shouldThrow: false,
+  });
+  const deck =
+    workspace?.loaderData?.kind === 'deck' ? workspace.loaderData : undefined;
+  const product = presentationPage || deck ? presentations : designs;
+  const [expanded, setExpanded] = useState(true);
+  const client = useQueryClient();
+  const { mutate: remember } = useMutation({
+    scope: { id: `studio-product:${viewerId}` },
+    mutationFn: (data: typeof product.id) => rememberStudioProduct({ data }),
+    onError: (error, attempted) => {
+      const { queryKey } = lastStudioProductQuery(viewerId);
+      if (client.getQueryData(queryKey) === attempted) {
+        client.removeQueries({ queryKey, exact: true });
+        toast.add({
+          title: 'Couldn’t remember your Studio page',
+          description: errorMessage(error),
+          type: 'error',
+        });
+      }
+    },
+  });
+  const ready = !workspace || workspace.status === 'success';
+  useEffect(() => {
+    if (!ready) return;
+    const { queryKey } = lastStudioProductQuery(viewerId);
+    if (client.getQueryData(queryKey) === product.id) return;
+    client.setQueryData(queryKey, product.id);
+    remember(product.id);
+  }, [client, product.id, ready, remember, viewerId]);
+
+  if (!ready) {
+    if (workspace?.status !== 'pending') return null;
+    return (
+      <ProductSidebar
+        product={designs}
+        projects={{ isPending: true, isError: false }}
+        filter=""
+        setFilter={ignoreFilter}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        searchHidden
+      >
+        <main
+          aria-busy="true"
+          aria-label="Opening project"
+          className="grid content-start gap-4 p-4"
+        >
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="aspect-video w-full" />
+        </main>
+      </ProductSidebar>
+    );
+  }
+  if (product.id === presentations.id) {
+    const chat =
+      deck && workspace ? designChatId(workspace.params.designId) : null;
+    return (
+      <PresentationsPage
+        viewerId={viewerId}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        project={chat && deck ? { chat, title: deck.title } : undefined}
+      />
+    );
+  }
+  return (
+    <DesignWorkspace
+      viewerId={viewerId}
+      expanded={expanded}
+      setExpanded={setExpanded}
+    />
+  );
+}
+
+function ignoreFilter() {}
+
+function DesignWorkspace({
+  viewerId,
+  expanded,
+  setExpanded,
+}: {
+  viewerId: string;
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+}) {
   const navigate = Route.useNavigate();
   const match = useMatch({
     from: '/studio/design/$designId',
     shouldThrow: false,
   });
-  const requestedChat = match
-    ? (designChatId(match.params.designId) ?? undefined)
-    : undefined;
+  const requestedChat =
+    match?.status === 'success'
+      ? (designChatId(match.params.designId) ?? undefined)
+      : undefined;
   const workbench = Boolean(requestedChat);
   const projects = useSightlineProjects();
   const project = projects.data?.find(({ chat }) => chat === requestedChat);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
-  const [sidebar, setSidebar] = useState(true);
-  const [drawer, setDrawer] = useState(false);
   const [filter, setFilter] = useState('');
   const [mode, setMode] = useState<Mode>('design');
   const [reopenFitRequest, requestReopenFit] = useState(0);
@@ -158,8 +270,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
   }>();
   const composer = useRef<HTMLDivElement>(null);
   const chatToggle = useRef<HTMLButtonElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-  const mobileSearch = useRef<HTMLInputElement>(null);
   const promptOpen =
     conversation?.chat === requestedChat ? conversation?.open : undefined;
   const wide = useSyncExternalStore(
@@ -201,18 +311,19 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
       requestReopenFit((value) => value + 1);
       return;
     }
-    setDrawer(false);
     setTarget(null);
     setPrompt('');
     void navigate({ to: '/studio/design/$designId', params: { designId: id } });
   }
 
   function startProject() {
-    setDrawer(false);
     setTarget(null);
     setPrompt('');
     setMode('design');
-    if (workbench) void navigate({ to: '/studio' });
+    if (workbench)
+      void navigate({ to: designs.to, search: { product: designs.id } }).then(
+        () => requestAnimationFrame(focusPrompt)
+      );
     else focusPrompt();
   }
 
@@ -230,18 +341,6 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
 
   useEffect(() => {
     const toggle = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        if (workbench) return;
-        event.preventDefault();
-        if (window.matchMedia('(width < 768px)').matches) {
-          setDrawer(true);
-          requestAnimationFrame(() => mobileSearch.current?.focus());
-        } else {
-          setSidebar(true);
-          requestAnimationFrame(() => search.current?.focus());
-        }
-        return;
-      }
       const element = event.target;
       if (
         element instanceof Element &&
@@ -274,7 +373,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     };
     document.addEventListener('keydown', toggle);
     return () => document.removeEventListener('keydown', toggle);
-  }, [requestedChat, workbench, toggleConversation, canPresent]);
+  }, [requestedChat, toggleConversation, canPresent]);
 
   const account = (
     <AccountButton
@@ -283,135 +382,21 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
       accounts={<Link to="/settings" hash="connected-accounts" />}
     />
   );
-  const home = (
-    <Link
-      to="/"
-      aria-label="Unfold home"
-      className="sight-brand inline-flex min-h-8 min-w-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <PendingIcon to="/">
-        <Logo />
-      </PendingIcon>
-    </Link>
-  );
-  const launch = (
-    <Button
-      variant="secondary"
-      size="default"
-      className="sight-new w-full justify-start"
-      onClick={startProject}
-      title="New project"
-      aria-label="New project"
-    >
-      <Plus data-icon="inline-start" />
-      <span>New project</span>
-    </Button>
-  );
-
   return (
-    <div
-      className={cn(
-        'sight-studio bg-background text-foreground',
-        workbench ? 'sight-workspace' : 'sight-dashboard'
-      )}
-      data-rail={sidebar ? 'expanded' : 'collapsed'}
+    <ProductSidebar
+      product={designs}
+      projects={projects}
+      filter={filter}
+      setFilter={setFilter}
+      onNew={startProject}
+      onOpen={(chat) => {
+        if (requestedChat === chat) requestReopenFit((value) => value + 1);
+        else if (!workbench) setPrompt('');
+      }}
+      activeChat={requestedChat}
+      expanded={expanded}
+      setExpanded={setExpanded}
     >
-      {!workbench ? (
-        <>
-          <aside className="sight-sidebar hidden min-h-0 flex-col gap-3 border-r bg-card px-3 py-4 md:flex">
-            <div className="sight-sidebar-top flex items-center justify-between gap-2">
-              {home}
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                className="shrink-0 text-muted-foreground"
-                aria-expanded={sidebar}
-                aria-label={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
-                onClick={() => setSidebar(!sidebar)}
-                title={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
-              >
-                <PanelLeft />
-              </Button>
-            </div>
-            {launch}
-            <div className="sight-side-search">
-              <ProjectSearch
-                input={search}
-                filter={filter}
-                onFilter={setFilter}
-              />
-            </div>
-            {!sidebar ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Search projects"
-                title="Search projects (Ctrl/⌘ K)"
-                onClick={() => {
-                  setSidebar(true);
-                  requestAnimationFrame(() => search.current?.focus());
-                }}
-              >
-                <Search />
-              </Button>
-            ) : (
-              <ProjectLinks
-                projects={projects}
-                filter={filter}
-                onOpen={() => setPrompt('')}
-              />
-            )}
-            <div className="sight-side-account mt-auto flex flex-col gap-2 border-t pt-3">
-              {account}
-              <PrivacyChoices className="sight-side-privacy px-2 text-xs text-muted-foreground hover:underline" />
-            </div>
-          </aside>
-          <header className="sight-mobile-header h-13 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b bg-card px-3">
-            <Popover open={drawer} onOpenChange={setDrawer}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label="Project navigation"
-                    className="justify-self-start"
-                  />
-                }
-              >
-                <PanelLeft />
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 gap-2">
-                <PopoverTitle className="sr-only">
-                  Project navigation
-                </PopoverTitle>
-                {launch}
-                <ProjectSearch
-                  input={mobileSearch}
-                  filter={filter}
-                  onFilter={setFilter}
-                />
-                <ProjectLinks
-                  projects={projects}
-                  filter={filter}
-                  onOpen={() => {
-                    setPrompt('');
-                    setDrawer(false);
-                  }}
-                />
-                <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
-              </PopoverContent>
-            </Popover>
-            <div className="flex min-w-0 items-center justify-center">
-              {home}
-            </div>
-            <div className="flex items-center gap-1 justify-self-end">
-              <CreditGuide />
-              <ModeToggle />
-              <div className="sight-avatar-only">{account}</div>
-            </div>
-          </header>
-        </>
-      ) : null}
       <main
         className={cn(
           'min-w-0',
@@ -424,7 +409,8 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
           <header className="sight-workspace-bar relative z-45 grid shrink-0 items-center gap-2 border-b bg-card px-2 sm:px-4">
             <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <Link
-                to="/studio"
+                to={designs.to}
+                search={{ product: designs.id }}
                 aria-label="Back to projects"
                 title="Back to projects"
                 onClick={() => {
@@ -436,7 +422,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   'shrink-0 text-muted-foreground'
                 )}
               >
-                <PendingIcon to="/studio">
+                <PendingIcon to={designs.to}>
                   <ArrowLeft />
                 </PendingIcon>
               </Link>
@@ -553,6 +539,9 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
             <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
               <div className="sight-particle-wave" aria-hidden="true" />
               <Reveal>
+                <p className="mb-3 text-sm font-medium text-muted-foreground">
+                  Designs
+                </p>
                 <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
                   What are you designing?
                 </h1>
@@ -791,8 +780,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Outlet />
       </main>
-    </div>
+    </ProductSidebar>
   );
 }

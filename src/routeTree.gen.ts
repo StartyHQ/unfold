@@ -23,6 +23,7 @@ import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
 import { Route as ApiTryRouteImport } from './routes/api/try';
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback';
+import { Route as StudioPresentationsRouteImport } from './routes/studio.presentations';
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$';
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api/payments/webhook';
 import { Route as StudioDesignDesignIdRouteImport } from './routes/studio.design.$designId';
@@ -98,6 +99,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any);
+const StudioPresentationsRoute = StudioPresentationsRouteImport.update({
+  id: '/presentations',
+  path: '/presentations',
+  getParentRoute: () => StudioRoute,
+} as any);
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/presentations': typeof StudioPresentationsRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/presentations': typeof StudioPresentationsRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/presentations': typeof StudioPresentationsRoute;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/presentations'
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/presentations'
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/presentations'
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
@@ -363,6 +375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/studio/presentations': {
+      id: '/studio/presentations';
+      path: '/presentations';
+      fullPath: '/studio/presentations';
+      preLoaderRoute: typeof StudioPresentationsRouteImport;
+      parentRoute: typeof StudioRoute;
+    };
     '/api/auth/$': {
       id: '/api/auth/$';
       path: '/api/auth/$';
@@ -395,10 +414,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface StudioRouteChildren {
+  StudioPresentationsRoute: typeof StudioPresentationsRoute;
   StudioDesignDesignIdRoute: typeof StudioDesignDesignIdRoute;
 }
 
 const StudioRouteChildren: StudioRouteChildren = {
+  StudioPresentationsRoute: StudioPresentationsRoute,
   StudioDesignDesignIdRoute: StudioDesignDesignIdRoute,
 };
 

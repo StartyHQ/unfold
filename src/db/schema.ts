@@ -66,9 +66,19 @@ export const designProjects = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     chatId: text().notNull(),
     title: text().notNull(),
+    kind: text({ enum: ['design', 'deck'] })
+      .notNull()
+      .default('design'),
   },
   (project) => [primaryKey({ columns: [project.userId, project.chatId] })]
 );
+
+export const studioPreferences = pgTable('studio_preferences', {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  lastProduct: text({ enum: ['designs', 'presentations'] }).notNull(),
+});
 
 export const designShares = pgTable(
   'design_shares',

@@ -1,12 +1,14 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
 import { designChatId } from '@/lib/design-studio';
+import { readStudioProject } from '@/lib/studio-products.functions';
 
 // The parent keeps the live conversation mounted across the launcher and editor.
 export const Route = createFileRoute('/studio/design/$designId')({
   beforeLoad: ({ params }) => {
     if (!designChatId(params.designId)) throw notFound();
   },
+  loader: ({ params }) => readStudioProject({ data: params.designId }),
   head: () => ({
     meta: [
       { title: 'Design workspace | Unfold' },
