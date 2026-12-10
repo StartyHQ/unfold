@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 
 import { users } from '@/db/auth-users';
 import type { ImagePlacement, SheetPlacement } from '@/lib/design-board';
+import type { ManualImageAsset } from '@/lib/design-versions';
 
 export * from './payments';
 
@@ -96,6 +97,9 @@ export const designSchemeVersions = pgTable(
     fonts: boolean().notNull().default(false),
     surfaces: boolean().notNull().default(false),
     automatic: boolean().notNull().default(false),
+    manualHtml: text(),
+    manualSummary: text(),
+    manualImages: jsonb().$type<ManualImageAsset[]>(),
   },
   (version) => [
     index().on(version.userId, version.chatId, version.id),
@@ -103,6 +107,20 @@ export const designSchemeVersions = pgTable(
       .on(version.userId, version.chatId, version.anchor)
       .where(sql`${version.automatic}`),
   ]
+);
+
+export const designEditImageJobs = pgTable(
+  'design_edit_image_jobs',
+  {
+    jobId: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    description: text().notNull(),
+    url: text(),
+  },
+  (job) => [index().on(job.userId, job.chatId)]
 );
 
 export const designProjectThemes = pgTable(

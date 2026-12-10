@@ -28,7 +28,7 @@ const chatId = z
 const versionId = z
   .string()
   .max(24)
-  .regex(/^(?:scheme-)?\d+$/);
+  .regex(/^(?:(?:scheme|edit)-)?\d+$/);
 // Only the engine's exact text-contrast repair rules can be persisted.
 const repair =
   /^body(?:>[a-z][\w-]*:nth-of-type\([1-9]\d*\))*\{color:#[a-f0-9]{6}!important\}$/;

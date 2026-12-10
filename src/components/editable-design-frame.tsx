@@ -84,6 +84,8 @@ export function EditableDesignFrame({
   workbench,
   waiting,
   editing,
+  direct,
+  onDirectDocument,
   surfaceDrag,
   target,
   onTarget,
@@ -99,6 +101,8 @@ export function EditableDesignFrame({
   workbench: boolean;
   waiting: boolean;
   editing: boolean;
+  direct?: boolean;
+  onDirectDocument?: (doc: Document, frame: HTMLIFrameElement) => void;
   surfaceDrag?: SheetSurfaceDrag;
   target: DesignElementTarget | null;
   onTarget: (target: DesignElementTarget | null) => void;
@@ -121,7 +125,7 @@ export function EditableDesignFrame({
   );
   const doc = workbench && !waiting && sheet?.html === html ? sheet.doc : null;
   const position = target?.path;
-  const canDragSurface = !!surfaceDrag && !editing;
+  const canDragSurface = !!surfaceDrag && !editing && !direct;
   const dragSheet = useEffectEvent(
     (phase: 'begin' | 'move' | 'finish' | 'cancel', event: PointerEvent) =>
       // Frame-relative coordinates drift as the scaled sheet follows the mouse.
@@ -345,6 +349,7 @@ export function EditableDesignFrame({
                     setSheet({ doc, html });
                     setItems(elements);
                     onReady(elements.length > 0);
+                    if (direct) onDirectDocument?.(doc, event.currentTarget);
                   } else {
                     setSheet(null);
                     setItems([]);

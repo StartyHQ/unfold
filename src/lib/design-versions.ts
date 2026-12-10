@@ -17,7 +17,18 @@ export type SchemeRevision = {
   fixesCss: string;
   fonts?: boolean;
   surfaces?: boolean;
+  manualHtml?: string | null;
+  manualSummary?: string | null;
+  manualImages?: ManualImageAsset[] | null;
 };
+
+export type ManualImageAsset = string | { url: string; fileId: string };
+
+export function manualImageUrls(items?: readonly ManualImageAsset[] | null) {
+  return (
+    items?.map((item) => (typeof item === 'string' ? item : item.url)) ?? []
+  );
+}
 
 type DesignMessage = {
   role: string;
@@ -38,6 +49,7 @@ type DesignVersion = {
   theme?: { scheme: string; fonts: boolean; surfaces: boolean };
   /** A copy of an older version, made with "Restore this version". */
   restored?: boolean;
+  manual?: boolean;
 };
 
 // Generated replies, image-only revisions and manual palettes all feed the
@@ -83,6 +95,7 @@ export function designVersions(
         ...identity,
         label: undefined,
         restored: undefined,
+        manual: undefined,
         edits: [
           ...previous.edits,
           {
@@ -98,6 +111,22 @@ export function designVersions(
     if (versions.at(-1)?.id !== identity.id) continue;
     for (const recipe of byAnchor.get(anchor) ?? []) {
       const base = byId.get(recipe.base);
+      if (base && recipe.scheme === 'manual-edit' && recipe.manualHtml) {
+        const references = manualImageUrls(recipe.manualImages);
+        for (const url of references) images.add(url);
+        add({
+          ...base,
+          anchor,
+          id: `edit-${recipe.id}`,
+          label: `Edited: ${recipe.manualSummary}`,
+          html: recipe.manualHtml,
+          images: new Set([...base.images, ...references]),
+          edits: [],
+          manual: true,
+          restored: undefined,
+        });
+        continue;
+      }
       if (base && recipe.scheme === RESTORE_ID) {
         // Same page and same theme as the old version, now the newest one.
         add({
@@ -106,6 +135,7 @@ export function designVersions(
           id: `scheme-${recipe.id}`,
           label: `Restored Version ${versions.indexOf(base) + 1}`,
           restored: true,
+          manual: undefined,
         });
         continue;
       }
@@ -122,6 +152,7 @@ export function designVersions(
         id: `scheme-${recipe.id}`,
         label: `Theme: ${scheme.name}${theme.fonts ? ' + fonts' : ''}${theme.surfaces ? ' + shapes' : ''}`,
         theme,
+        manual: undefined,
         html: recolorHtml(base.html, scheme, undefined, {
           ...theme,
           fixesCss: recipe.fixesCss,

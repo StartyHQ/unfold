@@ -152,12 +152,21 @@ export function prepareDesignImages(
 
 export function staticDesignDocument(
   input: HTMLTemplateElement,
-  images: ReadonlyMap<string, EmbeddedDesignImage>
+  images: ReadonlyMap<string, EmbeddedDesignImage>,
+  editor = false
 ) {
   const output = document.createElement('div');
   const styles: string[] = [];
   const repairs: string[] = [];
   let title = 'Unfold design';
+  const numbers = new Map(
+    editor
+      ? [...input.content.querySelectorAll('*')].map((node, index) => [
+          node,
+          String(index),
+        ])
+      : []
+  );
 
   function copyAttributes(from: Element, to: Element, svg = false) {
     for (const { name, value } of from.attributes) {
@@ -235,10 +244,23 @@ export function staticDesignDocument(
     if (discard.has(tag)) return;
     const isImage = tag === 'img';
     const image = isImage ? images.get(imageReference(node)) : undefined;
-    if (isImage && !image) return;
+    if (isImage && !image && !editor) return;
     const kept = tags.has(tag) || isImage ? document.createElement(tag) : null;
     if (kept) {
       copyAttributes(node, kept);
+      if (editor) {
+        const number = numbers.get(node);
+        if (number !== undefined)
+          kept.setAttribute('data-unfold-editor-node', number);
+        const href =
+          node.getAttribute('href') ?? node.getAttribute('data-design-href');
+        if ((tag === 'a' || tag === 'button') && href)
+          kept.setAttribute('data-unfold-editor-href', href);
+        if (isImage) {
+          kept.setAttribute('data-unfold-editor-image', imageReference(node));
+          kept.setAttribute('alt', node.getAttribute('alt') ?? '');
+        }
+      }
       if (tag === 'button') kept.setAttribute('type', 'button');
       if (isImage && image) {
         kept.setAttribute('src', image.data);

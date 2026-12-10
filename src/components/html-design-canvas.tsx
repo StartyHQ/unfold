@@ -4,7 +4,12 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { ClientOnly, Link, useRouteContext } from '@tanstack/react-router';
+import {
+  ClientOnly,
+  Link,
+  useBlocker,
+  useRouteContext,
+} from '@tanstack/react-router';
 import {
   Ellipsis,
   Monitor,
@@ -30,6 +35,16 @@ import {
   type SheetSurfaceDrag,
 } from '@/components/design-workspace-canvas';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -63,8 +78,13 @@ import { useDesignAccess } from '@/hooks/use-design-access';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import type { DesignElementTarget } from '@/lib/design-studio';
+import {
+  saveManualDesign,
+  undoManualDesign,
+} from '@/lib/design-manual.functions';
+import { manualEditInput } from '@/lib/design-manual';
 import { RESTORE_ID } from '@/lib/color-schemes.js';
-import { designVersions } from '@/lib/design-versions';
+import { designVersions, manualImageUrls } from '@/lib/design-versions';
 import {
   deleteDesignScheme,
   designSchemeInput,
@@ -83,6 +103,7 @@ import {
 } from '@/lib/static-design-document';
 
 import { EditableDesignFrame } from './editable-design-frame';
+import { DirectDesignEditor, type DirectSave } from './direct-design-editor';
 
 type Viewport = 'desktop' | 'mobile';
 
@@ -106,6 +127,7 @@ export function HtmlDesignCanvas({
   format,
   onFramePrompt,
   onEditPrompt,
+  onDirectDirty,
 }: {
   messages: ChatMessage[];
   writing: boolean;
@@ -126,6 +148,7 @@ export function HtmlDesignCanvas({
   format: Viewport;
   onFramePrompt: (text: string) => void;
   onEditPrompt: () => void;
+  onDirectDirty: (dirty: boolean) => void;
 }) {
   const [selection, setSelection] = useState<{
     value: string;
@@ -144,6 +167,11 @@ export function HtmlDesignCanvas({
     [messages, schemes.data, writing, failed]
   );
   const latest = versions.at(-1);
+  const [directBase, setDirectBase] = useState<(typeof versions)[number]>();
+  function reportDirectDirty(dirty: boolean) {
+    setDirectBase(dirty ? (directBase ?? chosen) : undefined);
+    onDirectDirty(dirty);
+  }
   const themeQuery = designThemesQuery(viewer?.id ?? '', chatId);
   const themes = useQuery({
     ...themeQuery,
@@ -168,9 +196,11 @@ export function HtmlDesignCanvas({
     onCanvasState(chatId, hasDesign, loading);
   }, [chatId, hasDesign, loading, onCanvasState]);
   const chosen =
+    directBase ??
     (selection?.latest === latest?.id
       ? versions.find((item) => item.id === selection?.value)
-      : null) ?? latest;
+      : null) ??
+    latest;
   const frameIdentity =
     chosen && handoff?.versions.includes(chosen.id)
       ? handoff.frame
@@ -303,6 +333,30 @@ export function HtmlDesignCanvas({
         : new Map<string, string>(),
     [workbench, messages, writing]
   );
+  const projectImages = useMemo(() => {
+    const images = new Map(assets);
+    for (const row of schemes.data ?? []) {
+      for (const url of manualImageUrls(row.manualImages))
+        if (!images.has(url)) images.set(url, 'Saved project image');
+    }
+    return images;
+  }, [assets, schemes.data]);
+  async function saveDirect(base: string, edit: DirectSave) {
+    const parsed = manualEditInput.safeParse({ chat: chatId, base, ...edit });
+    if (!parsed.success)
+      throw new PublicError('This edit is too large to save.');
+    const saved = await saveManualDesign({ data: parsed.data });
+    await client.cancelQueries({ queryKey: query.queryKey });
+    reportDirectDirty(false);
+    client.setQueryData(query.queryKey, (rows) =>
+      [...(rows ?? []).filter((row) => row.id !== saved.id), saved].sort(
+        (a, b) => a.id - b.id
+      )
+    );
+    void client.invalidateQueries({
+      queryKey: ['chats', 'conversational_agent'],
+    });
+  }
   const versionPicker =
     chosen && latest && items.length > 1 ? (
       <Select
@@ -443,6 +497,7 @@ export function HtmlDesignCanvas({
                 chosen.id === latest?.id &&
                 !chosen.theme &&
                 !chosen.restored &&
+                !chosen.manual &&
                 chosen.anchor >= themes.data.project.since
               ),
               onProjectTheme: themes.data
@@ -472,6 +527,29 @@ export function HtmlDesignCanvas({
             chatId={chatId}
             reopenFitRequest={reopenFitRequest}
             assets={assets}
+            projectImages={projectImages}
+            onDirectDirty={reportDirectDirty}
+            onSaveDirect={
+              schemes.data ? (edit) => saveDirect(chosen.id, edit) : undefined
+            }
+            onUndoSaved={
+              chosen.id === latest?.id &&
+              chosen.manual &&
+              chosen.id.startsWith('edit-')
+                ? async () => {
+                    const undone = await undoManualDesign({
+                      data: { chat: chatId, id: Number(chosen.id.slice(5)) },
+                    });
+                    await client.cancelQueries({ queryKey: query.queryKey });
+                    client.setQueryData(query.queryKey, (rows) =>
+                      rows?.filter((row) => row.id !== undone.id)
+                    );
+                    void client.invalidateQueries({
+                      queryKey: ['chats', 'conversational_agent'],
+                    });
+                  }
+                : undefined
+            }
             versionPicker={
               workbench ? (
                 <>
@@ -575,6 +653,10 @@ function HtmlPreview({
   chatId,
   reopenFitRequest,
   assets,
+  projectImages,
+  onDirectDirty,
+  onSaveDirect,
+  onUndoSaved,
   versionPicker,
   canEdit,
   target,
@@ -607,6 +689,10 @@ function HtmlPreview({
   chatId: string;
   reopenFitRequest: number;
   assets: ReadonlyMap<string, string>;
+  projectImages: ReadonlyMap<string, string>;
+  onDirectDirty: (dirty: boolean) => void;
+  onSaveDirect?: (edit: DirectSave) => Promise<void>;
+  onUndoSaved?: () => Promise<void>;
   versionPicker: ReactNode;
   canEdit: boolean;
   target: DesignElementTarget | null;
@@ -625,6 +711,24 @@ function HtmlPreview({
   const [fitRequest, requestFit] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
+  const [direct, setDirect] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [directDocument, setDirectDocument] = useState<{
+    doc: Document;
+    frame: HTMLIFrameElement;
+  } | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [savingDirect, setSavingDirect] = useState(false);
+  const [undoError, setUndoError] = useState('');
+  const [confirmAction, setConfirmAction] = useState<
+    'close' | 'ai' | 'undo' | null
+  >(null);
+  const directActive = direct && workbench && !prototype && (canEdit || dirty);
+  const navigation = useBlocker({
+    shouldBlockFn: () => dirty || savingDirect,
+    enableBeforeUnload: dirty || savingDirect,
+    withResolver: true,
+  });
   const [frameReady, setFrameReady] = useState(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const prepared = useMemo(() => {
@@ -645,7 +749,7 @@ function HtmlPreview({
     combine: combineImages,
   });
   const missingImage = prepared.missed > 0 || picture.failed > 0;
-  const html = useMemo(() => {
+  const rendered = useMemo(() => {
     const loaded = new Map<string, EmbeddedDesignImage>();
     prepared.urls.forEach((url, index) => {
       const image = picture.data[index];
@@ -655,8 +759,15 @@ function HtmlPreview({
       loaded.size === prepared.urls.length || !edits.length
         ? prepared.input
         : prepareDesignImages(source, edits, images, loaded).input;
-    return staticDesignDocument(input, loaded);
-  }, [prepared, picture.data, source, edits, images]);
+    return {
+      input: prepared.input,
+      html: staticDesignDocument(input, loaded),
+      editorHtml: directActive
+        ? staticDesignDocument(prepared.input, loaded, true)
+        : undefined,
+    };
+  }, [prepared, picture.data, source, edits, images, directActive]);
+  const { html } = rendered;
   const width = viewport === 'desktop' ? 1440 : 390;
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
   const designHeight = viewport === 'desktop' ? 900 : 844;
@@ -698,10 +809,44 @@ function HtmlPreview({
     onTarget(null);
   }
 
+  function markDirty(next: boolean) {
+    setDirty(next);
+    onDirectDirty(next);
+  }
+  function closeDirect() {
+    markDirty(false);
+    setDirectDocument(null);
+    setDirect(false);
+  }
+  function startDirect() {
+    if (!onSaveDirect) return;
+    onTarget(null);
+    setEditing(false);
+    setDirect(true);
+  }
   const actionEdit = () => {
+    if (savingDirect) return;
+    if (dirty) {
+      setConfirmAction('ai');
+      return;
+    }
+    closeDirect();
     setEditing(true);
     onEditPrompt();
   };
+  async function undoSaved() {
+    if (!onUndoSaved) return;
+    setUndoBusy(true);
+    setUndoError('');
+    try {
+      await onUndoSaved();
+      setConfirmAction(null);
+    } catch (error) {
+      setUndoError(errorMessage(error));
+    } finally {
+      setUndoBusy(false);
+    }
+  }
   const actionVariation = () =>
     onFramePrompt(
       'Create a variation of the latest design with the same goal and content, but a different visual direction. '
@@ -718,7 +863,8 @@ function HtmlPreview({
 
   const frame = (scale: number, surfaceDrag?: SheetSurfaceDrag) => (
     <EditableDesignFrame
-      html={html}
+      key={directActive ? 'direct' : 'view'}
+      html={rendered.editorHtml ?? html}
       iframeRef={iframe}
       width={width}
       viewportHeight={viewportHeight}
@@ -726,6 +872,8 @@ function HtmlPreview({
       workbench={workbench}
       waiting={waiting}
       editing={editActive}
+      direct={directActive}
+      onDirectDocument={(doc, frame) => setDirectDocument({ doc, frame })}
       surfaceDrag={surfaceDrag}
       target={target}
       onTarget={onTarget}
@@ -773,29 +921,39 @@ function HtmlPreview({
               <Smartphone aria-hidden="true" />
             </Button>
           </div>
-          {versionPicker}
+          {!directActive && versionPicker}
         </div>
         <div className={cn('flex items-center gap-2', workbench && 'ml-auto')}>
-          {workbench && frameReady && canEdit && !picture.loading ? (
+          {workbench &&
+          frameReady &&
+          canEdit &&
+          !picture.loading &&
+          (onSaveDirect || editActive) ? (
             <Button
               size="sm"
-              variant={editActive ? 'secondary' : 'outline'}
-              aria-pressed={editActive}
+              disabled={savingDirect}
+              variant={editActive || directActive ? 'secondary' : 'outline'}
+              aria-pressed={editActive || directActive}
               title={
                 editActive
                   ? 'Finish picking HTML elements'
-                  : 'Pick an HTML element for a revision'
+                  : 'Edit text and images in the frame'
               }
               onClick={() => {
-                if (editActive) onTarget(null);
-                setEditing(!editActive);
+                if (directActive) {
+                  if (dirty) setConfirmAction('close');
+                  else closeDirect();
+                } else if (editActive) {
+                  onTarget(null);
+                  setEditing(false);
+                } else startDirect();
               }}
             >
               <MousePointer2 data-icon="inline-start" />
-              {editActive ? 'Done' : 'Edit'}
+              {editActive || directActive ? 'Done' : 'Edit'}
             </Button>
           ) : null}
-          {paid && (
+          {paid && !directActive && (
             <DesignExportMenu
               design={{
                 html,
@@ -807,6 +965,118 @@ function HtmlPreview({
           )}
         </div>
       </div>
+      {(directActive || editActive) && (
+        <div
+          className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1"
+          role="group"
+          aria-label="Editing mode"
+        >
+          <Button
+            size="sm"
+            variant={directActive ? 'secondary' : 'ghost'}
+            aria-pressed={directActive}
+            onClick={startDirect}
+          >
+            Edit directly
+          </Button>
+          <Button
+            size="sm"
+            variant={editActive ? 'secondary' : 'ghost'}
+            aria-pressed={editActive}
+            disabled={savingDirect}
+            onClick={actionEdit}
+          >
+            Ask AI
+          </Button>
+        </div>
+      )}
+      {directActive && directDocument && onSaveDirect && (
+        <DirectDesignEditor
+          chat={chatId}
+          {...directDocument}
+          source={source}
+          prepared={rendered.input}
+          assets={projectImages}
+          onDirty={markDirty}
+          onSave={async (edit) => {
+            setSavingDirect(true);
+            try {
+              await onSaveDirect(edit);
+            } finally {
+              setSavingDirect(false);
+            }
+          }}
+          onClose={closeDirect}
+        />
+      )}
+      {!directActive && !editActive && canEdit && onUndoSaved && (
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={undoBusy}
+            onClick={() => {
+              setUndoError('');
+              setConfirmAction('undo');
+            }}
+          >
+            Undo saved edit
+          </Button>
+        </div>
+      )}
+      <AlertDialog
+        open={Boolean(confirmAction) || navigation.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (open || undoBusy) return;
+          setConfirmAction(null);
+          navigation.reset?.();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction === 'undo'
+                ? 'Undo saved edit?'
+                : 'Discard unsaved edits?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction === 'undo'
+                ? 'The newest edited version will be removed. Your previous versions will stay in history.'
+                : 'Your changes won’t be saved. The last saved version won’t change.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {undoError && confirmAction === 'undo' && (
+            <p role="alert" className="text-xs text-destructive">
+              {undoError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={undoBusy}>
+              {confirmAction === 'undo' ? 'Cancel' : 'Keep editing'}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              loading={undoBusy}
+              disabled={savingDirect}
+              onClick={() => {
+                if (confirmAction === 'undo') {
+                  void undoSaved();
+                  return;
+                }
+                closeDirect();
+                if (confirmAction === 'ai') {
+                  setEditing(true);
+                  onEditPrompt();
+                }
+                setConfirmAction(null);
+                navigation.proceed?.();
+              }}
+            >
+              {confirmAction === 'undo' ? 'Undo saved edit' : 'Discard changes'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {!paid && (
         <p
           className={cn(
@@ -868,7 +1138,7 @@ function HtmlPreview({
           measure={measure}
           viewportWidth={width}
           fitScale={fitScale}
-          editing={editActive}
+          editing={editActive || directActive}
           sheetTop={Math.max(
             Math.min(28, size.height * 0.12),
             (size.height - bottomRoom - viewportHeight * fitScale) / 2
@@ -902,7 +1172,7 @@ function HtmlPreview({
             </ContextMenu>
           )}
           frameTools={
-            !waiting ? (
+            !waiting && !directActive ? (
               <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm">
                 <Button
                   size="sm"
@@ -980,11 +1250,18 @@ function HtmlPreview({
                 scrollable={paid}
                 onApply={applyScheme}
                 {...themeControls}
-                hidden={!selected || prototype || editActive || Boolean(target)}
+                hidden={
+                  !selected ||
+                  prototype ||
+                  editActive ||
+                  directActive ||
+                  Boolean(target)
+                }
                 autoApply={
                   themeControls.autoApply &&
                   !prototype &&
                   !editActive &&
+                  !directActive &&
                   !target
                 }
               />

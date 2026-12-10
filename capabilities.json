@@ -8,5 +8,15 @@
         "session": "design_prompt"
       }
     ]
+  },
+  "text_to_image@2": {
+    "uses": [
+      {
+        "where": "src/lib/design-manual.functions.ts#generateEditImage",
+        "for": "generate a replacement raster image for an individually selected design image slot",
+        "call": "run",
+        "inputs": ["prompt", "image_size", "output_format"]
+      }
+    ]
   }
 }

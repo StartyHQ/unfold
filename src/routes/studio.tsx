@@ -150,6 +150,8 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     element: DesignElementTarget;
   } | null>(null);
   const [presentation, setPresentation] = useState<string | null>(null);
+  const [dirtyChat, setDirtyChat] = useState<string | null>(null);
+  const directDirty = Boolean(requestedChat && dirtyChat === requestedChat);
   const [available, setAvailable] = useState<{
     chat: string;
     hasDesign: boolean;
@@ -175,7 +177,9 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
     }));
   }, [requestedChat, wide]);
   const canPresent =
-    available?.chat === requestedChat && available?.hasDesign === true;
+    !directDirty &&
+    available?.chat === requestedChat &&
+    available?.hasDesign === true;
   const prototype = Boolean(requestedChat && presentation === requestedChat);
 
   useEffect(restoreSignInDraft, []);
@@ -598,6 +602,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               workbench,
               promptOpen,
               conversationOpen,
+              sendBlocked: directDirty,
               targetLabel:
                 target?.chat === requestedChat
                   ? target?.element.label
@@ -710,6 +715,7 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                   openId={null}
                   prototype={prototype}
                   onClosePrototype={() => setPresentation(null)}
+                  onDirectDirty={(dirty) => setDirtyChat(dirty ? chatId : null)}
                   title={project?.title ?? 'Design'}
                   format={format}
                   onOpenPrototype={() => setPresentation(chatId)}

@@ -13,7 +13,7 @@ export const Route = createFileRoute('/studio/design/$designId')({
       {
         name: 'description',
         content:
-          'Preview an HTML mockup, select elements for a prompt-based revision, compare versions, and export your design from the Unfold workspace.',
+          'Edit text and images on your artboard, ask AI for targeted revisions, compare versions, and export your design from the Unfold workspace.',
       },
       { name: 'robots', content: 'noindex' },
     ],

@@ -1,6 +1,9 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
-import { designSchemeVersions as table } from '@/db/schema';
+import {
+  designEditImageJobs,
+  designSchemeVersions as table,
+} from '@/db/schema';
 import { db } from '@/lib/db.server';
 import type { SchemeRevision } from '@/lib/design-versions';
 
@@ -12,6 +15,9 @@ const projection = {
   fixesCss: table.fixesCss,
   fonts: table.fonts,
   surfaces: table.surfaces,
+  manualHtml: table.manualHtml,
+  manualSummary: table.manualSummary,
+  manualImages: table.manualImages,
 };
 
 function own(userId: string, chatId: string) {
@@ -69,6 +75,8 @@ export async function insertDesignScheme(
   const d = db();
   // The lock and the write are separate statements in one transaction. The
   // write reads the head after a competing save/undo has released the lock.
+  // Hand edits share this sequence with themes and restores, so all three
+  // version kinds agree on what the newest saved version is.
   const [, [saved]] = await d.batch([
     d.execute(lockProject(userId, chatId)),
     d
@@ -80,7 +88,9 @@ export async function insertDesignScheme(
             ${userId}::uuid, ${chatId}::text, ${recipe.anchor}::integer,
             ${recipe.base}::text, ${recipe.scheme}::text, ${recipe.fixesCss}::text,
             ${recipe.fonts ?? false}::boolean, ${recipe.surfaces ?? false}::boolean,
-            ${recipe.automatic}::boolean
+            ${recipe.automatic}::boolean, ${recipe.manualHtml ?? null}::text,
+            ${recipe.manualSummary ?? null}::text,
+            ${recipe.manualImages ? JSON.stringify(recipe.manualImages) : null}::jsonb
           where ${unchangedHead(d, userId, chatId, head)}
         `
       )
@@ -114,5 +124,16 @@ export async function deleteDesignSchemeRow(
 }
 
 export async function deleteDesignSchemes(userId: string, chatId: string) {
-  await db().delete(table).where(own(userId, chatId));
+  const d = db();
+  await d.batch([
+    d.delete(table).where(own(userId, chatId)),
+    d
+      .delete(designEditImageJobs)
+      .where(
+        and(
+          eq(designEditImageJobs.userId, userId),
+          eq(designEditImageJobs.chatId, chatId)
+        )
+      ),
+  ]);
 }

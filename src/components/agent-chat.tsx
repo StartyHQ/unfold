@@ -125,6 +125,7 @@ export type AgentChatProps = {
     maxLength: number;
     options: ReactNode;
     prepare: (text: string, chatId: string) => string;
+    sendBlocked?: boolean;
     requestedChat?: string;
     workbench?: boolean;
     promptOpen?: boolean;
@@ -490,7 +491,7 @@ function PageChat({
   const lastUser = lastAsked?.content;
   // Asking again sends the same files the question had.
   const retry = (text: string) => {
-    if (blocked) return;
+    if (blocked || studio?.sendBlocked) return;
     follow();
     chat.send(text, { files: lastAsked?.attached ?? [] });
   };
@@ -508,7 +509,8 @@ function PageChat({
     'New chat';
 
   const submit = (text = draft) => {
-    if (!text.trim() || blocked || attachments.busy) return;
+    if (!text.trim() || blocked || attachments.busy || studio?.sendBlocked)
+      return;
     const message = studio ? studio.prepare(text.trim(), chat.chat) : text;
     if (gate.signedIn) {
       send(message);
@@ -740,7 +742,12 @@ function PageChat({
         )}
         <SubmitButton
           streaming={chat.streaming}
-          disabled={blocked || attachments.busy || !draft.trim()}
+          disabled={
+            blocked ||
+            attachments.busy ||
+            !draft.trim() ||
+            Boolean(studio?.sendBlocked)
+          }
           onStop={chat.stop}
           label={
             studio && !studio.dashboard
