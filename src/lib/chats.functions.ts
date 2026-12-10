@@ -20,6 +20,7 @@ import {
 } from '@/lib/design-schemes.server';
 import { designPageId } from '@/lib/design-studio';
 import { removeDesignSite } from '@/lib/design-sites.server';
+import { deleteSiteMetrics } from '@/lib/site-metrics.server';
 import { deleteProjectTheme } from '@/lib/design-themes.server';
 import { designCover, designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
@@ -32,7 +33,10 @@ export const myChats = createServerFn({ method: 'GET' })
   .validator(z.object({ agent }))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    const chats = await listChats(data.agent, { userId: user.id });
+    const chats = (await listChats(data.agent, { userId: user.id })).filter(
+      ({ chat }) =>
+        !/^(?:conversational_agent:)?design_section_[a-f0-9]{32}$/.test(chat)
+    );
     if (data.agent !== 'conversational_agent') return chats;
     const schemes = await allDesignSchemes(user.id);
     for (let offset = 0; offset < chats.length; offset += 8) {
@@ -88,6 +92,7 @@ export const forgetChat = createServerFn({ method: 'POST' })
         deleteDesignSchemes(user.id, data.chat),
         deleteProjectTheme(user.id, data.chat),
         removeDesignSite(user.id, data.chat),
+        deleteSiteMetrics(user.id, data.chat),
       ]);
     return { deleted: true };
   });

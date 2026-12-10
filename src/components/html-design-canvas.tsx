@@ -154,6 +154,11 @@ export function HtmlDesignCanvas({
     value: string;
     latest: string;
   }>();
+  const [requestedVersion, setRequestedVersion] = useState<{
+    value: string;
+    latest: string;
+  }>();
+  const [versionSwitch, setVersionSwitch] = useState(0);
   const { viewer } = useRouteContext({ from: '__root__' });
   const client = useQueryClient();
   const query = designSchemesQuery(viewer?.id ?? '', chatId);
@@ -363,7 +368,11 @@ export function HtmlDesignCanvas({
         items={items}
         value={chosen.id}
         onValueChange={(value) => {
-          if (!value) return;
+          if (!value || value === chosen.id) return;
+          if (directBase) {
+            setRequestedVersion({ value, latest: latest.id });
+            return;
+          }
           onTarget(null);
           setSelection({ value, latest: latest.id });
         }}
@@ -410,6 +419,38 @@ export function HtmlDesignCanvas({
         workbench && 'relative flex h-full min-h-0 flex-col'
       )}
     >
+      <AlertDialog
+        open={Boolean(requestedVersion)}
+        onOpenChange={(open) => {
+          if (!open) setRequestedVersion(undefined);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Switch versions without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your unsaved changes will be discarded. The last saved version
+              won’t change.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (!requestedVersion) return;
+                reportDirectDirty(false);
+                onTarget(null);
+                setVersionSwitch((value) => value + 1);
+                setSelection(requestedVersion);
+                setRequestedVersion(undefined);
+              }}
+            >
+              Discard and switch
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div
         className={cn(
           'mb-2 flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2',
@@ -484,7 +525,7 @@ export function HtmlDesignCanvas({
           fallback={<Skeleton className="h-80 w-full rounded-2xl bg-card/70" />}
         >
           <HtmlPreview
-            key={`${chatId}:${frameIdentity}:${chosen.viewport}`}
+            key={`${chatId}:${frameIdentity}:${chosen.viewport}:${versionSwitch}`}
             source={chosen.html}
             versionId={chosen.id}
             applyScheme={applyScheme}
@@ -921,7 +962,9 @@ function HtmlPreview({
               <Smartphone aria-hidden="true" />
             </Button>
           </div>
-          {!directActive && versionPicker}
+          <div inert={savingDirect} className="contents">
+            {versionPicker}
+          </div>
         </div>
         <div className={cn('flex items-center gap-2', workbench && 'ml-auto')}>
           {workbench &&
@@ -993,11 +1036,13 @@ function HtmlPreview({
       {directActive && directDocument && onSaveDirect && (
         <DirectDesignEditor
           chat={chatId}
+          base={versionId}
           {...directDocument}
           source={source}
           prepared={rendered.input}
           assets={projectImages}
           onDirty={markDirty}
+          onBusy={setSavingDirect}
           onSave={async (edit) => {
             setSavingDirect(true);
             try {

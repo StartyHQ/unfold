@@ -21,6 +21,7 @@ import { Route as StudioRouteImport } from './routes/studio';
 import { Route as ViewRouteImport } from './routes/view';
 import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
+import { Route as ApiSiteMetricsRouteImport } from './routes/api/site-metrics';
 import { Route as ApiTryRouteImport } from './routes/api/try';
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback';
 import { Route as PSplatRouteImport } from './routes/p.$';
@@ -89,6 +90,11 @@ const ApiAgentChatRoute = ApiAgentChatRouteImport.update({
   path: '/api/agent-chat',
   getParentRoute: () => rootRouteImport,
 } as any);
+const ApiSiteMetricsRoute = ApiSiteMetricsRouteImport.update({
+  id: '/api/site-metrics',
+  path: '/api/site-metrics',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ApiTryRoute = ApiTryRouteImport.update({
   id: '/api/try',
   path: '/api/try',
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
+  '/api/site-metrics': typeof ApiSiteMetricsRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/p/$': typeof PSplatRoute;
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
+  '/api/site-metrics': typeof ApiSiteMetricsRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/p/$': typeof PSplatRoute;
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/view': typeof ViewRoute;
   '/api/a': typeof ApiARoute;
   '/api/agent-chat': typeof ApiAgentChatRoute;
+  '/api/site-metrics': typeof ApiSiteMetricsRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
   '/p/$': typeof PSplatRoute;
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/api/a'
     | '/api/agent-chat'
+    | '/api/site-metrics'
     | '/api/try'
     | '/auth/callback'
     | '/p/$'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/api/a'
     | '/api/agent-chat'
+    | '/api/site-metrics'
     | '/api/try'
     | '/auth/callback'
     | '/p/$'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/api/a'
     | '/api/agent-chat'
+    | '/api/site-metrics'
     | '/api/try'
     | '/auth/callback'
     | '/p/$'
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   ViewRoute: typeof ViewRoute;
   ApiARoute: typeof ApiARoute;
   ApiAgentChatRoute: typeof ApiAgentChatRoute;
+  ApiSiteMetricsRoute: typeof ApiSiteMetricsRoute;
   ApiTryRoute: typeof ApiTryRoute;
   AuthCallbackRoute: typeof AuthCallbackRoute;
   PSplatRoute: typeof PSplatRoute;
@@ -362,6 +375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAgentChatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/api/site-metrics': {
+      id: '/api/site-metrics';
+      path: '/api/site-metrics';
+      fullPath: '/api/site-metrics';
+      preLoaderRoute: typeof ApiSiteMetricsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/api/try': {
       id: '/api/try';
       path: '/api/try';
@@ -438,6 +458,7 @@ const rootRouteChildren: RootRouteChildren = {
   ViewRoute: ViewRoute,
   ApiARoute: ApiARoute,
   ApiAgentChatRoute: ApiAgentChatRoute,
+  ApiSiteMetricsRoute: ApiSiteMetricsRoute,
   ApiTryRoute: ApiTryRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   PSplatRoute: PSplatRoute,

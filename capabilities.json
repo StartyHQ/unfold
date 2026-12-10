@@ -6,6 +6,12 @@
         "for": "clarify one interface brief and generate or revise a standalone HTML design, including filling existing image slots with images from the agent’s image tool",
         "call": "agent",
         "session": "design_prompt"
+      },
+      {
+        "where": "src/lib/design-sections.functions.ts#draftDesignSection",
+        "for": "draft one insertable or replaceable HTML section without changing the rest of the artboard",
+        "call": "agent",
+        "session": "design_section"
       }
     ]
   },

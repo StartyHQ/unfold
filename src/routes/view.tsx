@@ -6,7 +6,13 @@ import {
   Link,
   useLocation,
 } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Logo } from '@/components/logo';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -16,6 +22,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import { viewSharedDesign } from '@/lib/design-shares.functions';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
+import { choice, onChoice } from '@/lib/analytics';
+import { installSiteMeter, meterPath } from '@/lib/site-meter';
 import { errorMessage } from '@/lib/public-error';
 import {
   designImageReferences,
@@ -136,6 +144,7 @@ function SharedDesign() {
         key={key}
         cover={share.data.cover}
         scrollLocked={share.data.scrollLocked}
+        metric={share.data.metric}
       />
     </main>
   );
@@ -144,14 +153,25 @@ function SharedDesign() {
 function SharedFrame({
   cover,
   scrollLocked,
-}: Pick<SharedArtboard, 'cover' | 'scrollLocked'>) {
+  metric,
+}: Pick<SharedArtboard, 'cover' | 'scrollLocked' | 'metric'>) {
   const width = cover.viewport === 'mobile' ? 390 : 1440;
   const height = cover.viewport === 'mobile' ? 844 : 900;
   const [scale, setScale] = useState(0);
   const [doc, setDoc] = useState<Document | null>(null);
+  const privacy = useSyncExternalStore(onChoice, choice, () => null);
   useEffect(() => {
     if (doc && scrollLocked) return lockDesignScroll(doc);
   }, [doc, scrollLocked]);
+  useEffect(() => {
+    if (doc && metric && privacy !== 'no')
+      return installSiteMeter(
+        doc,
+        window,
+        new URL(meterPath, window.location.origin).href,
+        metric
+      );
+  }, [doc, metric, privacy]);
   const measure = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -220,7 +240,7 @@ function SharedFrame({
         {scale > 0 && !pictures.busy ? (
           <iframe
             title="Shared artboard"
-            sandbox={scrollLocked ? 'allow-same-origin' : ''}
+            sandbox="allow-same-origin"
             referrerPolicy="no-referrer"
             srcDoc={html}
             width={width}

@@ -44,6 +44,11 @@ export const appEvents = {
     about: 'Unfold generated raster imagery in a design conversation',
     props: {} as { image_count: number },
   },
+  design_section_drafted: {
+    from: 'server',
+    about: 'A member drafted one section with AI in the direct editor',
+    props: {} as { operation: 'add' | 'revise' },
+  },
 } satisfies Record<string, AppEvent>;
 
 export type PropValue = string | number | boolean | null;

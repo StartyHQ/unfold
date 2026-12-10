@@ -75,7 +75,14 @@ export const startInstance = createStart(() => ({
     // and are let through.
     createCsrfMiddleware({
       filter: (ctx) =>
-        ctx.handlerType === 'router' && !SAFE_METHODS.has(ctx.request.method),
+        ctx.handlerType === 'router' &&
+        !SAFE_METHODS.has(ctx.request.method) &&
+        // The opaque published artboard posts only an anonymous snapshot with
+        // a scoped signed grant. No session is accepted at that endpoint.
+        !(
+          ctx.request.method === 'POST' &&
+          new URL(ctx.request.url).pathname === '/api/site-metrics'
+        ),
       allowRequestsWithoutOriginCheck: true,
     }),
   ],

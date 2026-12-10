@@ -179,6 +179,8 @@ export async function publicSite(slug: string) {
   const [site] = await db()
     .select({
       title: designSites.title,
+      userId: designSites.userId,
+      chatId: designSites.chatId,
       description: designSites.description,
       noindex: designSites.noindex,
       html: designSites.html,

@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   integer,
   index,
   jsonb,
@@ -103,6 +104,33 @@ export const designSites = pgTable(
     publishedAt: timestamp({ withTimezone: true }),
   },
   (site) => [primaryKey({ columns: [site.userId, site.chatId] })]
+);
+
+// One bounded snapshot per navigation; successive pings update it in place.
+export const siteEvents = pgTable(
+  'site_events',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text().notNull(),
+    kind: text().$type<'share' | 'site'>().notNull(),
+    surface: text().notNull(),
+    day: date().notNull(),
+    visitor: text().notNull(),
+    referrer: text().notNull(),
+    device: text().notNull(),
+    sequence: integer().notNull(),
+    seconds: integer().notNull(),
+    depth: integer().notNull(),
+    section: integer().notNull(),
+    clicks: jsonb().$type<Record<string, number>>().notNull(),
+  },
+  (event) => [
+    index().on(event.userId, event.chatId, event.kind, event.day),
+    index().on(event.day),
+  ]
 );
 
 export const designSchemeVersions = pgTable(

@@ -38,6 +38,7 @@ import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { CreditGuide } from '@/components/studio/credit-guide';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { ProjectShare } from '@/components/studio/project-share';
+import { ProjectAnalytics } from '@/components/studio/project-analytics';
 import { ProjectPublish } from '@/components/studio/project-publish';
 import { ProjectTitle } from '@/components/studio/project-title';
 import {
@@ -513,6 +514,11 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
                     key={requestedChat}
                     chat={requestedChat}
                     id={match.params.designId}
+                    viewerId={viewerId}
+                  />
+                  <ProjectAnalytics
+                    key={`analytics-${requestedChat}`}
+                    chat={requestedChat}
                     viewerId={viewerId}
                   />
                   <ProjectPublish

@@ -50,7 +50,7 @@ export const saveManualDesign = createServerFn({ method: 'POST' })
       Boolean(conversation.running)
     ).at(-1);
     if (conversation.running || latest?.id !== data.base) throw changed();
-    const summary = editSummary(data.texts, data.images);
+    const summary = editSummary(data.texts, data.images, data.sections);
     if (!summary || new TextEncoder().encode(data.html).byteLength > 512 * 1024)
       throw new PublicError('This edit is empty or too large to save.');
     const uploads = await Promise.all(

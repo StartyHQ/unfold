@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { SectionTools } from '@/components/section-tools';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +36,7 @@ import {
   generateEditImage,
 } from '@/lib/design-manual.functions';
 import { designLink, editSummary } from '@/lib/design-manual';
+import type { SectionChanges } from '@/lib/design-sections';
 import { designAccessQuery } from '@/lib/design-plans.functions';
 import { creditCosts } from '@/lib/pricing-plans';
 import { errorMessage, PublicError } from '@/lib/public-error';
@@ -47,6 +49,7 @@ export type DirectSave = {
   html: string;
   texts: number;
   images: number;
+  sections?: SectionChanges;
   uploads: string[];
 };
 
@@ -54,22 +57,26 @@ export function DirectDesignEditor({
   doc,
   frame,
   chat,
+  base,
   source,
   prepared,
   assets,
   onDirty,
   onSave,
   onClose,
+  onBusy,
 }: {
   doc: Document;
   frame: HTMLIFrameElement;
   chat: string;
+  base: string;
   source: string;
   prepared: HTMLTemplateElement;
   assets: ReadonlyMap<string, string>;
   onDirty: (dirty: boolean) => void;
   onSave: (edit: DirectSave) => Promise<unknown>;
   onClose: () => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const [initial] = useState(() => directSnapshot(doc));
   const history = useRef(directHistory(initial));
@@ -80,6 +87,7 @@ export function DirectDesignEditor({
     redo: false,
     texts: 0,
     images: 0,
+    sections: undefined as SectionChanges | undefined,
   });
   const [selected, setSelected] = useState<HTMLElement | null>(null);
   const active = useRef<HTMLElement | null>(null);
@@ -90,15 +98,17 @@ export function DirectDesignEditor({
   const panel = useRef<HTMLDivElement>(null);
   const upload = useFileUpload();
   const [applyingImage, setApplyingImage] = useState(false);
+  const [draftingSection, setDraftingSection] = useState(false);
   const save = useMutation({
     mutationFn: onSave,
     onError: (error) => setError(errorMessage(error)),
   });
-  const busy = save.isPending || upload.isPending || applyingImage;
+  const busy =
+    save.isPending || upload.isPending || applyingImage || draftingSection;
 
   function sync() {
     const state = history.current;
-    const { texts, images } = directSource(
+    const { texts, images, sections } = directSource(
       source,
       prepared,
       initial,
@@ -109,8 +119,9 @@ export function DirectDesignEditor({
       redo: Boolean(state.future.length),
       texts,
       images,
+      sections,
     });
-    onDirty(Boolean(texts || images));
+    onDirty(Boolean(editSummary(texts, images, sections)));
   }
   function record(node: HTMLElement) {
     node.setAttribute(editTouched, '');
@@ -176,7 +187,7 @@ export function DirectDesignEditor({
     );
     event.preventDefault();
     event.stopPropagation();
-    if (save.isPending) return;
+    if (busy) return;
     if (target) {
       if (active.current === target) {
         if (!target.isContentEditable && target.localName !== 'img') {
@@ -198,8 +209,7 @@ export function DirectDesignEditor({
     } else clearFocus();
   });
   const change = useEffectEvent(() => {
-    if (active.current?.isContentEditable && !save.isPending)
-      record(active.current);
+    if (active.current?.isContentEditable && !busy) record(active.current);
   });
   const shortcuts = useEffectEvent((event: KeyboardEvent, outside: boolean) => {
     const node = event.target as HTMLElement | null;
@@ -238,7 +248,7 @@ export function DirectDesignEditor({
     document.body.appendChild(probe);
     const color = window.getComputedStyle(probe).color;
     probe.remove();
-    style.textContent = `${editableSelector}:hover,[${activeAttr}]{outline:2px solid ${color}!important;outline-offset:2px}${editableSelector}:not(img){cursor:text!important}${editableSelector}:is(img){cursor:pointer!important}`;
+    style.textContent = `[data-unfold-editor-section-active]{outline:1px dashed ${color}!important;outline-offset:-1px}${editableSelector}:hover,[${activeAttr}]{outline:2px solid ${color}!important;outline-offset:2px}${editableSelector}:not(img){cursor:text!important}${editableSelector}:is(img){cursor:pointer!important}`;
     doc.head.appendChild(style);
     for (const img of doc.body.querySelectorAll<HTMLImageElement>(
       `img[${editImage}]`
@@ -398,11 +408,32 @@ export function DirectDesignEditor({
       value: node.getAttribute(editNode) ?? '',
       label: `${node.localName.toUpperCase()} · ${(node.getAttribute('alt') || node.textContent?.trim() || 'Untitled').slice(0, 60)}`,
     }));
-  const changeLabel = editSummary(historyState.texts, historyState.images);
+  const changeLabel = editSummary(
+    historyState.texts,
+    historyState.images,
+    historyState.sections
+  );
 
   return (
     <>
       <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-lg border bg-card p-1.5">
+        <SectionTools
+          doc={doc}
+          frame={frame}
+          chat={chat}
+          base={base}
+          busy={busy}
+          onBusy={(next) => {
+            if (next) clearFocus();
+            setDraftingSection(next);
+            onBusy(next);
+          }}
+          onChange={() => {
+            clearFocus();
+            if (recordDirectHistory(history.current, directSnapshot(doc)))
+              sync();
+          }}
+        />
         <Select
           items={options}
           value={selected?.getAttribute(editNode) ?? null}
@@ -447,7 +478,7 @@ export function DirectDesignEditor({
         <span role="status" className="px-1 text-xs text-muted-foreground">
           {changeLabel
             ? `${changeLabel} · Unsaved`
-            : 'Select text or an image to edit.'}
+            : 'Select a section, text, or an image to edit.'}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <Button size="sm" variant="outline" disabled={busy} onClick={onClose}>
