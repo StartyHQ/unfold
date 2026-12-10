@@ -34,7 +34,9 @@ export const myChats = createServerFn({ method: 'GET' })
     const user = await requireUser();
     const all = (await listChats(data.agent, { userId: user.id })).filter(
       ({ chat }) =>
-        !/^(?:conversational_agent:)?design_section_[a-f0-9]{32}$/.test(chat)
+        !/^(?:conversational_agent:)?(?:design_section|deck_outline|deck_generate|deck_revision)_[a-z0-9-]+$/.test(
+          chat
+        )
     );
     if (data.agent !== 'conversational_agent') return all;
     const [schemes, metadata] = await Promise.all([

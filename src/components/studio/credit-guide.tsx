@@ -100,6 +100,19 @@ export function CreditGuide() {
               label="Revision or image request in an existing design"
               value={`${creditCosts.revision} credit`}
             />
+            <CreditRow label="Presentation outline" value="Free" />
+            <CreditRow
+              label="Generate a presentation"
+              value={`${creditCosts.deckSlide} per slide · 4 minimum`}
+            />
+            <CreditRow
+              label="AI images in a presentation"
+              value={`+${creditCosts.deckImages} credits`}
+            />
+            <CreditRow
+              label="AI slide, deck or notes revision"
+              value={`${creditCosts.revision} credit`}
+            />
           </dl>
         </section>
         <section className="grid gap-2" aria-label="Monthly allowances">

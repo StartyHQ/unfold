@@ -6,6 +6,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -69,6 +70,9 @@ export const designProjects = pgTable(
     kind: text({ enum: ['design', 'deck'] })
       .notNull()
       .default('design'),
+    outline: jsonb().$type<import('@/lib/deck').DeckDraft>(),
+    outlineRevision: integer().notNull().default(0),
+    deckEditedAt: timestamp({ withTimezone: true }),
   },
   (project) => [primaryKey({ columns: [project.userId, project.chatId] })]
 );
@@ -88,6 +92,7 @@ export const designShares = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     chatId: text().notNull(),
     shareKey: uuid().notNull().unique().defaultRandom(),
+    allowDownload: boolean().notNull().default(true),
   },
   (share) => [primaryKey({ columns: [share.userId, share.chatId] })]
 );

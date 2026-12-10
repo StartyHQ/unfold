@@ -1,5 +1,20 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  deck_outline_written: {
+    from: 'server',
+    about: 'A presentation outline was written or revised',
+    props: {} as { slide_count: number },
+  },
+  deck_generated: {
+    from: 'server',
+    about: 'A presentation was generated',
+    props: {} as { slide_count: number; credits: number; image_count: number },
+  },
+  deck_revised: {
+    from: 'server',
+    about: 'A presentation or its notes were revised',
+    props: {} as { scope: string },
+  },
   design_scheme_applied: {
     from: 'server',
     about: 'A theme was saved as a design version',

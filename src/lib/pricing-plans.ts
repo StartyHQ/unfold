@@ -2,7 +2,12 @@ export type BillingPeriod = 'monthly' | 'yearly';
 export const currency = 'usd';
 export const minTeamSeats = 2;
 export const maxTeamSeats = 100;
-export const creditCosts = { design: 4, revision: 1 };
+export const creditCosts = {
+  design: 4,
+  revision: 1,
+  deckSlide: 1,
+  deckImages: 3,
+};
 
 export function planReturnPath(next?: string) {
   return next &&

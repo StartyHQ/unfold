@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/auth.server';
 import {
   lastStudioProduct,
-  listProjectsOfKind,
   saveStudioProduct,
   studioProject,
 } from '@/lib/design-projects.server';
+import { deckLibrary } from '@/lib/decks.server';
 import { designChatId } from '@/lib/design-studio';
 import { liveProducts } from '@/lib/products';
 
@@ -32,7 +32,7 @@ export const readStudioProject = createServerFn({ method: 'GET' })
 
 export const listPresentationProjects = createServerFn({
   method: 'GET',
-}).handler(async () => listProjectsOfKind((await requireUser()).id, 'deck'));
+}).handler(async () => deckLibrary((await requireUser()).id));
 
 export const lastStudioProductQuery = (userId: string) =>
   queryOptions({

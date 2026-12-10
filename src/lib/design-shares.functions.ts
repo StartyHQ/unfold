@@ -6,13 +6,44 @@ import { trackServer } from '@/lib/analytics.server';
 import { requireUser } from '@/lib/auth.server';
 import {
   disableDesignShare,
+  deckShareOptions,
   enableDesignShare,
   getSharedArtboard,
   readShareKey,
+  saveDeckShare,
 } from '@/lib/design-shares.server';
 import { designPageId } from '@/lib/design-studio';
 
 const chat = z.string().refine((id) => Boolean(designPageId(id)));
+
+export const getDeckShare = createServerFn({ method: 'GET' })
+  .validator(chat)
+  .handler(async ({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    return deckShareOptions((await requireUser()).id, data);
+  });
+
+export const configureDeckShare = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      chat,
+      allowDownload: z.boolean(),
+      rotate: z.boolean().default(false),
+    })
+  )
+  .handler(async ({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    const { id } = await requireUser();
+    const before = await readShareKey(id, data.chat);
+    const result = await saveDeckShare(
+      id,
+      data.chat,
+      data.allowDownload,
+      data.rotate
+    );
+    if (!before) await trackServer(id, 'design_share_enabled', {});
+    return result;
+  });
 
 export const getDesignShare = createServerFn({ method: 'GET' })
   .validator(chat)

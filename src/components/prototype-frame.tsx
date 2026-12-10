@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { designLink } from '@/lib/design-manual';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
+import { requestFrameFullscreen } from '@/lib/frame-fullscreen';
 
 type FrameProps = {
   html: string;
@@ -58,12 +59,7 @@ export function PrototypeFrame(props: FrameProps) {
     } else if (expanded) {
       setExpanded(false);
     } else {
-      try {
-        if (!document.fullscreenEnabled) throw new Error();
-        await node.requestFullscreen();
-      } catch {
-        if (node.isConnected) setExpanded(true);
-      }
+      await requestFrameFullscreen(node, () => setExpanded(true));
     }
   }, [expanded]);
 

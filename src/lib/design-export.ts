@@ -12,7 +12,10 @@ export type DesignExport = {
   viewportHeight: number;
 };
 
-async function capture({ html, width, viewportHeight }: DesignExport) {
+async function capture(
+  { html, width, viewportHeight }: DesignExport,
+  fixed = false
+) {
   const { default: render, Html2CanvasConfig } =
     await import('html2canvas-pro');
   // This frame can be inspected without giving the live preview any extra
@@ -45,18 +48,18 @@ async function capture({ html, width, viewportHeight }: DesignExport) {
       throw new PublicError(
         'This browser couldn’t render a snapshot. Try HTML + CSS instead.'
       );
-    const height = Math.max(
-      viewportHeight,
-      doc.body.scrollHeight,
-      doc.documentElement.scrollHeight
-    );
+    const height = fixed
+      ? viewportHeight
+      : Math.max(
+          viewportHeight,
+          doc.body.scrollHeight,
+          doc.documentElement.scrollHeight
+        );
     // Keep one full page within common browser canvas limits. Tall pages
     // render at reduced density rather than silently cropping.
-    const scale = Math.min(
-      2,
-      8192 / height,
-      Math.sqrt(12_000_000 / (width * height))
-    );
+    const scale = fixed
+      ? 1
+      : Math.min(2, 8192 / height, Math.sqrt(12_000_000 / (width * height)));
     if (!Number.isFinite(scale) || scale < 0.25)
       throw new PublicError(
         'This design is too tall for an image snapshot. Try HTML + CSS instead.'
@@ -134,6 +137,19 @@ export async function designExportFile(
     return format === 'jpg'
       ? jpeg
       : snapshotPdf(jpeg, canvas.width, canvas.height);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+export async function captureSlide(
+  design: DesignExport,
+  type: 'image/png' | 'image/jpeg'
+) {
+  const canvas = await capture(design, true);
+  try {
+    return await imageBlob(canvas, type);
   } finally {
     canvas.width = 0;
     canvas.height = 0;

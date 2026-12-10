@@ -290,6 +290,10 @@
 }
 
 @layer base {
+  .deck-stage {
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
   /* Boo inherits the glow token; the outer host rule wins in light mode. */
   :root:not(.dark) > [data-unfold-mascot] {
     filter: none;

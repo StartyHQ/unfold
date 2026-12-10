@@ -18,6 +18,7 @@ import {
 import { Logo } from '@/components/logo';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { PrototypeFrame } from '@/components/prototype-frame';
+import { DeckShareView } from '@/components/studio/deck-share-view';
 import { AccountButton } from '@/components/studio/account-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -32,17 +33,35 @@ import {
 } from '@/lib/static-design-document';
 
 export const Route = createFileRoute('/view')({
-  validateSearch: (search): { mode?: 'design' | 'prototype' } =>
-    search.mode === 'prototype' || search.mode === 'design'
-      ? { mode: search.mode }
-      : {},
+  validateSearch: (
+    search
+  ): {
+    mode?: 'design' | 'prototype' | 'slideshow' | 'all' | 'present';
+    slide?: number;
+  } => {
+    const mode = search.mode;
+    const slide =
+      typeof search.slide === 'string' || typeof search.slide === 'number'
+        ? Number(search.slide)
+        : 0;
+    return {
+      ...(mode === 'prototype' ||
+      mode === 'design' ||
+      mode === 'slideshow' ||
+      mode === 'all' ||
+      mode === 'present'
+        ? { mode }
+        : {}),
+      ...(Number.isSafeInteger(slide) && slide > 0 ? { slide } : {}),
+    };
+  },
   head: () => ({
     meta: [
-      { title: 'Shared design | Unfold' },
+      { title: 'Shared project | Unfold' },
       {
         name: 'description',
         content:
-          'Open a view-only Unfold link to see the latest finished artboard without opening the project’s private editor or conversation.',
+          'Open a view-only Unfold link to see the latest saved design or presentation without opening the private workspace.',
       },
       { name: 'robots', content: 'noindex, nofollow' },
       { name: 'referrer', content: 'no-referrer' },
@@ -51,7 +70,10 @@ export const Route = createFileRoute('/view')({
   component: SharedDesignPage,
 });
 
-type SharedArtboard = NonNullable<Awaited<ReturnType<typeof viewSharedDesign>>>;
+type SharedArtboard = Extract<
+  NonNullable<Awaited<ReturnType<typeof viewSharedDesign>>>,
+  { kind: 'design' }
+>;
 
 function SharedDesignPage() {
   return (
@@ -119,6 +141,15 @@ function SharedDesign() {
     gcTime: 0,
     retry: false,
   });
+  const title = share.data?.title;
+  useEffect(() => {
+    if (!title) return;
+    const previous = document.title;
+    document.title = `${title} | Unfold`;
+    return () => {
+      document.title = previous;
+    };
+  }, [title]);
   if (valid && share.isPending)
     return (
       <ShareShell>
@@ -153,7 +184,52 @@ function SharedDesign() {
       </ShareShell>
     );
   }
-  return <SharedFrame key={key} shareKey={key} artboard={share.data} />;
+  return share.data.kind === 'deck' ? (
+    <ShareShell>
+      <SharedDeck key={key} shareKey={key} deck={share.data} />
+    </ShareShell>
+  ) : (
+    <SharedFrame key={key} shareKey={key} artboard={share.data} />
+  );
+}
+
+function SharedDeck({
+  shareKey,
+  deck,
+}: {
+  shareKey: string;
+  deck: Extract<
+    NonNullable<Awaited<ReturnType<typeof viewSharedDesign>>>,
+    { kind: 'deck' }
+  >;
+}) {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const mode =
+    search.mode === 'all' || search.mode === 'present'
+      ? search.mode
+      : 'slideshow';
+  return (
+    <DeckShareView
+      share={deck}
+      shareKey={shareKey}
+      mode={mode}
+      slideNumber={search.slide ?? 1}
+      onChange={(next, index) => {
+        void navigate({
+          to: '/view',
+          search: {
+            ...(next !== 'slideshow' ? { mode: next } : {}),
+            slide: index + 1,
+          },
+          hash: shareKey,
+          hashScrollIntoView: false,
+          resetScroll: false,
+          replace: true,
+        });
+      }}
+    />
+  );
 }
 
 const phoneQuery = '(width < 768px)';
@@ -175,7 +251,12 @@ function SharedFrame({
   const { mode } = Route.useSearch();
   const navigate = Route.useNavigate();
   const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
-  const prototype = (mode ?? (phone ? 'prototype' : 'design')) === 'prototype';
+  const prototype =
+    (mode === 'prototype' || mode === 'design'
+      ? mode
+      : phone
+        ? 'prototype'
+        : 'design') === 'prototype';
   const changeMode = useCallback(
     (next: 'design' | 'prototype') => {
       void navigate({

@@ -12,6 +12,24 @@
         "for": "draft one insertable or replaceable HTML section without changing the rest of the artboard",
         "call": "agent",
         "session": "design_section"
+      },
+      {
+        "where": "src/lib/decks.functions.ts#writeDeckOutline",
+        "for": "write and revise a private, editable presentation outline from a brief or document",
+        "call": "agent",
+        "session": "deck_outline"
+      },
+      {
+        "where": "src/lib/decks.functions.ts#generateDeck",
+        "for": "write a deck from its approved outline and fill approved image slots",
+        "call": "agent",
+        "session": "deck_generate"
+      },
+      {
+        "where": "src/lib/decks.functions.ts#reviseDeck",
+        "for": "revise presentation slides or private speaker notes",
+        "call": "agent",
+        "session": "deck_revision"
       }
     ]
   },

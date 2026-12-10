@@ -89,9 +89,13 @@ export function snapshotSvg(png: string, width: number, height: number) {
 // A one-page, image-only PDF. The JPEG goes in a PDF image stream as-is.
 // Keep offsets in bytes, not string lengths.
 export function snapshotPdf(jpeg: Blob, width: number, height: number) {
-  const scale = Math.min(0.75, 14400 / Math.max(width, height));
-  const w = (width * scale).toFixed(3);
-  const h = (height * scale).toFixed(3);
+  return snapshotPagesPdf([{ jpeg, width, height }]);
+}
+
+export function snapshotPagesPdf(
+  pages: readonly { jpeg: Blob; width: number; height: number }[]
+) {
+  if (!pages.length) throw new Error('No pages to export');
   const encoder = new TextEncoder();
   const parts: BlobPart[] = [];
   const offsets: number[] = [0];
@@ -109,17 +113,24 @@ export function snapshotPdf(jpeg: Blob, width: number, height: number) {
 
   write('%PDF-1.4\n%âãÏÓ\n');
   object('<< /Type /Catalog /Pages 2 0 R >>');
-  object('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
   object(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Design 4 0 R >> >> /Contents 5 0 R >>`
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`
   );
-  object(
-    `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`,
-    jpeg,
-    '\nendstream'
-  );
-  const paint = `q\n${w} 0 0 ${h} 0 0 cm\n/Design Do\nQ\n`;
-  object(`<< /Length ${paint.length} >>\nstream\n${paint}endstream`);
+  pages.forEach(({ jpeg, width, height }, i) => {
+    const scale = Math.min(0.75, 14400 / Math.max(width, height));
+    const w = (width * scale).toFixed(3);
+    const h = (height * scale).toFixed(3);
+    object(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Design ${4 + 3 * i} 0 R >> >> /Contents ${5 + 3 * i} 0 R >>`
+    );
+    object(
+      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`,
+      jpeg,
+      '\nendstream'
+    );
+    const paint = `q\n${w} 0 0 ${h} 0 0 cm\n/Design Do\nQ\n`;
+    object(`<< /Length ${paint.length} >>\nstream\n${paint}endstream`);
+  });
 
   const start = size;
   write(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
