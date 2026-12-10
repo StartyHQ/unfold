@@ -64,7 +64,6 @@ function RootDocument({ children }: { children: ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
-        <script src="/boo-mascot.js" defer />
       </head>
       <body className="antialiased">
         <ScriptOnce>{HOLD_UNTIL_READY_SCRIPT}</ScriptOnce>
@@ -80,6 +79,15 @@ function RootLayout() {
   // html[data-hydrated] before it clicks or types.
   useEffect(() => {
     document.documentElement.dataset.hydrated = 'true';
+  }, []);
+  useEffect(() => {
+    // Keep Boo out of the server-rendered head, which the preview also modifies.
+    const src = new URL('/boo-mascot.js', window.location.origin).href;
+    if (Array.from(document.scripts).some((script) => script.src === src))
+      return;
+    const script = document.createElement('script');
+    script.src = src;
+    document.head.appendChild(script);
   }, []);
   // A page cross-fade cut short by the next navigation rejects with "Transition was skipped",
   // which the router doesn't catch. It's expected, so it isn't reported as an error.

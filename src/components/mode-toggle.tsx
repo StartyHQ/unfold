@@ -19,6 +19,7 @@ export function ModeToggle({
     getSystemTheme,
     () => DEFAULT_THEME
   );
+  const resolved = theme === 'system' ? systemTheme : theme;
 
   return (
     <Button
@@ -26,13 +27,9 @@ export function ModeToggle({
       variant="ghost"
       className={className}
       aria-label="Dark appearance"
-      aria-pressed={(theme === 'system' ? systemTheme : theme) === 'dark'}
+      aria-pressed={resolved === 'dark'}
       title="Dark appearance"
-      onClick={() =>
-        setTheme(
-          document.documentElement.classList.contains('dark') ? 'light' : 'dark'
-        )
-      }
+      onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
     >
       <Moon aria-hidden="true" className="dark:hidden" />
       <Sun aria-hidden="true" className="hidden dark:block" />

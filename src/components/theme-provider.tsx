@@ -13,9 +13,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useThemeStore((state) => state.theme);
 
   useEffect(() => {
-    const unsubscribe = useThemeStore.subscribe((state, previousState) => {
-      if (state.theme !== previousState.theme) applyTheme(state.theme);
-    });
+    let active = true;
+    const restore = async () => {
+      await useThemeStore.persist?.rehydrate();
+      // The stored theme can equal the default even if the root lost its class.
+      if (active) applyTheme(useThemeStore.getState().theme);
+    };
 
     const handleStorage = (event: StorageEvent) => {
       if (
@@ -23,21 +26,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         event.key === LEGACY_HOME_THEME_KEY ||
         event.key === null
       )
-        useThemeStore.persist.rehydrate();
+        void restore();
     };
 
     window.addEventListener('storage', handleStorage);
-    useThemeStore.persist.rehydrate();
+    void restore();
 
     return () => {
-      unsubscribe();
+      active = false;
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
   useEffect(() => {
+    applyTheme(theme);
     if (theme !== 'system') return;
-    applyTheme('system');
     return watchSystemTheme(() => applyTheme('system'));
   }, [theme]);
 
