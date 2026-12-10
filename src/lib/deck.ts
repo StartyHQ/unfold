@@ -33,6 +33,7 @@ const font = z
   .string()
   .max(250)
   .regex(/^[a-zA-Z0-9 ,'"-]+$/);
+export const deckEdition = z.enum(['editorial', 'precision', 'immersive']);
 export const lookSchema = z.object({
   name: z.string().max(100),
   bg: z.string().regex(/^#[0-9a-f]{6}$/i),
@@ -40,6 +41,7 @@ export const lookSchema = z.object({
   accent: z.string().regex(/^#[0-9a-f]{6}$/i),
   heading: font,
   body: font,
+  edition: deckEdition.optional(),
 });
 export type DeckLook = z.infer<typeof lookSchema>;
 export const deckThemes = COLOR_SCHEMES.map((theme) => ({
@@ -106,7 +108,72 @@ export const generatedRow = outlineRow.extend({
 });
 export const slideSchema = generatedRow.extend({
   id: z.string().regex(/^s_[a-f0-9]{12}$/),
+  imagePlacement: z.enum(['bleed', 'inset', 'left']).optional(),
 });
+export const deckArtDirection = z.object({
+  name: z.string().trim().min(1).max(70),
+  bg: lookSchema.shape.bg,
+  ink: lookSchema.shape.ink,
+  accent: lookSchema.shape.accent,
+  edition: deckEdition,
+  imageStyle: z.string().trim().min(1).max(350),
+});
+export const deckImagePlan = z.object({
+  slide: z.number().int().min(1).max(20),
+  subject: z.string().trim().min(1).max(420),
+  alt: z.string().trim().min(1).max(180),
+  placement: slideSchema.shape.imagePlacement.unwrap(),
+});
+export type DeckImagePlan = z.infer<typeof deckImagePlan>;
+export const deckImageCount = (slides: number) =>
+  Math.min(4, Math.max(1, Math.round(slides * 0.4)));
+
+export function directedDeckLook(
+  base: DeckLook,
+  direction: z.infer<typeof deckArtDirection>,
+  automatic: boolean
+): DeckLook {
+  if (!automatic) return { ...base, edition: direction.edition };
+  const luminance = (hex: string) => {
+    const channel = (at: number) => {
+      const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  };
+  const contrast = (one: string, two: string) => {
+    const a = luminance(one);
+    const b = luminance(two);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  // These are endpoints of the artifact's contrast calculation, not app colors.
+  const neutral = (luminance: 0 | 1) =>
+    `#${Math.round(luminance * 255)
+      .toString(16)
+      .padStart(2, '0')
+      .repeat(3)}`;
+  const ink =
+    contrast(direction.bg, direction.ink) >= 9
+      ? direction.ink
+      : neutral(luminance(direction.bg) < 0.179 ? 1 : 0);
+  return {
+    name: direction.name,
+    bg: direction.bg,
+    ink,
+    accent:
+      contrast(direction.bg, direction.accent) >= 3 ? direction.accent : ink,
+    heading:
+      direction.edition === 'editorial'
+        ? 'Georgia, serif'
+        : direction.edition === 'immersive'
+          ? '"Trebuchet MS", sans-serif'
+          : 'Arial, sans-serif',
+    body: 'Arial, sans-serif',
+    edition: direction.edition,
+  };
+}
 export type Slide = z.infer<typeof slideSchema>;
 export type OutlineRow = z.infer<typeof outlineRow>;
 export type DraftInput = z.infer<typeof draftInput>;

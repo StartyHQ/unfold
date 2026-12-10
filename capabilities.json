@@ -21,9 +21,15 @@
       },
       {
         "where": "src/lib/decks.functions.ts#generateDeck",
-        "for": "write a deck from its approved outline and fill approved image slots",
+        "for": "art-direct and write a deck from its approved outline, and plan relevant slide imagery",
         "call": "agent",
         "session": "deck_generate"
+      },
+      {
+        "where": "src/lib/decks.functions.ts#illustrateDeckSlide",
+        "for": "make one original image for a planned slide using the deck's shared art direction",
+        "call": "agent",
+        "session": "deck_illustrate"
       },
       {
         "where": "src/lib/decks.functions.ts#reviseDeck",

@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DeckLookPicker, DeckSelect } from './deck-controls';
 import {
   deckCost,
+  deckImageCount,
   deckLayouts,
   namedChoices,
   type DraftInput,
@@ -328,6 +329,13 @@ export function DeckOutline({
             No source images are attached. The slides will use type and shapes.
           </p>
         )}
+        {draft.images === 'AI images' && (
+          <p className="text-xs text-muted-foreground">
+            {draft.slides.length >= 3
+              ? `${deckImageCount(draft.slides.length)} original ${deckImageCount(draft.slides.length) === 1 ? 'image' : 'images'} on selected slides · 3 credits included in the total`
+              : 'Original images on selected slides · 3 credits added at generation'}
+          </p>
+        )}
         <ol className="space-y-2">
           {draft.slides.map((row, index) => (
             <li
@@ -445,7 +453,9 @@ export function DeckOutline({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <p className="text-xs text-muted-foreground" role="status">
             {generate.isPending
-              ? `Writing ${draft.slides.length} slides…`
+              ? draft.images === 'AI images'
+                ? 'Designing slides and creating images…'
+                : `Designing ${draft.slides.length} slides…`
               : save.isPending
                 ? 'Saving…'
                 : dirty

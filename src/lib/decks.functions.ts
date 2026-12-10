@@ -16,8 +16,12 @@ import { designChatId, designPageId } from '@/lib/design-studio';
 import { creditCosts } from '@/lib/pricing-plans';
 import { PublicError } from '@/lib/public-error';
 import {
+  deckArtDirection,
   deckCost,
+  deckImageCount,
+  deckImagePlan,
   deckStart,
+  directedDeckLook,
   draftInput,
   generatedRow,
   layoutSchema,
@@ -27,6 +31,8 @@ import {
   slideSchema,
   themeId,
   type DeckDraft,
+  type DeckImagePlan,
+  type DeckLook,
   type DraftInput,
 } from './deck';
 import { readDeck } from './deck-document';
@@ -56,8 +62,11 @@ const draftGuard = (draft: DeckDraft | null) => {
 const getJSON = (reply: string) => {
   try {
     const body = reply.trim().replace(/^\[chat_title:[^\n]*\]\s*/i, '');
+    const fenced = /```(?:json)?\s*([\s\S]+?)```/i.exec(body)?.[1];
+    const start = body.indexOf('{');
+    const end = body.lastIndexOf('}');
     return JSON.parse(
-      /```(?:json)?\s*([\s\S]+?)```/i.exec(body)?.[1] ?? body
+      fenced ?? (start >= 0 && end > start ? body.slice(start, end + 1) : body)
     ) as unknown;
   } catch {
     return null;
@@ -158,7 +167,11 @@ export const startDeckOutline = createServerFn({ method: 'POST' })
         : null;
     if (data.source === 'A design' && !source)
       throw new PublicError('Choose a finished design.');
-    const look = await resolveDeckLook(user, data.look, source);
+    const lookChoice =
+      data.look === 'auto' && source && data.sourceDesign
+        ? `design:${data.sourceDesign}`
+        : data.look;
+    const look = await resolveDeckLook(user, lookChoice, source);
     const lookSource =
       !source && data.look.startsWith('design:')
         ? await deckSource(user, data.look.slice(7))
@@ -172,8 +185,11 @@ export const startDeckOutline = createServerFn({ method: 'POST' })
       count: data.count,
       slides: [],
       text: 'Medium',
-      images: source?.images.length ? 'Project images' : 'None',
-      lookChoice: data.look,
+      images:
+        source?.images.length || lookSource?.images.length
+          ? 'Project images'
+          : 'AI images',
+      lookChoice,
       look,
       conversation: [],
       ...(data.source === 'File' && data.file ? { file: data.file } : {}),
@@ -257,6 +273,7 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
         [
           'Write only a slide outline in this JSON shape: {"title":"deck title","slides":[{"title":"slide title","points":["point"],"layout":"title"}]}. Do not generate slides, images or files, use other tools, or ask a question. Read the attached document as source material when available.',
           `Use ${count}. Title <= 80 characters, slide title <= 120, 1–3 points each <= 160 characters. Layout must be title, list, cards, numbers, image, timeline, quote or closing. Preserve the language of the brief. Do not invent facts, numbers or quotes.`,
+          'Build an arc specific to the subject, the audience and what they should understand or decide. Use concrete, informative headlines instead of generic labels such as Overview or Key Takeaways. Choose layouts by meaning: numbers only for supplied figures, timeline for a real sequence, quote only for a supplied quote, image for an idea that benefits from a subject-specific visual.',
           JSON.stringify({
             brief: draft.brief,
             sourceText: draft.context,
@@ -306,6 +323,41 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
     };
   });
 
+async function illustrateDeckSlide(
+  userId: string,
+  session: string,
+  plan: DeckImagePlan,
+  style: string,
+  look: DeckLook
+) {
+  const imageChat = `conversational_agent:${session}`;
+  try {
+    const reply = agentAvailable(
+      await askConnectedAgent(
+        agent,
+        [
+          'Use the built-in image generation tool now to create exactly one original raster illustration for an Unfold slide. Do not just describe the image. Do not use any other tool or make a document.',
+          `Subject: ${plan.subject}\nArt direction: ${style}\nDeck palette reference: ${look.bg}, ${look.ink}, ${look.accent}.`,
+          'Make a single cohesive image, not a collage, slide mockup, chart or infographic. No text, signs, logos or watermark. Use a single clear focal area with breathing room for a center crop. Use natural proportions and crop-safe framing. Do not imply that a generated scene is an actual named company, product or customer.',
+          plan.placement === 'bleed'
+            ? 'Frame vertically, around 4:5, for a full-height side panel.'
+            : 'Frame near-square for a large editorial photo panel.',
+          'After generating, return the actual image tool URL.',
+        ].join('\n\n'),
+        { userId, session: imageChat }
+      )
+    );
+    const images = designImageUrls(
+      (await openChat(imageChat, { userId })).messages.flatMap(
+        ({ files }) => files ?? []
+      )
+    );
+    return images.find((url) => reply.includes(url)) ?? images[0];
+  } finally {
+    await deleteChat(imageChat, { userId }).catch(() => {});
+  }
+}
+
 export const generateDeck = createServerFn({ method: 'POST' })
   .validator(
     draftChange.extend({
@@ -339,87 +391,139 @@ export const generateDeck = createServerFn({ method: 'POST' })
     const agentChat = `conversational_agent:${session}`;
     let saved = false;
     try {
-      const reply = agentAvailable(
-        await askConnectedAgent(
-          agent,
-          [
-            'Write content only for an Unfold 1920×1080 static slideshow. Return JSON only, exactly {"slides":[{"title":"…","points":["…"],"layout":"title","notes":"…","image":"optional approved URL","alt":"optional image description"}]}.',
-            'Match the exact count, order and layout of the approved outline. Preserve all factual claims as supplied. Keep one idea and about 40 visible words per slide; titles max 120 characters, each point max 160 characters, 0–4 points. Put additional detail in private speaker notes. Do not create a PowerPoint or call connected accounts.',
-            draft.images === 'AI images'
-              ? 'Use the built-in image tool to make at least one and at most three unique raster images for slides with layout "image" if possible (otherwise choose slides where they fit). Request landscape visuals with no lettering. Reference the exact tool output URLs in image fields. Do not use any other tools.'
-              : draft.images === 'Project images'
-                ? 'Do not generate images or use tools. You may use a supplied project image URL on a suitable slide, with alt text. Never invent a URL.'
-                : 'No images or tools. Treat image layouts as type-only.',
-            JSON.stringify({
-              title: draft.title,
-              outline: draft.slides,
-              look: draft.look,
-              textAmount: draft.text,
-              ...(draft.images === 'Project images'
-                ? { projectImages: draft.projectImages }
-                : {}),
-            }),
-          ].join('\n\n'),
-          { userId, session: agentChat }
-        )
-      );
-      const result = z
-        .object({ slides: z.array(generatedRow).length(draft.slides.length) })
-        .safeParse(getJSON(reply));
-      if (
-        !result.success ||
-        result.data.slides.some(({ title }) => !title.trim())
-      )
+      const imageCount =
+        draft.images === 'AI images' ? deckImageCount(draft.slides.length) : 0;
+      const prompt = [
+        'Art-direct and write an Unfold 1920×1080 presentation. Return JSON only: {"direction":{"name":"specific style name","bg":"background hex","ink":"text hex","accent":"accent hex","edition":"editorial","imageStyle":"shared lighting, medium and colour direction"},"slides":[{"title":"…","points":["…"],"layout":"title","notes":"…"}],"images":[{"slide":1,"subject":"precise drawable scene","alt":"short visual description","placement":"bleed"}]}. No tool calls.',
+        'Build a coherent visual identity from the topic, audience, brand cues and desired tone. Choose editorial for a tactile or narrative style, precision for an analytical document, immersive for a bold campaign or story. Give it a high-contrast deck-wide palette of three six-digit hex values; avoid a stock blue SaaS look unless the brief calls for it. Give the imagery a shared visual language but vary subjects and distance; no repeat shots or generic stock.',
+        'Match the approved count, order and layouts. Preserve the language of the brief, and keep the author’s ideas and factual claims. Do not invent performance data, benchmarks, customer quotes or business facts; distinguish proposed actions and hypotheses from facts. Use takeaway headlines and concrete specific language. One idea per slide: 0–4 short points, titles max 120 characters and points max 160 characters. Put details in private notes, not on the canvas. Honor text density while keeping covers, closing slides and photos concise. For supplied data, lead a numbers point with the real value followed by its label; do not invent values to populate a numbers slide.',
+        imageCount
+          ? `Plan exactly ${imageCount} original images on ${imageCount} different slides, using 1-based slide numbers. Prefer an opening image and story moments across the middle or later sections. Leave analytical, detailed and decision-focused slides without a photo where practical. Each subject must directly support that slide's message, with concrete details, not an abstract business concept. On image slides aim for at most 3 short lines of supporting ideas. Use placement "bleed" for a full-height title or section photo, "inset" for a right-hand photo or "left" for a left-hand photo. Do not put any URLs in slides.`
+          : draft.images === 'Project images'
+            ? 'Return an empty images array. You may add an image and alt field to a suitable slide using an exact supplied project URL; use each at most once and only where it strengthens the story.'
+            : 'Return an empty images array and no image fields on slides.',
+        JSON.stringify({
+          title: draft.title,
+          brief: draft.brief,
+          sourceText: draft.context,
+          outline: draft.slides,
+          chosenLook: draft.lookChoice === 'auto' ? undefined : draft.look,
+          textAmount: draft.text,
+          ...(draft.images === 'Project images'
+            ? { projectImages: draft.projectImages }
+            : {}),
+        }),
+      ].join('\n\n');
+      const schema = z
+        .object({
+          direction: deckArtDirection,
+          slides: z
+            .array(
+              generatedRow.omit({ layout: true }).extend({
+                notes: generatedRow.shape.notes
+                  .nullish()
+                  .transform((notes) => notes ?? ''),
+                image: generatedRow.shape.image
+                  .nullish()
+                  .transform((image) => image ?? undefined),
+                alt: generatedRow.shape.alt
+                  .nullish()
+                  .transform((alt) => alt ?? undefined),
+              })
+            )
+            .length(draft.slides.length),
+          images: (imageCount
+            ? z.array(deckImagePlan)
+            : z.array(deckImagePlan).default([])
+          ).refine(
+            (items) =>
+              items.length === imageCount &&
+              new Set(items.map(({ slide }) => slide)).size === imageCount &&
+              items.every(({ slide }) => slide <= draft.slides.length),
+            'Supply exactly the requested number of distinct, valid image placements.'
+          ),
+        })
+        .refine(
+          ({ slides }) => slides.every(({ title }) => Boolean(title.trim())),
+          'Every slide needs a nonempty title.'
+        );
+      const ask = async (message: string) =>
+        schema.safeParse(
+          getJSON(
+            agentAvailable(
+              await askConnectedAgent(agent, message, {
+                userId,
+                session: agentChat,
+              })
+            )
+          )
+        );
+      let result = await ask(prompt);
+      if (!result.success) {
+        const issues = result.error.issues
+          .map(({ path, message }) => `${path.join('.') || 'root'}: ${message}`)
+          .slice(0, 12);
+        result = await ask(
+          `The response could not be validated. Rewrite the entire plan as one valid JSON object, with no text before or after it. Fix these issues: ${issues.join('; ')}.\n\n${prompt}`
+        );
+      }
+      if (!result.success)
         throw new PublicError(
           'The slides didn’t come back in the requested format. No credits were spent.'
         );
-      const toolImages =
-        draft.images === 'AI images'
-          ? designImageUrls(
-              (await openChat(agentChat, { userId })).messages.flatMap(
-                ({ files }) => files ?? []
-              )
-            ).slice(0, 3)
-          : draft.images === 'Project images'
-            ? draft.projectImages
-            : [];
-      const approved = new Set(toolImages);
+      const { direction, images: plans } = result.data;
+      const look = directedDeckLook(
+        draft.look,
+        direction,
+        draft.lookChoice === 'auto'
+      );
+      const plannedImages = await Promise.allSettled(
+        plans.map((plan) =>
+          illustrateDeckSlide(
+            userId,
+            `deck_illustrate_${session}_${plan.slide}`,
+            plan,
+            direction.imageStyle,
+            look
+          )
+        )
+      );
+      const pictures = new Map<number, DeckImagePlan & { url: string }>();
+      const generated = new Set<string>();
+      plans.forEach((plan, index) => {
+        const finished = plannedImages[index];
+        const url =
+          finished?.status === 'fulfilled' ? finished.value : undefined;
+        if (url && url.length <= 600 && !generated.has(url)) {
+          pictures.set(plan.slide, { ...plan, url });
+          generated.add(url);
+        }
+      });
+      if (pictures.size !== imageCount)
+        throw new PublicError(
+          'Not all slide images could be made. Try again or choose None. No credits were spent.'
+        );
+      const approved = new Set(
+        draft.images === 'Project images' ? draft.projectImages : []
+      );
       const used = new Set<string>();
       const slides = result.data.slides.map((slide, index) => {
+        const picture = pictures.get(index + 1);
         const image =
-          slide.image && approved.has(slide.image) && !used.has(slide.image)
+          picture?.url ??
+          (slide.image && approved.has(slide.image) && !used.has(slide.image)
             ? slide.image
-            : undefined;
+            : undefined);
         if (image) used.add(image);
         return {
           ...slide,
           id: newSlideId(),
           layout: draft.slides[index]!.layout,
           image,
+          alt: image ? (picture?.alt ?? slide.alt) : undefined,
+          imagePlacement: picture?.placement,
         };
       });
-      if (draft.images !== 'None') {
-        if (draft.images === 'AI images' && !toolImages.length)
-          throw new PublicError(
-            'No usable images came back. Try again or choose None. No credits were spent.'
-          );
-        const openSlots = slides.filter(
-          ({ image, layout }) => !image && layout === 'image'
-        );
-        if (
-          draft.images === 'AI images' &&
-          !used.size &&
-          !openSlots.length &&
-          slides[0]
-        )
-          openSlots.push(slides[0]);
-        for (const slide of openSlots) {
-          const url = toolImages.find((candidate) => !used.has(candidate));
-          if (!url) break;
-          slide.image = url;
-          used.add(url);
-        }
-      }
       const current = await requireDeck(userId, data.chat);
       if (
         current.project.outlineRevision !== data.revision ||
@@ -431,7 +535,7 @@ export const generateDeck = createServerFn({ method: 'POST' })
         data.chat,
         null,
         draft.title,
-        draft.look,
+        look,
         slides,
         'deck-generated',
         'Generated from outline'
@@ -538,7 +642,7 @@ export const themeDeck = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { id: user } = await requireUser();
     const { workspace, deck } = await editableHead(user, data.chat, data.base);
-    const look = lookForTheme(data.theme);
+    const look = { ...lookForTheme(data.theme), edition: deck.look.edition };
     return appendDeckVersion(
       user,
       data.chat,

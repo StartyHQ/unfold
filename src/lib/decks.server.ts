@@ -219,6 +219,11 @@ export async function resolveDeckLook(
   choice: string,
   preferred?: Awaited<ReturnType<typeof deckSource>>
 ) {
+  if (choice === 'auto') {
+    return (
+      preferred?.look ?? { ...lookForTheme('cobalt'), name: 'Match the brief' }
+    );
+  }
   if (choice === 'default') {
     if (preferred) return preferred.look;
     const latest = (await sourceDesigns(user))[0];

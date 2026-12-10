@@ -60,6 +60,7 @@ export function DeckLookPicker({
 }) {
   const { data } = useQuery(deckSourcesQuery(viewerId));
   const options = [
+    { value: 'auto', label: 'Match the brief' },
     { value: 'default', label: defaultLabel ?? 'Default look' },
     ...deckThemes.map(({ id, label }) => ({ value: id, label })),
     ...(data ?? []).map(({ chat, title }) => ({

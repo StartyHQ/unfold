@@ -94,7 +94,7 @@ export function PresentationsPage({
   const [source, setSource] =
     useState<(typeof deckStart.shape.source.options)[number]>('Prompt');
   const [sourceDesign, setSourceDesign] = useState('');
-  const [look, setLook] = useState('default');
+  const [look, setLook] = useState('auto');
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState('');
   const [starterToUse, setStarterToUse] = useState<
