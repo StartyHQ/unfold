@@ -93,7 +93,7 @@
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
 <style>
-:host{all:initial;color-scheme:inherit;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:host{all:initial;color-scheme:inherit;filter:var(--unfold-boo-filter,none);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 *{box-sizing:border-box}
 .stage{position:absolute;inset:0;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

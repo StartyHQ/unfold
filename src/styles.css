@@ -132,31 +132,26 @@
     var(--unfold-lime),
     #8fbf1c
   ); /* Fold in the compact logo */
-  --unfold-boo-paper: var(
-    --unfold-highlight-soft
-  ); /* Boo's pale lime or dark olive body */
-  --unfold-boo-line: var(--unfold-action); /* Boo's silhouette and arms */
+  --unfold-boo-paper: light-dark(#eef9cc, #e3f3a6); /* Boo's pale-lime body */
+  --unfold-boo-line: light-dark(
+    #14161a,
+    #10160a
+  ); /* Boo's silhouette and arms */
   --unfold-boo-face: light-dark(
-    var(--unfold-action-light),
-    #eef9cc
+    #14161a,
+    #14161a
   ); /* Boo's eyes, brows and mouth */
-  --unfold-boo-cheek: light-dark(#648322, #a5c63a); /* Boo's blush */
+  --unfold-boo-cheek: light-dark(#648322, #8fbf1c); /* Boo's blush */
   --unfold-boo-glow: light-dark(
     #c3e455,
     var(--unfold-lime)
   ); /* Boo's working halo and confetti */
-  --unfold-boo-shine: light-dark(
-    #fff,
-    var(--unfold-lime)
-  ); /* Rim light on Boo's body */
-  --unfold-boo-eye-shine: light-dark(
-    #fff,
-    var(--unfold-on-lime)
-  ); /* Reflections in Boo's eyes */
-  --unfold-boo-tongue: light-dark(
-    var(--unfold-lime),
-    var(--unfold-olive)
-  ); /* Detail inside Boo's open mouth */
+  --unfold-boo-shine: #fff; /* Rim light on Boo's body */
+  --unfold-boo-eye-shine: #fff; /* Reflections in Boo's eyes */
+  --unfold-boo-tongue: #c9f04a; /* Detail inside Boo's open mouth */
+  --unfold-boo-filter: drop-shadow(
+    0 0 6px rgb(201 240 74 / 0.28)
+  ); /* Boo's soft dark-mode glow */
   --design-brand-start: #2443cf; /* Starting colour for a brand palette when the artboard has no accent */
   --sight-unit: 4px; /* Studio spacing scale */
   --sight-quick: 120ms; /* Press and attachment feedback */
@@ -293,6 +288,10 @@
 }
 
 @layer base {
+  /* Boo inherits the glow token; the outer host rule wins in light mode. */
+  :root:not(.dark) > [data-unfold-mascot] {
+    filter: none;
+  }
   .sl-pricing {
     display: grid;
     gap: clamp(1.25rem, 2.5vw, 2rem);
