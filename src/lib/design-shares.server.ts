@@ -1,5 +1,4 @@
 import { and, eq } from 'drizzle-orm';
-import { getRequest } from '@tanstack/react-start/server';
 
 import { designProjects, designShares } from '@/db/schema';
 import { openChat } from '@/lib/capabilities.server';
@@ -12,7 +11,6 @@ import {
 } from '@/lib/design-studio';
 import { designCover, designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
-import { metricsGrant } from '@/lib/site-metrics.server';
 
 async function readArtboard(userId: string, chatId: string) {
   const [{ messages, running }, recipes] = await Promise.all([
@@ -84,8 +82,5 @@ export async function getSharedArtboard(key: string) {
     title: share.title || artboard.title || 'Shared design',
     cover: artboard.cover,
     scrollLocked: access.plan === 'free',
-    metric: await metricsGrant(getRequest(), 'share', key, share).catch(
-      () => null
-    ),
   };
 }

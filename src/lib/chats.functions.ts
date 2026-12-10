@@ -19,8 +19,6 @@ import {
   deleteDesignSchemes,
 } from '@/lib/design-schemes.server';
 import { designPageId } from '@/lib/design-studio';
-import { removeDesignSite } from '@/lib/design-sites.server';
-import { deleteSiteMetrics } from '@/lib/site-metrics.server';
 import { deleteProjectTheme } from '@/lib/design-themes.server';
 import { designCover, designVersions } from '@/lib/design-versions';
 import { PublicError } from '@/lib/public-error';
@@ -91,8 +89,6 @@ export const forgetChat = createServerFn({ method: 'POST' })
         disableDesignShare(user.id, data.chat),
         deleteDesignSchemes(user.id, data.chat),
         deleteProjectTheme(user.id, data.chat),
-        removeDesignSite(user.id, data.chat),
-        deleteSiteMetrics(user.id, data.chat),
       ]);
     return { deleted: true };
   });

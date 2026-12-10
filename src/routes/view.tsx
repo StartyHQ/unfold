@@ -12,18 +12,18 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 
 import { Logo } from '@/components/logo';
 import { PrivacyChoices } from '@/components/privacy-choices';
+import { PrototypeFrame } from '@/components/prototype-frame';
 import { AccountButton } from '@/components/studio/account-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import { viewSharedDesign } from '@/lib/design-shares.functions';
 import { lockDesignScroll } from '@/lib/lock-design-scroll';
-import { choice, onChoice } from '@/lib/analytics';
-import { installSiteMeter, meterPath } from '@/lib/site-meter';
 import { errorMessage } from '@/lib/public-error';
 import {
   designImageReferences,
@@ -32,6 +32,10 @@ import {
 } from '@/lib/static-design-document';
 
 export const Route = createFileRoute('/view')({
+  validateSearch: (search): { mode?: 'design' | 'prototype' } =>
+    search.mode === 'prototype' || search.mode === 'design'
+      ? { mode: search.mode }
+      : {},
   head: () => ({
     meta: [
       { title: 'Shared design | Unfold' },
@@ -51,6 +55,20 @@ type SharedArtboard = NonNullable<Awaited<ReturnType<typeof viewSharedDesign>>>;
 
 function SharedDesignPage() {
   return (
+    <ClientOnly
+      fallback={
+        <ShareShell>
+          <SharedDesignSkeleton />
+        </ShareShell>
+      }
+    >
+      <SharedDesign />
+    </ClientOnly>
+  );
+}
+
+function ShareShell({ children }: { children: ReactNode }) {
+  return (
     <div className="sight-studio flex min-h-svh flex-col bg-background font-sans text-foreground">
       <header className="flex min-h-12 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6">
         <Link
@@ -64,9 +82,7 @@ function SharedDesignPage() {
           <AccountButton signInTo="/sign-in" />
         </div>
       </header>
-      <ClientOnly fallback={<SharedDesignSkeleton />}>
-        <SharedDesign />
-      </ClientOnly>
+      {children}
       <footer className="mt-auto flex items-center justify-end border-t px-4 py-3 sm:px-6">
         <PrivacyChoices className="text-xs text-muted-foreground hover:underline" />
       </footer>
@@ -103,75 +119,83 @@ function SharedDesign() {
     gcTime: 0,
     retry: false,
   });
-  if (valid && share.isPending) return <SharedDesignSkeleton />;
+  if (valid && share.isPending)
+    return (
+      <ShareShell>
+        <SharedDesignSkeleton />
+      </ShareShell>
+    );
   if (!valid || share.isError || !share.data) {
     return (
-      <main className="mx-auto w-full max-w-xl flex-1 px-6 py-16">
-        <h1 className="text-2xl font-medium tracking-tight">
-          {share.isError
-            ? 'Couldn’t load this design'
-            : 'This view link is no longer active'}
-        </h1>
-        <p className="mt-4 text-sm">
-          {share.isError
-            ? errorMessage(share.error)
-            : 'Check that you have the full link, or ask the project owner for a new one.'}
-        </p>
-        {share.isError && (
-          <Button
-            variant="outline"
-            className="mt-4"
-            loading={share.isFetching}
-            onClick={() => void share.refetch()}
-          >
-            Try again
-          </Button>
-        )}
-      </main>
+      <ShareShell>
+        <main className="mx-auto w-full max-w-xl flex-1 px-6 py-16">
+          <h1 className="text-2xl font-medium tracking-tight">
+            {share.isError
+              ? 'Couldn’t load this design'
+              : 'This view link is no longer active'}
+          </h1>
+          <p className="mt-4 text-sm">
+            {share.isError
+              ? errorMessage(share.error)
+              : 'Check that you have the full link, or ask the project owner for a new one.'}
+          </p>
+          {share.isError && (
+            <Button
+              variant="outline"
+              className="mt-4"
+              loading={share.isFetching}
+              onClick={() => void share.refetch()}
+            >
+              Try again
+            </Button>
+          )}
+        </main>
+      </ShareShell>
     );
   }
-  return (
-    <main className="mx-auto w-full max-w-[94rem] flex-1 px-4 py-5 sm:px-8 sm:py-7">
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h1 className="min-w-0 text-xl font-medium tracking-tight wrap-break-word sm:text-2xl">
-          {share.data.title}
-        </h1>
-        <span className="shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          View only
-        </span>
-      </div>
-      <SharedFrame
-        key={key}
-        cover={share.data.cover}
-        scrollLocked={share.data.scrollLocked}
-        metric={share.data.metric}
-      />
-    </main>
-  );
+  return <SharedFrame key={key} shareKey={key} artboard={share.data} />;
 }
 
+const phoneQuery = '(width < 768px)';
+function subscribePhone(listener: () => void) {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+const isPhone = () => window.matchMedia(phoneQuery).matches;
+
 function SharedFrame({
-  cover,
-  scrollLocked,
-  metric,
-}: Pick<SharedArtboard, 'cover' | 'scrollLocked' | 'metric'>) {
+  shareKey,
+  artboard,
+}: {
+  shareKey: string;
+  artboard: SharedArtboard;
+}) {
+  const { cover, scrollLocked, title } = artboard;
+  const { mode } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  const prototype = (mode ?? (phone ? 'prototype' : 'design')) === 'prototype';
+  const changeMode = useCallback(
+    (next: 'design' | 'prototype') => {
+      void navigate({
+        to: '/view',
+        search: { mode: next },
+        hash: shareKey,
+        hashScrollIntoView: false,
+        replace: true,
+      });
+    },
+    [navigate, shareKey]
+  );
+  const closePrototype = useCallback(() => changeMode('design'), [changeMode]);
   const width = cover.viewport === 'mobile' ? 390 : 1440;
   const height = cover.viewport === 'mobile' ? 844 : 900;
   const [scale, setScale] = useState(0);
   const [doc, setDoc] = useState<Document | null>(null);
-  const privacy = useSyncExternalStore(onChoice, choice, () => null);
   useEffect(() => {
-    if (doc && scrollLocked) return lockDesignScroll(doc);
-  }, [doc, scrollLocked]);
-  useEffect(() => {
-    if (doc && metric && privacy !== 'no')
-      return installSiteMeter(
-        doc,
-        window,
-        new URL(meterPath, window.location.origin).href,
-        metric
-      );
-  }, [doc, metric, privacy]);
+    if (!prototype && doc && scrollLocked) return lockDesignScroll(doc);
+  }, [doc, prototype, scrollLocked]);
   const measure = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -227,40 +251,98 @@ function SharedFrame({
             prepared.images,
             loaded
           ).input;
-    return staticDesignDocument(input, loaded);
-  }, [cover.html, pictures.data, prepared]);
+    return staticDesignDocument(input, loaded, false, {
+      prototypeLinks: prototype,
+    });
+  }, [cover.html, pictures.data, prepared, prototype]);
+  if (prototype)
+    return (
+      <main className="sight-studio bg-background font-sans text-foreground">
+        <PrototypeFrame
+          html={html}
+          width={width}
+          height={height}
+          scrollLocked={scrollLocked}
+          device={cover.viewport}
+          fill
+          title={title}
+          busy={pictures.busy}
+          imagesFailed={pictures.failed}
+          onClose={closePrototype}
+        />
+      </main>
+    );
   return (
-    <>
-      <div
-        ref={measure}
-        aria-busy={pictures.busy}
-        className="relative mx-auto w-full overflow-hidden rounded-lg bg-card ring-1 ring-border"
-        style={{ maxWidth: width, aspectRatio: `${width} / ${height}` }}
-      >
-        {scale > 0 && !pictures.busy ? (
-          <iframe
-            title="Shared artboard"
-            sandbox="allow-same-origin"
-            referrerPolicy="no-referrer"
-            srcDoc={html}
-            width={width}
-            height={height}
-            className="absolute inset-0 max-w-none origin-top-left border-0 bg-card"
-            style={{ scale }}
-            onLoad={(event) => setDoc(event.currentTarget.contentDocument)}
-          />
-        ) : (
-          <Skeleton className="absolute inset-0 size-full" />
-        )}
-      </div>
-      {pictures.failed && (
-        <p
-          role="status"
-          className="mt-3 text-center text-sm text-muted-foreground"
+    <ShareShell>
+      <main className="mx-auto w-full max-w-[94rem] flex-1 px-4 py-5 sm:px-8 sm:py-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <h1 className="min-w-0 text-xl font-medium tracking-tight wrap-break-word sm:text-2xl">
+              {title}
+            </h1>
+            <span className="shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              View only
+            </span>
+          </div>
+          <div
+            className="sight-view-switch flex items-center gap-0.5 rounded-lg border bg-background p-0.5"
+            role="group"
+            aria-label="View mode"
+          >
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-pressed="true"
+              onClick={closePrototype}
+            >
+              Design
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed="false"
+              onClick={() => changeMode('prototype')}
+            >
+              Prototype
+            </Button>
+          </div>
+        </div>
+        <div
+          ref={measure}
+          aria-busy={pictures.busy}
+          className="relative mx-auto w-full overflow-hidden rounded-lg bg-card ring-1 ring-border"
+          style={{ maxWidth: width, aspectRatio: `${width} / ${height}` }}
         >
-          Some images couldn’t be loaded.
-        </p>
-      )}
-    </>
+          {scale > 0 && !pictures.busy ? (
+            <iframe
+              title="Shared artboard"
+              sandbox="allow-same-origin"
+              referrerPolicy="no-referrer"
+              srcDoc={html}
+              width={width}
+              height={height}
+              className="absolute inset-0 max-w-none origin-top-left border-0 bg-card"
+              style={{ scale }}
+              onLoad={(event) => setDoc(event.currentTarget.contentDocument)}
+            />
+          ) : (
+            <Skeleton className="absolute inset-0 size-full" />
+          )}
+        </div>
+        {scrollLocked && (
+          <p className="mt-3 text-center text-xs text-muted-foreground">
+            This preview shows the first screen.
+          </p>
+        )}
+        {pictures.failed && (
+          <p
+            role="status"
+            className="mt-3 text-center text-sm text-muted-foreground"
+          >
+            Some images couldn’t be loaded.
+          </p>
+        )}
+      </main>
+    </ShareShell>
   );
 }

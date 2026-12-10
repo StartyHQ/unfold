@@ -1,13 +1,11 @@
 import {
   boolean,
-  date,
   integer,
   index,
   jsonb,
   pgTable,
   primaryKey,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -82,55 +80,6 @@ export const designShares = pgTable(
     shareKey: uuid().notNull().unique().defaultRandom(),
   },
   (share) => [primaryKey({ columns: [share.userId, share.chatId] })]
-);
-
-export const designSites = pgTable(
-  'design_sites',
-  {
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    chatId: text().notNull(),
-    slug: text().notNull().unique(),
-    title: text().notNull(),
-    description: text().notNull(),
-    noindex: boolean().notNull(),
-    html: text(),
-    version: text().notNull(),
-    images: jsonb()
-      .$type<{ source: string; url: string; fileId: string }[]>()
-      .notNull(),
-    revision: uuid().notNull(),
-    publishedAt: timestamp({ withTimezone: true }),
-  },
-  (site) => [primaryKey({ columns: [site.userId, site.chatId] })]
-);
-
-// One bounded snapshot per navigation; successive pings update it in place.
-export const siteEvents = pgTable(
-  'site_events',
-  {
-    id: uuid().primaryKey(),
-    userId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    chatId: text().notNull(),
-    kind: text().$type<'share' | 'site'>().notNull(),
-    surface: text().notNull(),
-    day: date().notNull(),
-    visitor: text().notNull(),
-    referrer: text().notNull(),
-    device: text().notNull(),
-    sequence: integer().notNull(),
-    seconds: integer().notNull(),
-    depth: integer().notNull(),
-    section: integer().notNull(),
-    clicks: jsonb().$type<Record<string, number>>().notNull(),
-  },
-  (event) => [
-    index().on(event.userId, event.chatId, event.kind, event.day),
-    index().on(event.day),
-  ]
 );
 
 export const designSchemeVersions = pgTable(

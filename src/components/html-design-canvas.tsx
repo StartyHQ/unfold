@@ -30,6 +30,7 @@ import {
 import { DesignWait } from '@/components/design-wait';
 import { ColorSchemeStrip } from '@/components/color-scheme-strip';
 import { DesignExportMenu } from '@/components/design-export-menu';
+import { PrototypeFrame } from '@/components/prototype-frame';
 import {
   DesignWorkspaceCanvas,
   type SheetSurfaceDrag,
@@ -75,7 +76,6 @@ import type { ChatMessage } from '@/hooks/use-agent-chat';
 import { boardImages } from '@/lib/design-board';
 import { downloadDesignFile } from '@/lib/design-export';
 import { useDesignAccess } from '@/hooks/use-design-access';
-import { lockDesignScroll } from '@/lib/lock-design-scroll';
 import { loadDesignImage, type EmbeddedDesignImage } from '@/lib/design-image';
 import type { DesignElementTarget } from '@/lib/design-studio';
 import {
@@ -803,11 +803,14 @@ function HtmlPreview({
     return {
       input: prepared.input,
       html: staticDesignDocument(input, loaded),
+      prototypeHtml: prototype
+        ? staticDesignDocument(input, loaded, false, { prototypeLinks: true })
+        : undefined,
       editorHtml: directActive
         ? staticDesignDocument(prepared.input, loaded, true)
         : undefined,
     };
-  }, [prepared, picture.data, source, edits, images, directActive]);
+  }, [prepared, picture.data, source, edits, images, directActive, prototype]);
   const { html } = rendered;
   const width = viewport === 'desktop' ? 1440 : 390;
   const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
@@ -1343,80 +1346,15 @@ function HtmlPreview({
             )}
           </DialogDescription>
           <PrototypeFrame
-            html={html}
+            html={rendered.prototypeHtml ?? html}
             width={width}
             height={designHeight}
+            device={viewport}
             onClose={onClosePrototype}
             scrollLocked={!paid}
           />
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function PrototypeFrame({
-  html,
-  width,
-  height,
-  onClose,
-  scrollLocked,
-}: {
-  html: string;
-  width: number;
-  height: number;
-  onClose: () => void;
-  scrollLocked: boolean;
-}) {
-  const [scale, setScale] = useState(0);
-  const [doc, setDoc] = useState<Document | null>(null);
-  useEffect(() => {
-    if (doc && scrollLocked) return lockDesignScroll(doc);
-  }, [doc, scrollLocked]);
-  const measure = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node) return;
-      const observer = new ResizeObserver(([entry]) => {
-        if (entry) setScale(Math.min(1, entry.contentRect.width / width));
-      });
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [width]
-  );
-  return (
-    <div
-      ref={measure}
-      className={cn(
-        'min-h-0 overscroll-contain',
-        scrollLocked ? 'overflow-clip' : 'overflow-auto'
-      )}
-    >
-      {scale > 0 ? (
-        <div
-          className="relative mx-auto overflow-hidden"
-          style={{ width: width * scale, height: height * scale }}
-        >
-          <iframe
-            title="Prototype preview"
-            sandbox="allow-same-origin"
-            referrerPolicy="no-referrer"
-            srcDoc={html}
-            width={width}
-            height={height}
-            className="absolute top-0 left-0 max-w-none origin-top-left border-0 bg-card"
-            style={{ scale }}
-            onLoad={(event) => {
-              const doc = event.currentTarget.contentDocument;
-              if (doc?.URL !== 'about:srcdoc') return;
-              setDoc(doc);
-              doc.addEventListener('keydown', (key) => {
-                if (key.key === 'Escape') onClose();
-              });
-            }}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

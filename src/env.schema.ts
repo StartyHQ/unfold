@@ -20,7 +20,6 @@ export const serverEnvSchema = {
   // The app's analytics (where events go, and the key that sends them). Server-only.
   STARTY_ANALYTICS_INGEST_URL: z.url().optional(),
   STARTY_ANALYTICS_KEY: z.string().min(1).optional(),
-  SITE_ANALYTICS_SECRET: z.string().min(32).optional(),
   // Payments through Starty (the owner's Stripe). Not set until the app asks for them.
   STARTY_PAYMENTS_URL: z.url().optional(),
   STARTY_PAYMENTS_TOKEN: z.string().min(1).optional(),

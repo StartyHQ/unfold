@@ -34,7 +34,10 @@ export function ProjectShare({
   const [origin, setOrigin] = useState('');
   const [open, setOpen] = useState(false);
   const [privateFallback, setPrivateFallback] = useState('');
-  const [copying, setCopying] = useState(false);
+  const [prototypeFallback, setPrototypeFallback] = useState('');
+  const [copying, setCopying] = useState<
+    'design' | 'prototype' | 'private' | null
+  >(null);
   const client = useQueryClient();
   const router = useRouter();
   const queryKey = ['design-share', viewerId, chat];
@@ -53,6 +56,7 @@ export function ProjectShare({
     onMutate: () => client.cancelQueries({ queryKey }),
     onSuccess: (key) => {
       client.setQueryData(queryKey, key);
+      setPrototypeFallback('');
       toast.add({ title: key ? 'View link created' : 'View link turned off' });
     },
   });
@@ -64,16 +68,41 @@ export function ProjectShare({
         ).href
       : '';
 
-  async function copy(value: string, privateLink = false) {
-    setCopying(true);
+  const prototypeLink =
+    origin && share.data
+      ? new URL(
+          router.buildLocation({
+            to: '/view',
+            search: { mode: 'prototype' },
+            hash: share.data,
+          }).href,
+          origin
+        ).href
+      : '';
+
+  async function copy(
+    value: string,
+    kind: NonNullable<typeof copying> = 'design'
+  ) {
+    setCopying(kind);
     try {
       await navigator.clipboard.writeText(value);
       toast.add({
-        title: privateLink ? 'Private link copied' : 'View link copied',
+        title: {
+          private: 'Private link copied',
+          design: 'View link copied',
+          prototype: 'Prototype link copied',
+        }[kind],
       });
     } catch {
-      if (privateLink) setPrivateFallback(value);
-      else {
+      if (kind === 'private') setPrivateFallback(value);
+      else if (kind === 'prototype') {
+        setPrototypeFallback(value);
+        toast.add({
+          title: 'Copy the prototype address below',
+          description: 'Automatic copying didn’t work.',
+        });
+      } else {
         const field = document.getElementById('project-view-link');
         if (field instanceof HTMLInputElement) {
           field.focus();
@@ -85,7 +114,7 @@ export function ProjectShare({
         });
       }
     } finally {
-      setCopying(false);
+      setCopying(null);
     }
   }
 
@@ -96,6 +125,7 @@ export function ProjectShare({
         if (next) setOrigin(window.location.origin);
         else {
           setPrivateFallback('');
+          setPrototypeFallback('');
           change.reset();
         }
         setOpen(next);
@@ -148,18 +178,37 @@ export function ProjectShare({
                 readOnly
                 onFocus={(event) => event.currentTarget.select()}
               />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                loading={copying}
-                disabled={change.isPending}
+                loading={copying === 'design'}
+                disabled={change.isPending || copying !== null}
                 onClick={() => void copy(link)}
               >
                 Copy link
               </Button>
+              <Button
+                variant="outline"
+                loading={copying === 'prototype'}
+                disabled={change.isPending || copying !== null}
+                onClick={() => void copy(prototypeLink, 'prototype')}
+              >
+                Copy prototype link
+              </Button>
             </div>
+            {prototypeFallback && (
+              <Input
+                aria-label="Prototype link"
+                value={prototypeFallback}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            )}
             <Button
               variant="outline"
               className="justify-self-start"
               loading={change.isPending}
+              disabled={copying !== null}
               onClick={() => change.mutate(false)}
             >
               Turn off link
@@ -186,13 +235,14 @@ export function ProjectShare({
           <Button
             variant="link"
             className="justify-self-start"
-            disabled={copying}
+            disabled={copying !== null}
+            loading={copying === 'private'}
             onClick={() => {
               const href = router.buildLocation({
                 to: '/studio/design/$designId',
                 params: { designId: id },
               }).href;
-              void copy(new URL(href, window.location.origin).href, true);
+              void copy(new URL(href, window.location.origin).href, 'private');
             }}
           >
             Copy private editing link

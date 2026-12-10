@@ -36,9 +36,6 @@ const staticSvg = new Set(
     ' '
   )
 );
-const canonicalSvgTag = new Map(
-  Array.from(staticSvg, (tag) => [tag.toLowerCase(), tag])
-);
 const svgAttributes = new Set(
   'viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry fx fy fr d points transform gradientTransform gradientUnits spreadMethod offset fill fill-opacity fill-rule stroke stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stop-color stop-opacity color clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits opacity display visibility vector-effect text-anchor dominant-baseline dx dy patternUnits patternContentUnits patternTransform filter filterUnits primitiveUnits in in2 result stdDeviation operator type values flood-color flood-opacity lighting-color surfaceScale diffuseConstant specularConstant specularExponent azimuth elevation z'.split(
     ' '
@@ -159,13 +156,9 @@ export function staticDesignDocument(
   input: HTMLTemplateElement,
   images: ReadonlyMap<string, EmbeddedDesignImage>,
   editor = false,
-  publication?: {
-    dom: Document;
-    urls: ReadonlyMap<string, string>;
-    title: string;
-  }
+  options?: { prototypeLinks?: boolean }
 ) {
-  const dom = publication?.dom ?? document;
+  const dom = document;
   const output = dom.createElement('div');
   const styles: string[] = [];
   const repairs: string[] = [];
@@ -214,12 +207,8 @@ export function staticDesignDocument(
     }
     if (!isElement(node)) return;
     if (node.namespaceURI === svgNamespace) {
-      const tag = publication
-        ? canonicalSvgTag.get(node.localName)
-        : staticSvg.has(node.localName)
-          ? node.localName
-          : undefined;
-      if (!tag) return;
+      const tag = node.localName;
+      if (!staticSvg.has(tag)) return;
       const kept = dom.createElementNS(svgNamespace, tag);
       copyAttributes(node, kept, true);
       parent.appendChild(kept);
@@ -257,10 +246,7 @@ export function staticDesignDocument(
     if (discard.has(tag)) return;
     const isImage = tag === 'img';
     const image = isImage ? images.get(imageReference(node)) : undefined;
-    const publicUrl = isImage
-      ? publication?.urls.get(imageReference(node))
-      : undefined;
-    if (isImage && !image && !publicUrl && !editor) return;
+    if (isImage && !image && !editor) return;
     const kept = tags.has(tag) || isImage ? dom.createElement(tag) : null;
     if (kept) {
       copyAttributes(node, kept);
@@ -278,28 +264,18 @@ export function staticDesignDocument(
         }
       }
       if (tag === 'button') kept.setAttribute('type', 'button');
-      if (tag === 'a' && publication) {
+      if (tag === 'a' && options?.prototypeLinks) {
         const href = designLink(
           node.getAttribute('href') ??
             node.getAttribute('data-design-href') ??
             ''
         );
-        if (href.startsWith('#') || /^(https?:|mailto:|tel:)/i.test(href)) {
+        if (href.startsWith('#') || /^(https?:\/\/|mailto:|tel:)/i.test(href)) {
           kept.setAttribute('href', href);
           if (/^https?:/i.test(href)) {
             kept.setAttribute('target', '_blank');
             kept.setAttribute('rel', 'noopener noreferrer');
           }
-        }
-      }
-      if (publicUrl) {
-        kept.setAttribute('src', publicUrl);
-        kept.setAttribute('alt', node.getAttribute('alt') ?? '');
-        kept.setAttribute('decoding', 'async');
-        for (const attr of ['width', 'height']) {
-          const dimension = node.getAttribute(attr) ?? '';
-          if (/^[1-9]\d{0,4}$/.test(dimension))
-            kept.setAttribute(attr, dimension);
         }
       }
       if (isImage && image) {
@@ -318,7 +294,7 @@ export function staticDesignDocument(
 
   for (const child of input.content.childNodes) copy(child, output);
   const escapedTitle = dom.createElement('span');
-  escapedTitle.textContent = publication?.title ?? title;
+  escapedTitle.textContent = title;
   const roots = rootsOf.get(input);
   const root = rootAttributes(roots?.html);
   return `<!doctype html>
@@ -326,7 +302,7 @@ export function staticDesignDocument(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${publication ? 'https:' : 'data:'}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escapedTitle.innerHTML}</title>
 <style>img{max-width:100%;height:auto}</style>
 ${styles.join('\n')}
