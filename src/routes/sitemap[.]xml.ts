@@ -5,9 +5,12 @@ const pages = ['/'];
 export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {
-      GET: ({ request }) => {
+      GET: async ({ request }) => {
+        const { indexableSiteSlugs } =
+          await import('@/lib/design-sites.server');
         const origin = new URL(request.url).origin;
-        const urls = pages
+        const published = await indexableSiteSlugs();
+        const urls = [...pages, ...published.map((slug) => `/p/${slug}`)]
           .map((path) => `  <url><loc>${origin}${path}</loc></url>`)
           .join('\n');
         return new Response(

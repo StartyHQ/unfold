@@ -1955,7 +1955,7 @@ function DeleteChat({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {busy !== undefined
-              ? 'This permanently removes this conversation and its design versions from History. It can’t be undone.'
+              ? 'This permanently removes the conversation and its design versions. If the site is published, it will go offline. This can’t be undone.'
               : 'This can’t be undone.'}
           </AlertDialogDescription>
         </AlertDialogHeader>

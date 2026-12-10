@@ -38,6 +38,7 @@ import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { CreditGuide } from '@/components/studio/credit-guide';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { ProjectShare } from '@/components/studio/project-share';
+import { ProjectPublish } from '@/components/studio/project-publish';
 import { ProjectTitle } from '@/components/studio/project-title';
 import {
   ProjectLinks,
@@ -507,12 +508,21 @@ function DesignWorkspace({ viewerId }: { viewerId?: string }) {
               </Button>
               <ModeToggle />
               {viewerId && match && (project?.cover || canPresent) ? (
-                <ProjectShare
-                  key={requestedChat}
-                  chat={requestedChat}
-                  id={match.params.designId}
-                  viewerId={viewerId}
-                />
+                <>
+                  <ProjectShare
+                    key={requestedChat}
+                    chat={requestedChat}
+                    id={match.params.designId}
+                    viewerId={viewerId}
+                  />
+                  <ProjectPublish
+                    key={`publish-${requestedChat}`}
+                    chat={requestedChat}
+                    title={project?.title || 'Untitled project'}
+                    viewerId={viewerId}
+                    dirty={directDirty}
+                  />
+                </>
               ) : project && designPageId(project.chat) ? (
                 <PrivateProjectLink id={designPageId(project.chat)!} />
               ) : null}
