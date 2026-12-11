@@ -1,11 +1,9 @@
 import type { LinkProps } from '@tanstack/react-router';
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode, RefObject, UIEvent } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useHydrated } from '@tanstack/react-router';
 import { cn } from 'cn';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   CalendarIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -36,6 +34,18 @@ import {
 import type { ChatFile } from '@/lib/chat-files';
 import { errorMessage } from '@/lib/public-error';
 import { ApprovePrompt } from '@/components/approve-prompt';
+import {
+  ConversationComposer,
+  ConversationDisclaimer,
+  ConversationHeader,
+  ConversationHistory,
+  ConversationInput,
+  ConversationLog,
+  ConversationPanel,
+  ConversationSend,
+  ScrollToBottom,
+} from '@/components/studio/conversation-panel';
+import { useConversationFollow } from '@/hooks/use-conversation-follow';
 import {
   AttachButton,
   AttachedFiles,
@@ -70,7 +80,6 @@ import {
 import {
   Popover,
   PopoverContent,
-  PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
@@ -185,7 +194,8 @@ function EmbeddedChat({
   const chat = useAgentChat(agent, { onSignedOut: (m) => gate.expire(m) });
   const files = useOpenFile(chat.chat, onOpenFile);
   const input = useRef<HTMLTextAreaElement>(null);
-  const { thread, content, away, follow, onScroll, toBottom } = useFollow();
+  const { thread, content, away, follow, onScroll, toBottom } =
+    useConversationFollow();
   const attachments = useAttachments();
   const send = (text: string) => {
     follow();
@@ -459,7 +469,8 @@ function PageChat({
   const [historyDelete, setHistoryDelete] = useState<ChatEntry | null>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const { thread, content, away, follow, onScroll, toBottom } = useFollow();
+  const { thread, content, away, follow, onScroll, toBottom } =
+    useConversationFollow();
   const attachments = useAttachments();
   const send = (text: string) => {
     follow();
@@ -592,7 +603,7 @@ function PageChat({
   const compact = Boolean(studio?.dashboard && studio.workbench);
   const inDesignWorkspace = studio?.dashboard && studio.workbench;
   const composer = (
-    <form
+    <ConversationComposer
       data-boo-prompt={studio ? '' : undefined}
       className={cn(
         'flex flex-col',
@@ -640,7 +651,8 @@ function PageChat({
           </Button>
         </div>
       ) : null}
-      <textarea
+      <ConversationInput
+        compact={compact}
         ref={input}
         value={draft}
         rows={1}
@@ -658,12 +670,7 @@ function PageChat({
         }
         maxLength={studio?.maxLength}
         disabled={chat.approval !== null}
-        enterKeyHint="send"
         className={cn(
-          'block field-sizing-content w-full resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground disabled:opacity-60',
-          compact
-            ? 'max-h-[min(22dvh,7rem)] min-h-10 px-3 pt-2.5 leading-5 sm:text-sm'
-            : 'max-h-[40svh] px-4 pt-3.5 leading-6',
           studio?.dashboard
             ? studio.workbench
               ? ''
@@ -759,12 +766,12 @@ function PageChat({
           className="ml-auto shrink-0 rounded-full disabled:bg-foreground/8 disabled:text-foreground/35 disabled:opacity-100"
         />
       </div>
-    </form>
+    </ConversationComposer>
   );
 
   const designChatClosed = inDesignWorkspace && !studio.conversationOpen;
   const conversation = (
-    <div
+    <ConversationPanel
       key="conversation"
       id={studio?.workbench ? 'design-conversation' : undefined}
       hidden={designChatClosed}
@@ -810,7 +817,7 @@ function PageChat({
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {side ? <h1 className="sr-only">{title ?? 'Chat'}</h1> : null}
-        <header
+        <ConversationHeader
           className={cn(
             'flex h-12 shrink-0 items-center justify-between gap-2 px-2',
             {
@@ -867,104 +874,83 @@ function PageChat({
               {sideHeader}
             </div>
           ) : studio ? (
-            <Popover open={historyOpen} onOpenChange={setHistoryOpen}>
-              <PopoverTrigger
-                ref={historyTrigger}
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="ml-auto text-muted-foreground"
-                  />
-                }
-              >
-                History
-                <ChevronDownIcon data-icon="inline-end" strokeWidth={1.5} />
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-72 max-w-[calc(100vw-2rem)] gap-1"
-                finalFocus={historyDelete ? false : undefined}
-              >
-                <PopoverTitle className="sr-only">
-                  Design chat history
-                </PopoverTitle>
-                {chat.historyLoading && chat.chats.length === 0 ? (
-                  <div
-                    aria-label="Loading design chats"
-                    role="status"
-                    className="grid gap-2 p-2"
-                  >
-                    <Skeleton className="h-6 w-4/5" />
-                    <Skeleton className="h-6 w-3/5" />
-                  </div>
-                ) : chat.historyFailed && chat.chats.length === 0 ? (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <p className="px-2 text-sm text-muted-foreground">
-                      Couldn’t load History.
-                    </p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={chat.retryHistory}
-                    >
-                      Try again
-                    </Button>
-                  </div>
-                ) : chat.chats.length === 0 ? (
-                  <p className="px-2 py-1.5 text-muted-foreground">
-                    No earlier design chats yet.
+            <ConversationHistory
+              open={historyOpen}
+              onOpenChange={setHistoryOpen}
+              triggerRef={historyTrigger}
+              finalFocus={historyDelete ? false : undefined}
+              title="Design chat history"
+            >
+              {chat.historyLoading && chat.chats.length === 0 ? (
+                <div
+                  aria-label="Loading design chats"
+                  role="status"
+                  className="grid gap-2 p-2"
+                >
+                  <Skeleton className="h-6 w-4/5" />
+                  <Skeleton className="h-6 w-3/5" />
+                </div>
+              ) : chat.historyFailed && chat.chats.length === 0 ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  <p className="px-2 text-sm text-muted-foreground">
+                    Couldn’t load History.
                   </p>
-                ) : (
-                  <ul className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
-                    {chat.chats.map((entry) => {
-                      const label = entry.title || 'Design chat';
-                      const active = entry.chat === chat.chat;
-                      const working =
-                        active && (chat.streaming || chat.loading);
-                      return (
-                        <li
-                          key={entry.chat}
-                          className="flex min-w-0 items-center rounded-md aria-[current=true]:bg-accent"
-                          aria-current={active || undefined}
+                  <Button variant="ghost" size="sm" onClick={chat.retryHistory}>
+                    Try again
+                  </Button>
+                </div>
+              ) : chat.chats.length === 0 ? (
+                <p className="px-2 py-1.5 text-muted-foreground">
+                  No earlier design chats yet.
+                </p>
+              ) : (
+                <ul className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
+                  {chat.chats.map((entry) => {
+                    const label = entry.title || 'Design chat';
+                    const active = entry.chat === chat.chat;
+                    const working = active && (chat.streaming || chat.loading);
+                    return (
+                      <li
+                        key={entry.chat}
+                        className="flex min-w-0 items-center rounded-md aria-[current=true]:bg-accent"
+                        aria-current={active || undefined}
+                      >
+                        <button
+                          type="button"
+                          title={label}
+                          onClick={() => {
+                            setHistoryOpen(false);
+                            openChat(entry.chat);
+                          }}
+                          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         >
-                          <button
-                            type="button"
-                            title={label}
-                            onClick={() => {
-                              setHistoryOpen(false);
-                              openChat(entry.chat);
-                            }}
-                            className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                          >
-                            {label}
-                          </button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="shrink-0 text-muted-foreground hover:text-destructive"
-                            aria-label={`Delete ${label}`}
-                            title={
-                              working
-                                ? 'Wait for this chat to finish'
-                                : 'Delete chat'
-                            }
-                            disabled={working}
-                            onClick={() => {
-                              chat.remove.reset();
-                              setHistoryDelete({ ...entry, title: label });
-                              setHistoryOpen(false);
-                            }}
-                          >
-                            <Trash2Icon aria-hidden="true" />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </PopoverContent>
-            </Popover>
+                          {label}
+                        </button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0 text-muted-foreground hover:text-destructive"
+                          aria-label={`Delete ${label}`}
+                          title={
+                            working
+                              ? 'Wait for this chat to finish'
+                              : 'Delete chat'
+                          }
+                          disabled={working}
+                          onClick={() => {
+                            chat.remove.reset();
+                            setHistoryDelete({ ...entry, title: label });
+                            setHistoryOpen(false);
+                          }}
+                        >
+                          <Trash2Icon aria-hidden="true" />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </ConversationHistory>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -1014,7 +1000,7 @@ function PageChat({
           >
             <SquarePenIcon strokeWidth={1.5} />
           </Button>
-        </header>
+        </ConversationHeader>
         <div
           className={
             compact ? 'sight-conversation min-h-0 flex-1 flex-col' : 'contents'
@@ -1048,12 +1034,10 @@ function PageChat({
 
           {/* The composer keeps one place in the tree, so the first send never takes its focus away. */}
           {started ? (
-            <div
+            <ConversationLog
               ref={thread}
-              role="log"
-              aria-label="Conversation"
               aria-busy={chat.streaming || chat.loading || undefined}
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The transcript needs keyboard scrolling even when it contains only text.
+
               tabIndex={compact ? 0 : undefined}
               className={cn(
                 'min-h-0 overflow-y-auto overscroll-contain',
@@ -1133,7 +1117,7 @@ function PageChat({
                   </div>
                 ) : null}
               </div>
-            </div>
+            </ConversationLog>
           ) : studio ? null : (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 md:flex-2 md:justify-end md:pb-10">
               {greeting ? (
@@ -1168,14 +1152,11 @@ function PageChat({
               })}
             >
               {composer}
-              <p
-                className={cn(
-                  'text-xs text-muted-foreground',
-                  studio ? 'px-1' : 'text-center'
-                )}
+              <ConversationDisclaimer
+                className={studio ? 'px-1' : 'text-center'}
               >
                 {aiNote}
-              </p>
+              </ConversationDisclaimer>
             </div>
             {!started && suggestions.length > 0 ? (
               <div className="-mx-4 -my-1 flex [scrollbar-width:none] flex-nowrap items-center justify-start gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
@@ -1207,7 +1188,7 @@ function PageChat({
       {files.panel}
       {files.sheet}
       {gate.dialog}
-    </div>
+    </ConversationPanel>
   );
   if (!studio) return conversation;
   const canvas = (
@@ -1388,67 +1369,6 @@ function useOpenFile(
 }
 
 // Follows the end of the thread while the person is there, once a frame as it grows; reading further up stops it.
-function useFollow() {
-  const thread = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
-  const [away, setAway] = useState(false);
-  const content = useCallback((inner: HTMLDivElement | null) => {
-    if (!inner) return;
-    const viewport = inner.parentElement;
-    const observer = new ResizeObserver(() => {
-      if (pinned.current && viewport?.clientHeight)
-        viewport.scrollTop = viewport.scrollHeight;
-    });
-    observer.observe(inner);
-    if (viewport) observer.observe(viewport);
-    return () => observer.disconnect();
-  }, []);
-  const follow = () => {
-    pinned.current = true;
-    setAway(false);
-  };
-  return {
-    thread,
-    content,
-    away,
-    follow,
-    onScroll: (e: UIEvent<HTMLDivElement>) => {
-      const el = e.currentTarget;
-      if (!el.clientHeight) return;
-      pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-      setAway(!pinned.current);
-    },
-    toBottom: () => {
-      follow();
-      if (thread.current)
-        thread.current.scrollTop = thread.current.scrollHeight;
-    },
-  };
-}
-
-// It goes once used, so a key press hands focus on to the message box; a tap doesn't, so no phone keyboard opens.
-function ScrollToBottom({
-  onClick,
-  input,
-}: {
-  onClick: () => void;
-  input: RefObject<HTMLTextAreaElement | null>;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label="Scroll to bottom"
-      onClick={(e) => {
-        onClick();
-        if (e.detail === 0) input.current?.focus({ preventScroll: true });
-      }}
-      className="absolute bottom-full left-1/2 mb-3 flex size-7 -translate-x-1/2 items-center justify-center rounded-full bg-card text-muted-foreground shadow-sm ring-1 ring-foreground/10 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:fade-in"
-    >
-      <ArrowDownIcon className="size-4" strokeWidth={1.75} />
-    </button>
-  );
-}
-
 // One turn of the thread. Memoised: while a reply streams, only that turn renders again.
 const Turn = memo(function Turn({
   message,
@@ -1817,15 +1737,7 @@ function SubmitButton({
       {label ? 'Stop' : null}
     </Button>
   ) : (
-    <Button
-      type="submit"
-      size={label ? 'default' : 'icon'}
-      aria-label={label ?? 'Send'}
-      disabled={disabled}
-      className={className}
-    >
-      {label ?? <ArrowUpIcon />}
-    </Button>
+    <ConversationSend label={label} disabled={disabled} className={className} />
   );
 }
 

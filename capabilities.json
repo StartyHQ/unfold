@@ -33,7 +33,7 @@
       },
       {
         "where": "src/lib/decks.functions.ts#reviseDeck",
-        "for": "revise presentation slides or private speaker notes",
+        "for": "revise one or all slides or private speaker notes, or add a slide from the presentation conversation",
         "call": "agent",
         "session": "deck_revision"
       }

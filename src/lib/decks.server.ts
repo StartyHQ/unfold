@@ -85,7 +85,8 @@ export async function appendDeckVersion(
   look: DeckLook,
   slides: Slide[],
   scheme: string,
-  summary: string
+  summary: string,
+  deckChat?: { outline: DeckDraft; revision: number }
 ) {
   const result = await insertDesignScheme(
     user,
@@ -102,14 +103,16 @@ export async function appendDeckVersion(
         ...new Set(slides.flatMap(({ image }) => (image ? [image] : []))),
       ],
     },
-    base
+    base,
+    deckChat
   );
   if (!result) throw outdated();
-  await db()
-    .update(p)
-    .set({ deckEditedAt: new Date() })
-    .where(owned(user, chat))
-    .catch(console.error);
+  if (!deckChat)
+    await db()
+      .update(p)
+      .set({ deckEditedAt: new Date() })
+      .where(owned(user, chat))
+      .catch(console.error);
   return result;
 }
 

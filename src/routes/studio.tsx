@@ -7,15 +7,7 @@ import {
   useMatch,
 } from '@tanstack/react-router';
 import { cn } from 'cn';
-import {
-  ArrowLeft,
-  CircleHelp,
-  Globe,
-  PanelLeft,
-  PanelLeftClose,
-  Play,
-  Smartphone,
-} from 'lucide-react';
+import { ArrowLeft, CircleHelp, Globe, Play, Smartphone } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -34,6 +26,7 @@ import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivateProjectLink } from '@/components/studio/private-project-link';
 import { CreditGuide } from '@/components/studio/credit-guide';
+import { ConversationToggle } from '@/components/studio/conversation-panel';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { PresentationsPage } from '@/components/studio/presentations-page';
 import { ProductSidebar } from '@/components/studio/product-sidebar';
@@ -278,7 +271,6 @@ function DesignWorkspace({
     () => false
   );
   const conversationOpen = promptOpen ?? wide;
-  const chatToggleLabel = conversationOpen ? 'Collapse chat' : 'Expand chat';
   const toggleConversation = useCallback(() => {
     if (!requestedChat) return;
     setConversation((current) => ({
@@ -426,23 +418,13 @@ function DesignWorkspace({
                   <ArrowLeft />
                 </PendingIcon>
               </Link>
-              <Button
+              <ConversationToggle
                 ref={chatToggle}
-                variant="outline"
-                size="sm"
-                aria-label={chatToggleLabel}
-                aria-controls="design-conversation"
-                aria-expanded={conversationOpen}
-                aria-keyshortcuts="H"
-                title={`${chatToggleLabel} (H)`}
+                open={conversationOpen}
+                controls="design-conversation"
+                shortcut="H"
                 onClick={toggleConversation}
-              >
-                {conversationOpen ? (
-                  <PanelLeftClose aria-hidden="true" />
-                ) : (
-                  <PanelLeft aria-hidden="true" />
-                )}
-              </Button>
+              />
               {project ? (
                 <ProjectTitle
                   key={project.chat}

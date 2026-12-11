@@ -110,8 +110,12 @@ export function CreditGuide() {
               value={`+${creditCosts.deckImages} credits`}
             />
             <CreditRow
-              label="AI slide, deck or notes revision"
+              label="AI slide or notes revision, or new slide"
               value={`${creditCosts.revision} credit`}
+            />
+            <CreditRow
+              label="AI whole-deck revision"
+              value="1 credit per slide"
             />
           </dl>
         </section>

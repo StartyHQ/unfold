@@ -3,7 +3,9 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { DeckConversation } from './deck-conversation';
 import { DeckLookPicker, DeckSelect } from './deck-controls';
 import {
   deckCost,
@@ -37,11 +39,13 @@ export function DeckOutline({
   initialRevision,
   viewerId,
   chat,
+  chatOpen,
 }: {
   outline: Outline;
   initialRevision: number;
   viewerId: string;
   chat: string;
+  chatOpen: boolean;
 }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<DraftInput>({
@@ -58,7 +62,6 @@ export function DeckOutline({
   const [lookName, setLookName] = useState(outline.lookName);
   const [saved, setSaved] = useState(() => JSON.stringify(draft));
   const [conversation, setConversation] = useState(outline.conversation);
-  const [request, setRequest] = useState('');
   const [error, setError] = useState('');
   const dragging = useRef<number | null>(null);
   const initial = useRef(false);
@@ -105,7 +108,6 @@ export function DeckOutline({
       setConversation(result.conversation);
       setLookName(result.lookName);
       setRevision(result.revision);
-      setRequest('');
       cacheOutline(
         updated,
         result.revision,
@@ -201,7 +203,7 @@ export function DeckOutline({
   }
   function writeAgain(instruction: string) {
     setError('');
-    write.mutate({
+    return write.mutateAsync({
       data: {
         chat,
         revision,
@@ -227,116 +229,118 @@ export function DeckOutline({
     }
   }
 
-  return (
-    <div className="grid min-w-0 items-start gap-5 p-3 sm:p-5 xl:grid-cols-[minmax(220px,290px)_minmax(0,1fr)]">
-      <aside
-        aria-label="Outline conversation"
-        className="min-w-0 rounded-xl border bg-card p-4"
-      >
-        <h2 className="text-sm font-semibold">Outline conversation</h2>
-        <div
-          className="my-3 max-h-56 space-y-3 overflow-y-auto text-sm wrap-anywhere xl:max-h-[45vh]"
-          aria-live="polite"
-        >
-          {conversation.length ? (
-            conversation.map(({ request: message, response }, index) => (
-              <div key={index} className="space-y-2">
-                <p className="rounded-lg bg-muted p-2.5 whitespace-pre-wrap">
-                  {message}
-                </p>
-                <p className="text-muted-foreground">{response}</p>
-              </div>
-            ))
-          ) : (
-            <p className="text-muted-foreground">
-              {write.isPending
-                ? 'Writing your outline…'
-                : 'Ask for a shorter story, a different angle or an extra slide.'}
-            </p>
-          )}
-        </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (request.trim()) writeAgain(request);
-          }}
-          className="space-y-2"
-        >
-          <Textarea
-            aria-label="Ask to revise the outline"
-            value={request}
-            onChange={(event) => setRequest(event.target.value)}
-            maxLength={2200}
-            placeholder="Make the outline shorter…"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            loading={write.isPending}
-            disabled={busy || !request.trim()}
-          >
-            Send · Free
-          </Button>
-        </form>
-        <p className="mt-3 text-xs text-muted-foreground">
-          AI can make mistakes. Check the outline before generating slides.
+  const settings = (
+    <section className="space-y-3 rounded-lg border bg-background p-3">
+      <h3 className="text-sm font-medium">Before you generate</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">Text per slide</span>
+        <DeckSelect
+          label="Text per slide"
+          value={draft.text}
+          choices={namedChoices(['Brief', 'Medium', 'Detailed'] as const)}
+          onChange={(text) => change({ text })}
+          disabled={busy}
+        />
+        <span className="text-xs text-muted-foreground">Images</span>
+        <DeckSelect
+          label="Slide images"
+          value={draft.images}
+          choices={namedChoices([
+            'AI images',
+            'Project images',
+            'None',
+          ] as const)}
+          onChange={(images) => change({ images })}
+          disabled={busy}
+        />
+        <DeckLookPicker
+          viewerId={viewerId}
+          value={draft.lookChoice}
+          onChange={(lookChoice) => change({ lookChoice })}
+          defaultLabel={lookName}
+          disabled={busy}
+        />
+      </div>
+      {draft.images === 'Project images' && !outline.imageCount && (
+        <p className="text-xs text-muted-foreground">
+          No source images are attached. The slides will use type and shapes.
         </p>
-      </aside>
-      <section className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Outline</h2>
+      )}
+      {draft.images === 'AI images' && (
+        <p className="text-xs text-muted-foreground">
+          {draft.slides.length >= 3
+            ? `${deckImageCount(draft.slides.length)} original ${deckImageCount(draft.slides.length) === 1 ? 'image' : 'images'} on selected slides · 3 credits included in the total`
+            : 'Original images on selected slides · 3 credits added at generation'}
+        </p>
+      )}
+      <Button
+        loading={generate.isPending}
+        disabled={
+          busy ||
+          !draft.title.trim() ||
+          draft.slides.length < 3 ||
+          draft.slides.some(({ title }) => !title.trim())
+        }
+        onClick={() => void makeSlides()}
+      >
+        Generate {draft.slides.length || ''} slides
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        {draft.slides.length >= 3
+          ? `${cost} credits · 1 per slide (4 minimum)${draft.images === 'AI images' ? ' + 3 for AI images' : ''}`
+          : 'Add at least 3 slides for a credit quote.'}
+      </p>
+    </section>
+  );
+  return (
+    <div
+      className="deck-workbench sight-editor-body min-h-0 min-w-0 flex-1"
+      data-panel={chatOpen ? 'open' : 'closed'}
+    >
+      <DeckConversation
+        viewerId={viewerId}
+        chat={chat}
+        open={chatOpen}
+        messages={conversation}
+        card={settings}
+        placeholder="Change the plan…"
+        cost="Planning is free"
+        pending={write.isPending || generate.isPending}
+        pendingLabel={
+          generate.isPending ? 'Generating your deck…' : 'Writing your outline…'
+        }
+        disabled={busy}
+        error={error}
+        onSend={async (instruction) => {
+          await writeAgain(instruction);
+        }}
+      />
+      <section className="sight-canvas min-h-0 min-w-0 space-y-4 overflow-auto p-3 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Slide plan</h2>
           <p className="text-xs text-muted-foreground">
-            {draft.slides.length} slides · 16:9
+            {draft.slides.length} slides · Click a title to edit · Drag to
+            reorder
           </p>
         </div>
         <Input
           aria-label="Presentation title"
           value={draft.title}
           maxLength={80}
+          disabled={write.isPending || generate.isPending}
           onChange={(event) => change({ title: event.target.value })}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Text per slide</span>
-          <DeckSelect
-            label="Text per slide"
-            value={draft.text}
-            choices={namedChoices(['Brief', 'Medium', 'Detailed'] as const)}
-            onChange={(text) => change({ text })}
-            disabled={generate.isPending}
-          />
-          <span className="text-xs text-muted-foreground">Images</span>
-          <DeckSelect
-            label="Slide images"
-            value={draft.images}
-            choices={namedChoices([
-              'AI images',
-              'Project images',
-              'None',
-            ] as const)}
-            onChange={(images) => change({ images })}
-            disabled={generate.isPending}
-          />
-          <DeckLookPicker
-            viewerId={viewerId}
-            value={draft.lookChoice}
-            onChange={(lookChoice) => change({ lookChoice })}
-            defaultLabel={lookName}
-            disabled={generate.isPending}
-          />
-        </div>
-        {draft.images === 'Project images' && !outline.imageCount && (
-          <p className="text-xs text-muted-foreground">
-            No source images are attached. The slides will use type and shapes.
-          </p>
+        {write.isPending && !draft.slides.length && (
+          <div
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] items-stretch gap-3"
+            aria-hidden="true"
+          >
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="aspect-video w-full" />
+            ))}
+          </div>
         )}
-        {draft.images === 'AI images' && (
-          <p className="text-xs text-muted-foreground">
-            {draft.slides.length >= 3
-              ? `${deckImageCount(draft.slides.length)} original ${deckImageCount(draft.slides.length) === 1 ? 'image' : 'images'} on selected slides · 3 credits included in the total`
-              : 'Original images on selected slides · 3 credits added at generation'}
-          </p>
-        )}
-        <ol className="space-y-2">
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] items-stretch gap-3">
           {draft.slides.map((row, index) => (
             <li
               key={keys[index]}
@@ -348,6 +352,7 @@ export function DeckOutline({
               }}
               className="rounded-xl border bg-card p-3"
             >
+              <PlanSketch layout={row.layout} />
               <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
                 <span
                   draggable={!busy}
@@ -445,24 +450,26 @@ export function DeckOutline({
         >
           <Plus /> Add slide
         </Button>
-        {error && (
+        {error && !chatOpen && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <p className="text-xs text-muted-foreground" role="status">
-            {generate.isPending
-              ? draft.images === 'AI images'
-                ? 'Designing slides and creating images…'
-                : `Designing ${draft.slides.length} slides…`
-              : save.isPending
-                ? 'Saving…'
-                : dirty
-                  ? 'Unsaved changes'
-                  : draft.slides.length
-                    ? 'Outline saved'
-                    : 'Outline is free'}
+            {write.isPending
+              ? 'Writing your outline…'
+              : generate.isPending
+                ? draft.images === 'AI images'
+                  ? 'Designing slides and creating images…'
+                  : `Designing ${draft.slides.length} slides…`
+                : save.isPending
+                  ? 'Saving…'
+                  : dirty
+                    ? 'Unsaved changes'
+                    : draft.slides.length
+                      ? 'Outline saved'
+                      : 'Outline is free'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {dirty && (
@@ -482,25 +489,49 @@ export function DeckOutline({
               variant="outline"
               loading={write.isPending}
               disabled={busy}
-              onClick={() => writeAgain('')}
+              onClick={() => void writeAgain('').catch(() => {})}
             >
               {draft.slides.length ? 'Redo outline' : 'Write outline'}
-            </Button>
-            <Button
-              loading={generate.isPending}
-              disabled={
-                busy ||
-                !draft.title.trim() ||
-                draft.slides.length < 3 ||
-                draft.slides.some(({ title }) => !title.trim())
-              }
-              onClick={() => void makeSlides()}
-            >
-              Generate {draft.slides.length} slides · {cost} credits
             </Button>
           </div>
         </div>
       </section>
+    </div>
+  );
+}
+
+function PlanSketch({ layout }: { layout: OutlineRow['layout'] }) {
+  const center =
+    layout === 'title' || layout === 'closing' || layout === 'quote';
+  return (
+    <div
+      aria-hidden="true"
+      className="mb-2 flex aspect-video items-stretch gap-2 rounded-md border bg-muted/50 p-3"
+    >
+      <div
+        className={`flex min-w-0 flex-1 flex-col justify-center gap-2 ${center ? 'items-center' : 'items-start'}`}
+      >
+        <span className="h-1 w-6 rounded-full bg-primary/65" />
+        <span className="h-2 w-3/4 rounded-sm bg-foreground/55" />
+        {layout === 'cards' || layout === 'numbers' || layout === 'timeline' ? (
+          <span className="grid w-full grid-cols-3 items-stretch gap-1">
+            {[0, 1, 2].map((index) => (
+              <span
+                key={index}
+                className={`${layout === 'timeline' ? 'h-2' : 'h-5'} rounded-sm border bg-background`}
+              />
+            ))}
+          </span>
+        ) : (
+          <>
+            <span className="h-1 w-4/5 rounded-full bg-muted-foreground/45" />
+            <span className="h-1 w-1/2 rounded-full bg-muted-foreground/45" />
+          </>
+        )}
+      </div>
+      {layout === 'image' && (
+        <span className="w-2/5 rounded-sm border bg-muted" />
+      )}
     </div>
   );
 }

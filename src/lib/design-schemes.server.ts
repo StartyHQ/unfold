@@ -2,10 +2,12 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import {
   designEditImageJobs,
+  designProjects,
   designSchemeVersions as table,
 } from '@/db/schema';
 import { db } from '@/lib/db.server';
 import type { SchemeRevision } from '@/lib/design-versions';
+import type { DeckDraft } from '@/lib/deck';
 
 const projection = {
   id: table.id,
@@ -70,19 +72,27 @@ export async function insertDesignScheme(
   userId: string,
   chatId: string,
   recipe: Omit<SchemeRevision, 'id'> & { automatic: boolean },
-  head: number | null
+  head: number | null,
+  deckChat?: { outline: DeckDraft; revision: number }
 ) {
   const d = db();
+  const deckProject = designProjects;
+  const deckGuard = deckChat
+    ? and(
+        eq(deckProject.userId, userId),
+        eq(deckProject.chatId, chatId),
+        eq(deckProject.kind, 'deck'),
+        eq(deckProject.outlineRevision, deckChat.revision)
+      )
+    : undefined;
   // The lock and the write are separate statements in one transaction. The
   // write reads the head after a competing save/undo has released the lock.
   // Hand edits share this sequence with themes and restores, so all three
   // version kinds agree on what the newest saved version is.
-  const [, [saved]] = await d.batch([
-    d.execute(lockProject(userId, chatId)),
-    d
-      .insert(table)
-      .select(
-        sql`
+  const insert = d
+    .insert(table)
+    .select(
+      sql`
           overriding system value
           select nextval(pg_get_serial_sequence('design_scheme_versions', 'id'))::integer,
             ${userId}::uuid, ${chatId}::text, ${recipe.anchor}::integer,
@@ -92,10 +102,49 @@ export async function insertDesignScheme(
             ${recipe.manualSummary ?? null}::text,
             ${recipe.manualImages ? JSON.stringify(recipe.manualImages) : null}::jsonb
           where ${unchangedHead(d, userId, chatId, head)}
+          ${deckGuard ? sql`and exists (select 1 from ${deckProject} where ${deckGuard} for update)` : sql``}
         `
-      )
-      .onConflictDoNothing()
-      .returning(projection),
+    )
+    .onConflictDoNothing();
+  if (deckChat && deckGuard) {
+    // Use the statement itself: interpolating the builder adds another pair of
+    // parentheses, which Postgres does not allow around a data-changing CTE.
+    const insertStatement = insert.returning({ id: table.id }).getSQL();
+    const [, saved] = await d.batch([
+      d.execute(lockProject(userId, chatId)),
+      d.execute<{ id: number }>(sql`
+        with saved as (${insertStatement}),
+        logged as (
+          update ${deckProject}
+          set outline = ${JSON.stringify(deckChat.outline)}::jsonb,
+              ${head === null ? sql`title = ${deckChat.outline.title},` : sql``}
+              outline_revision = outline_revision + 1,
+              deck_edited_at = now()
+          where ${deckGuard} and exists (select 1 from saved)
+          returning 1
+        )
+        select saved.id from saved, logged
+      `),
+    ]);
+    const row = saved.rows[0];
+    return row
+      ? {
+          anchor: recipe.anchor,
+          base: recipe.base,
+          scheme: recipe.scheme,
+          fixesCss: recipe.fixesCss,
+          id: row.id,
+          fonts: recipe.fonts ?? false,
+          surfaces: recipe.surfaces ?? false,
+          manualHtml: recipe.manualHtml ?? null,
+          manualSummary: recipe.manualSummary ?? null,
+          manualImages: recipe.manualImages ?? null,
+        }
+      : undefined;
+  }
+  const [, [saved]] = await d.batch([
+    d.execute(lockProject(userId, chatId)),
+    insert.returning(projection),
   ]);
   return saved;
 }

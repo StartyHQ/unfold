@@ -3,6 +3,7 @@ import { Link, useBlocker } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ArrowLeft, Play, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -36,7 +37,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { useFileUpload } from '@/hooks/use-file-upload';
-import { deckLayouts, deckThemes, newSlideId, type Slide } from '@/lib/deck';
+import {
+  deckLayouts,
+  deckRevisionCost,
+  deckThemes,
+  newSlideId,
+  type Slide,
+} from '@/lib/deck';
 import { readDeck } from '@/lib/deck-document';
 import {
   getDeckVersion,
@@ -59,8 +66,10 @@ import { SlidePreview } from './deck-preview';
 import { DeckPresenter } from './deck-presenter';
 import { DeckExportMenu } from './deck-export-menu';
 import { DeckShareDialog } from './deck-share-dialog';
+import { DeckConversation } from './deck-conversation';
 
 type Versions = Awaited<ReturnType<typeof getDeckWorkspace>>['versions'];
+type Outline = Awaited<ReturnType<typeof getDeckWorkspace>>['outline'];
 type Manual = Parameters<typeof saveDeckEdit>[0]['data']['summary'];
 type RevisionMode = Parameters<typeof reviseDeck>[0]['data']['mode'];
 const layouts = deckLayouts.map(([value, label]) => ({ value, label }));
@@ -81,12 +90,18 @@ export function DeckEditor({
   title,
   latest,
   versions,
+  outline,
+  chatOpen,
+  chatToggle,
 }: {
   chat: string;
   viewerId: string;
   title: string;
   latest: string;
   versions: Versions;
+  outline: Outline;
+  chatOpen: boolean;
+  chatToggle: ReactNode;
 }) {
   const [history, setHistory] = useState<{ id: number; html: string } | null>(
     null
@@ -110,9 +125,9 @@ export function DeckEditor({
     id: string;
     notes: string;
   } | null>(null);
-  const [prompt, setPrompt] = useState('');
-  const [whole, setWhole] = useState(false);
-  const [addPrompt, setAddPrompt] = useState('');
+  const [scope, setScope] = useState<RevisionMode>('slide');
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [chatProblem, setChatProblem] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -158,15 +173,11 @@ export function DeckEditor({
     mutationFn: reviseDeck,
     onSuccess: async (id, { data }) => {
       setSelected(id);
-      if (data.mode === 'add') {
-        setAddOpen(false);
-        setAddPrompt('');
-      }
-      if (data.mode === 'whole' || data.mode === 'slide') setPrompt('');
+      if (data.mode === 'add' && deck?.slides.length === 19) setScope('slide');
       await refresh();
       toast.add({ title: 'Revision saved', type: 'success' });
     },
-    onError: showError,
+    onError: (error) => setChatProblem(errorMessage(error)),
     onSettled: () =>
       client.invalidateQueries({
         queryKey: designAccessQuery(viewerId).queryKey,
@@ -276,17 +287,6 @@ export function DeckEditor({
     if (next) setSelected(next);
     save.mutate({ data: { chat, base, slides, summary } });
   };
-  function requestRevision(
-    mode: RevisionMode,
-    request: string,
-    layout?: Slide['layout']
-  ) {
-    if (!current || !request.trim() || locked) return;
-    setProblem('');
-    revise.mutate({
-      data: { chat, base, slide: current.id, request, mode, layout },
-    });
-  }
   function reorder(id: string, index: number) {
     if (!deck || locked || index < 0 || index >= deck.slides.length) return;
     const from = deck.slides.findIndex((slide) => slide.id === id);
@@ -381,8 +381,247 @@ export function DeckEditor({
     setProblem('');
   }
 
+  const header = (
+    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+      <Link
+        to={presentations.to}
+        className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+        aria-label="Back to presentations"
+      >
+        <ArrowLeft />
+      </Link>
+      {chatToggle}
+      <div className="mr-auto flex min-w-0 items-center gap-1">
+        <h1 className="min-w-0 truncate text-sm font-semibold">{title}</h1>
+        <Dialog
+          open={renameOpen}
+          onOpenChange={(open) => {
+            setRenameOpen(open);
+            if (open) {
+              setName(title);
+              setProblem('');
+            }
+          }}
+        >
+          <DialogTrigger render={<Button variant="ghost" size="sm" />}>
+            Rename
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Rename presentation</DialogTitle>
+            </DialogHeader>
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (name.trim()) rename.mutate({ data: { chat, title: name } });
+              }}
+            >
+              <Input
+                aria-label="Presentation title"
+                value={name}
+                maxLength={80}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {problem && (
+                <p role="alert" className="text-sm text-destructive">
+                  {problem}
+                </p>
+              )}
+              <Button
+                type="submit"
+                loading={rename.isPending}
+                disabled={!name.trim()}
+              >
+                Save title
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-pressed={!present}
+          onClick={() => setPresent(false)}
+        >
+          Design
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={present}
+          disabled={edit || Boolean(notesDraft)}
+          onClick={() => setPresent(true)}
+        >
+          <Play /> Present
+        </Button>
+        <CreditGuide />
+        <DeckShareDialog chat={chat} />
+        <DeckExportMenu title={title} deck={deck} active={current.id} />
+      </div>
+    </header>
+  );
+  const strip = (
+    <aside
+      aria-label="Slides"
+      className="min-w-0 rounded-lg border bg-card p-2"
+    >
+      <ol className="flex items-start gap-2 overflow-x-auto px-1 py-1">
+        {deck.slides.map((slide, index) => (
+          <li
+            key={slide.id}
+            className="w-28 shrink-0"
+            onDragOver={(e) => {
+              if (!locked) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragging.current) reorder(dragging.current, index);
+              dragging.current = null;
+            }}
+          >
+            <ContextMenu>
+              <ContextMenuTrigger
+                render={<button type="button" />}
+                aria-label={`Slide ${index + 1}: ${slide.title}`}
+                aria-current={slide.id === current.id ? 'true' : undefined}
+                className={cn(
+                  'block w-full rounded-lg border p-1 text-left focus-visible:outline-2 focus-visible:outline-ring',
+                  slide.id === current.id
+                    ? 'border-primary bg-accent'
+                    : 'hover:bg-accent'
+                )}
+                draggable={!locked}
+                onDragStart={(e) => {
+                  dragging.current = slide.id;
+                  e.dataTransfer.setData('text/plain', slide.id);
+                }}
+                onDragEnd={() => {
+                  dragging.current = null;
+                }}
+                onClick={() => {
+                  if (!edit && !notesDraft) setSelected(slide.id);
+                }}
+                onKeyDown={(e) => {
+                  if (edit || notesDraft) return;
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const target = e.currentTarget.closest('li');
+                    const before = e.key === 'ArrowLeft';
+                    const sibling = before
+                      ? target?.previousElementSibling
+                      : target?.nextElementSibling;
+                    const next = deck.slides[index + (before ? -1 : 1)];
+                    if (next) {
+                      sibling?.querySelector('button')?.focus();
+                      setSelected(next.id);
+                    }
+                  }
+                  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
+                    e.preventDefault();
+                    duplicate(slide.id);
+                  }
+                  if (e.key === 'Delete' && !locked && deck.slides.length > 1) {
+                    e.preventDefault();
+                    setDeleteId(slide.id);
+                  }
+                }}
+              >
+                <SlidePreview
+                  slide={slide}
+                  look={deck.look}
+                  className="rounded-sm"
+                />
+                <span className="block truncate px-1 pt-1 text-xs">
+                  {index + 1}. {slide.title}
+                </span>
+              </ContextMenuTrigger>
+              <ContextMenuContent>
+                <ContextMenuItem
+                  disabled={locked || deck.slides.length >= 20}
+                  onClick={() => duplicate(slide.id)}
+                >
+                  Duplicate
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={locked || index === 0}
+                  onClick={() => reorder(slide.id, index - 1)}
+                >
+                  Move left
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={locked || index === deck.slides.length - 1}
+                  onClick={() => reorder(slide.id, index + 1)}
+                >
+                  Move right
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={locked || deck.slides.length >= 20}
+                  onClick={() => {
+                    setSelected(slide.id);
+                    setAddOpen(true);
+                  }}
+                >
+                  Add slide after
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={locked || deck.slides.length === 1}
+                  onClick={() => setDeleteId(slide.id)}
+                >
+                  Delete
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
+          </li>
+        ))}
+        <li className="shrink-0 self-center">
+          <Popover open={addOpen} onOpenChange={setAddOpen}>
+            <PopoverTrigger
+              render={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={locked || deck.slides.length >= 20}
+                />
+              }
+            >
+              <Plus /> Add slide
+            </PopoverTrigger>
+            <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] space-y-3">
+              <div>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Pick a layout · Free
+                </p>
+                <div className="flex flex-wrap items-center gap-1">
+                  {layouts.slice(0, 6).map(({ value, label }) => (
+                    <Button
+                      key={value}
+                      variant="outline"
+                      size="sm"
+                      disabled={locked}
+                      onClick={() => addLayout(value)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              {problem && (
+                <p role="alert" className="text-xs text-destructive">
+                  {problem}
+                </p>
+              )}
+            </PopoverContent>
+          </Popover>
+        </li>
+      </ol>
+    </aside>
+  );
+  const cost = deckRevisionCost(scope, deck.slides.length);
   return (
-    <main className="min-w-0 overflow-y-auto">
+    <main className="flex min-h-0 min-w-0 flex-col">
       {present && (
         <DeckPresenter
           title={title}
@@ -394,298 +633,137 @@ export function DeckEditor({
           privateView
         />
       )}
-      <header className="flex min-h-12 flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
-        <Link
-          to={presentations.to}
-          className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-          aria-label="Back to presentations"
-        >
-          <ArrowLeft />
-        </Link>
-        <div className="mr-auto flex min-w-0 items-center gap-1">
-          <h1 className="min-w-0 truncate text-sm font-semibold">{title}</h1>
-          <Dialog
-            open={renameOpen}
-            onOpenChange={(open) => {
-              setRenameOpen(open);
-              if (open) {
-                setName(title);
-                setProblem('');
-              }
-            }}
-          >
-            <DialogTrigger render={<Button variant="ghost" size="sm" />}>
-              Rename
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Rename presentation</DialogTitle>
-              </DialogHeader>
-              <form
-                className="space-y-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (name.trim())
-                    rename.mutate({ data: { chat, title: name } });
-                }}
-              >
-                <Input
-                  aria-label="Presentation title"
-                  value={name}
-                  maxLength={80}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                {problem && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {problem}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  loading={rename.isPending}
-                  disabled={!name.trim()}
-                >
-                  Save title
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-pressed={!present}
-            onClick={() => setPresent(false)}
-          >
-            Design
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-pressed={present}
-            disabled={edit || Boolean(notesDraft)}
-            onClick={() => setPresent(true)}
-          >
-            <Play /> Present
-          </Button>
-          <CreditGuide />
-          <DeckShareDialog chat={chat} />
-          <DeckExportMenu title={title} deck={deck} active={current.id} />
-        </div>
-      </header>
-      <div className="grid min-w-0 items-start lg:grid-cols-[minmax(140px,212px)_minmax(0,1fr)]">
-        <aside
-          aria-label="Slides"
-          className="min-w-0 border-b bg-card px-2 py-3 lg:sticky lg:top-0 lg:max-h-[calc(100svh-4rem)] lg:overflow-y-auto lg:border-r lg:border-b-0"
-        >
-          <div className="flex items-center justify-between gap-2 px-1 pb-2">
-            <h2 className="text-xs font-semibold">Slides</h2>
-            <Popover open={addOpen} onOpenChange={setAddOpen}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={locked || deck.slides.length >= 20}
-                  />
-                }
-              >
-                <Plus /> Add slide
-              </PopoverTrigger>
-              <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] space-y-3">
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    requestRevision('add', addPrompt);
-                  }}
-                  className="space-y-2"
-                >
-                  <Input
-                    aria-label="Describe a new slide"
-                    placeholder="Describe a slide to add…"
-                    value={addPrompt}
-                    onChange={(e) => setAddPrompt(e.target.value)}
-                    maxLength={2200}
-                  />
-                  <Button
-                    type="submit"
-                    loading={revise.isPending}
-                    disabled={!addPrompt.trim() || locked}
-                  >
-                    Write slide · 1 credit
-                  </Button>
-                </form>
-                <div className="border-t pt-2">
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    Or pick a layout · Free
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {layouts.slice(0, 6).map(({ value, label }) => (
-                      <Button
-                        key={value}
-                        variant="outline"
-                        size="sm"
-                        disabled={locked}
-                        onClick={() => addLayout(value)}
-                      >
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                {problem && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {problem}
-                  </p>
-                )}
-              </PopoverContent>
-            </Popover>
-          </div>
-          <ol className="flex items-start gap-2 overflow-x-auto px-1 pb-1 lg:flex-col lg:items-stretch lg:overflow-x-visible">
-            {deck.slides.map((slide, index) => (
-              <li
-                key={slide.id}
-                className="w-28 shrink-0 lg:w-full"
-                onDragOver={(e) => {
-                  if (!locked) e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragging.current) reorder(dragging.current, index);
-                  dragging.current = null;
-                }}
-              >
-                <ContextMenu>
-                  <ContextMenuTrigger
-                    render={<button type="button" />}
-                    aria-label={`Slide ${index + 1}: ${slide.title}`}
-                    aria-current={slide.id === current.id ? 'true' : undefined}
-                    className={cn(
-                      'block w-full rounded-lg border p-1 text-left focus-visible:outline-2 focus-visible:outline-ring',
-                      slide.id === current.id
-                        ? 'border-primary bg-accent'
-                        : 'hover:bg-accent'
-                    )}
-                    draggable={!locked}
-                    onDragStart={(e) => {
-                      dragging.current = slide.id;
-                      e.dataTransfer.setData('text/plain', slide.id);
-                    }}
-                    onDragEnd={() => {
-                      dragging.current = null;
-                    }}
-                    onClick={() => {
-                      if (!edit && !notesDraft) setSelected(slide.id);
-                    }}
-                    onKeyDown={(e) => {
-                      if (edit || notesDraft) return;
-                      const target = (e.currentTarget as HTMLElement).closest(
-                        'li'
-                      );
-                      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        const sibling =
-                          e.key === 'ArrowUp'
-                            ? target?.previousElementSibling
-                            : target?.nextElementSibling;
-                        (
-                          sibling?.querySelector('button') as HTMLElement | null
-                        )?.focus();
-                        if (sibling)
-                          setSelected(
-                            deck.slides[index + (e.key === 'ArrowUp' ? -1 : 1)]!
-                              .id
-                          );
-                      }
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        e.key.toLowerCase() === 'd'
-                      ) {
-                        e.preventDefault();
-                        duplicate(slide.id);
-                      }
-                      if (
-                        e.key === 'Delete' &&
-                        !locked &&
-                        deck.slides.length > 1
-                      ) {
-                        e.preventDefault();
-                        setDeleteId(slide.id);
-                      }
-                    }}
-                  >
-                    <SlidePreview
-                      slide={slide}
-                      look={deck.look}
-                      className="rounded-sm"
-                    />
-                    <span className="block truncate px-1 pt-1 text-xs">
-                      {index + 1}. {slide.title}
-                    </span>
-                  </ContextMenuTrigger>
-                  <ContextMenuContent>
-                    <ContextMenuItem
-                      disabled={locked || deck.slides.length >= 20}
-                      onClick={() => duplicate(slide.id)}
-                    >
-                      Duplicate
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                      disabled={locked || index === 0}
-                      onClick={() => reorder(slide.id, index - 1)}
-                    >
-                      Move up
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                      disabled={locked || index === deck.slides.length - 1}
-                      onClick={() => reorder(slide.id, index + 1)}
-                    >
-                      Move down
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                      disabled={locked || deck.slides.length >= 20}
-                      onClick={() => {
-                        setSelected(slide.id);
-                        setAddOpen(true);
-                      }}
-                    >
-                      Add slide after
-                    </ContextMenuItem>
-                    <ContextMenuItem
-                      disabled={locked || deck.slides.length === 1}
-                      onClick={() => setDeleteId(slide.id)}
-                    >
-                      Delete
-                    </ContextMenuItem>
-                  </ContextMenuContent>
-                </ContextMenu>
-              </li>
-            ))}
-          </ol>
-        </aside>
-        <section className="min-w-0 space-y-3 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="mr-auto text-xs font-medium tabular-nums">
-              Slide {active + 1} of {deck.slides.length}
-            </p>
+      {header}
+      <div
+        className="deck-workbench sight-editor-body min-h-0 min-w-0 flex-1"
+        data-panel={chatOpen ? 'open' : 'closed'}
+      >
+        <DeckConversation
+          viewerId={viewerId}
+          chat={chat}
+          open={chatOpen}
+          messages={outline?.conversation ?? []}
+          card={
+            outline &&
+            outline.slides.length > 0 && (
+              <details className="rounded-lg border bg-background p-3">
+                <summary className="cursor-pointer font-medium">
+                  Outline · {outline.slides.length} slides · Approved
+                </summary>
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+                  {outline.slides.map((row, index) => (
+                    <li key={index}>{row.title}</li>
+                  ))}
+                </ol>
+              </details>
+            )
+          }
+          placeholder={
+            scope === 'slide'
+              ? `Change slide ${active + 1}…`
+              : scope === 'whole'
+                ? 'Change the whole deck…'
+                : `Describe a new slide after slide ${active + 1}…`
+          }
+          cost={`${cost} ${cost === 1 ? 'credit' : 'credits'}${scope === 'whole' ? ' · 1 per slide' : ''}`}
+          controls={
             <DeckSelect
-              label="Change slide layout, 1 credit"
-              value={current.layout}
-              choices={layouts.map(({ value, label }) => ({
-                value,
-                label: `${label} · 1 credit`,
-              }))}
+              label="Revision scope"
+              value={scope}
+              choices={[
+                { value: 'slide', label: `Slide ${active + 1}` },
+                { value: 'whole', label: 'Whole deck' },
+                ...(deck.slides.length < 20
+                  ? [{ value: 'add' as const, label: 'New slide' }]
+                  : []),
+              ]}
               disabled={locked}
               onChange={(value) => {
-                if (value !== current.layout)
-                  requestRevision(
-                    'layout',
-                    'Change this slide to the selected layout, keeping its title, points and notes.',
-                    value
-                  );
+                setScope(value);
+                setChatProblem('');
               }}
             />
+          }
+          suggestions={
+            scope === 'slide'
+              ? ['Add an image', 'Make it a chart', 'Fewer words']
+              : scope === 'whole'
+                ? [
+                    'More visual, fewer words',
+                    'Add photos',
+                    'Shorten to 6 slides',
+                  ]
+                : []
+          }
+          pending={revise.isPending}
+          pendingLabel={
+            scope === 'add' ? 'Writing the new slide…' : 'Revising your deck…'
+          }
+          disabled={locked || (scope === 'add' && deck.slides.length >= 20)}
+          error={chatProblem}
+          onSend={async (request) => {
+            setChatProblem('');
+            await revise.mutateAsync({
+              data: {
+                chat,
+                base,
+                slide: current.id,
+                request,
+                mode: scope,
+                quoted: cost,
+              },
+            });
+          }}
+          renderReply={(message) => {
+            if (!message.preview || !message.slideId) return null;
+            const id = message.slideId;
+            const visible = deck.slides.some((item) => item.id === id);
+            const version = versions[(message.version ?? 0) - 1];
+            const available = visible || Boolean(version);
+            return (
+              <div className="flex min-w-0 items-start gap-2 rounded-lg border bg-background p-2">
+                <button
+                  type="button"
+                  disabled={!available || busy || edit || Boolean(notesDraft)}
+                  className="w-20 shrink-0 rounded-sm border text-left focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+                  aria-label={
+                    available
+                      ? `Select ${message.preview.title}`
+                      : 'This slide is no longer in this version'
+                  }
+                  onClick={() => {
+                    setSelected(id);
+                    if (!visible && version) {
+                      setProblem('');
+                      if (version.id === base) setHistory(null);
+                      else read.mutate({ data: { chat, base: version.id } });
+                    }
+                  }}
+                >
+                  <SlidePreview
+                    slide={{ ...message.preview, notes: '' }}
+                    look={deck.look}
+                    className="rounded-sm"
+                  />
+                </button>
+                <div className="min-w-0">
+                  <p className="leading-5">{message.text}</p>
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {message.scope === 'whole' ? 'Whole deck · ' : ''}Slide{' '}
+                    {message.slideNumber} · Version {message.version} ·{' '}
+                    {message.credits}{' '}
+                    {message.credits === 1 ? 'credit' : 'credits'}
+                  </p>
+                </div>
+              </div>
+            );
+          }}
+        />
+        <section className="sight-canvas min-h-0 min-w-0 space-y-3 overflow-auto p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-auto text-xs font-medium tabular-nums">
+              Slide {active + 1} of {deck.slides.length} · {current.title}
+            </p>
             <Button
               variant="outline"
               size="sm"
@@ -789,7 +867,10 @@ export function DeckEditor({
               look={deck.look}
               editable={edit}
               onLoad={frameLoaded}
-              className="mx-auto max-w-[1100px] rounded-lg ring-1 ring-border"
+              className={cn(
+                'mx-auto rounded-lg ring-1 ring-border',
+                chatOpen ? 'max-w-[960px]' : 'max-w-[1152px]'
+              )}
             />
           </div>
           {edit ? (
@@ -849,109 +930,67 @@ export function DeckEditor({
                 </p>
               )}
             </div>
-          ) : (
-            !history && (
-              <form
-                className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  requestRevision(whole ? 'whole' : 'slide', prompt);
-                }}
-              >
-                <Input
-                  aria-label="Describe a slide edit"
-                  placeholder="Turn this into a timeline…"
-                  className="min-w-0 flex-1"
-                  maxLength={2200}
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                />
-                <Button
-                  variant={whole ? 'secondary' : 'ghost'}
-                  aria-pressed={whole}
-                  onClick={() => setWhole(!whole)}
-                  disabled={locked}
-                >
-                  {whole ? 'Whole deck' : 'This slide'}
-                </Button>
-                <Button
-                  type="submit"
-                  loading={revise.isPending}
-                  disabled={locked || !prompt.trim()}
-                >
-                  Revise · 1 credit
-                </Button>
-              </form>
-            )
-          )}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                className="text-sm font-medium"
-                htmlFor="deck-speaker-notes"
-              >
+          ) : null}
+          {strip}
+          <Button
+            variant={notesOpen ? 'secondary' : 'outline'}
+            size="sm"
+            aria-expanded={notesOpen}
+            aria-controls="deck-notes-panel"
+            onClick={() => setNotesOpen(!notesOpen)}
+          >
+            Speaker notes
+          </Button>
+          {notesOpen && (
+            <div className="space-y-2" id="deck-notes-panel">
+              <label className="sr-only" htmlFor="deck-speaker-notes">
                 Speaker notes
               </label>
-              {!history && (
+              <Textarea
+                id="deck-speaker-notes"
+                maxLength={6000}
+                value={notes}
+                readOnly={Boolean(history) || edit}
+                disabled={revise.isPending}
+                placeholder="Private notes for presenter view…"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setProblem('');
+                  setNotesDraft(
+                    value === current.notes && !save.isPending
+                      ? null
+                      : { id: current.id, notes: value }
+                  );
+                }}
+              />
+              <p role="status" className="text-xs text-muted-foreground">
+                {notesDraft
+                  ? save.isPending
+                    ? 'Saving speaker notes…'
+                    : 'Unsaved speaker notes'
+                  : 'Notes are never included in a Share link.'}
+              </p>
+              {notesDraft && problem && (
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={locked}
-                  onClick={() =>
-                    requestRevision(
-                      'notes',
-                      'Expand the private speaker notes with a concise spoken explanation and a transition.'
-                    )
-                  }
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblem('');
+                    saveSlides(
+                      deck.slides.map((slide) =>
+                        slide.id === notesDraft.id
+                          ? { ...slide, notes: notesDraft.notes }
+                          : slide
+                      ),
+                      'Edited speaker notes'
+                    );
+                  }}
                 >
-                  Expand notes · 1 credit
+                  Retry notes save
                 </Button>
               )}
             </div>
-            <Textarea
-              id="deck-speaker-notes"
-              maxLength={6000}
-              value={notes}
-              readOnly={Boolean(history) || edit}
-              disabled={revise.isPending}
-              placeholder="Private notes for presenter view…"
-              onChange={(e) => {
-                const value = e.target.value;
-                setProblem('');
-                setNotesDraft(
-                  value === current.notes && !save.isPending
-                    ? null
-                    : { id: current.id, notes: value }
-                );
-              }}
-            />
-            <p role="status" className="text-xs text-muted-foreground">
-              {notesDraft
-                ? save.isPending
-                  ? 'Saving speaker notes…'
-                  : 'Unsaved speaker notes'
-                : 'Notes are never included in a Share link.'}
-            </p>
-            {notesDraft && problem && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  setProblem('');
-                  saveSlides(
-                    deck.slides.map((slide) =>
-                      slide.id === notesDraft.id
-                        ? { ...slide, notes: notesDraft.notes }
-                        : slide
-                    ),
-                    'Edited speaker notes'
-                  );
-                }}
-              >
-                Retry notes save
-              </Button>
-            )}
-          </div>
+          )}
           {!history && (
             <section className="space-y-2 border-t pt-3">
               <h2 className="text-sm font-medium">

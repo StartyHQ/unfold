@@ -13,18 +13,18 @@ import { designImageUrls } from '@/lib/design-image';
 import { reserveDesignCredits } from '@/lib/design-plans.server';
 import { deleteDesignSchemeRow } from '@/lib/design-schemes.server';
 import { designChatId, designPageId } from '@/lib/design-studio';
-import { creditCosts } from '@/lib/pricing-plans';
 import { PublicError } from '@/lib/public-error';
 import {
   deckArtDirection,
+  deckConversation,
   deckCost,
   deckImageCount,
   deckImagePlan,
+  deckRevisionCost,
   deckStart,
   directedDeckLook,
   draftInput,
   generatedRow,
-  layoutSchema,
   lookForTheme,
   newSlideId,
   outlineSchema,
@@ -33,7 +33,9 @@ import {
   type DeckDraft,
   type DeckImagePlan,
   type DeckLook,
+  type DeckMessage,
   type DraftInput,
+  type Slide,
 } from './deck';
 import { readDeck } from './deck-document';
 import {
@@ -59,6 +61,26 @@ const draftGuard = (draft: DeckDraft | null) => {
   if (!draft) throw new PublicError('This project has no saved outline.');
   return draft;
 };
+const outlineMessage = (
+  role: DeckMessage['role'],
+  text: string
+): DeckMessage => ({
+  role,
+  text,
+  scope: 'outline',
+  slideId: null,
+  version: null,
+  credits: 0,
+});
+const recentDeckContext = (draft: DeckDraft) =>
+  deckConversation(draft.conversation)
+    .slice(-20)
+    .map(({ role, text, scope, slideId }) => ({
+      role,
+      text: text.slice(0, 900),
+      scope,
+      slideId,
+    }));
 const getJSON = (reply: string) => {
   try {
     const body = reply.trim().replace(/^\[chat_title:[^\n]*\]\s*/i, '');
@@ -123,7 +145,7 @@ export const getDeckWorkspace = createServerFn({ method: 'GET' })
         lookChoice: outline.lookChoice,
         lookName: outline.look.name,
         brief: outline.brief,
-        conversation: outline.conversation,
+        conversation: deckConversation(outline.conversation),
         imageCount: outline.projectImages.length,
       },
       revision: row.outlineRevision,
@@ -191,7 +213,12 @@ export const startDeckOutline = createServerFn({ method: 'POST' })
           : 'AI images',
       lookChoice,
       look,
-      conversation: [],
+      conversation: [
+        outlineMessage(
+          'user',
+          data.brief || filename || 'Turn my design into a presentation.'
+        ),
+      ],
       ...(data.source === 'File' && data.file ? { file: data.file } : {}),
     });
     return { id: designPageId(chat)! };
@@ -279,6 +306,7 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
             sourceText: draft.context,
             density: draft.text,
             currentOutline: initial ? undefined : draft.slides,
+            recentConversation: recentDeckContext(draft),
             change: data.request,
           }),
         ].join('\n\n'),
@@ -296,17 +324,19 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
       throw new PublicError(
         'The outline didn’t come back in the requested format. Try writing it again.'
       );
-    const conversation = [
-      ...draft.conversation,
-      {
-        request:
-          data.request ||
-          (draft.conversation.length
-            ? 'Redo outline'
-            : draft.brief.slice(0, 2200)),
-        response: `Outline updated to ${result.data.slides.length} slides. You can edit every row before generating.`,
-      },
-    ].slice(-30);
+    const prior = deckConversation(draft.conversation);
+    const conversation = deckConversation([
+      ...prior,
+      ...(data.request || prior.some(({ role }) => role === 'assistant')
+        ? [outlineMessage('user', data.request || 'Redo outline')]
+        : prior.length
+          ? []
+          : [outlineMessage('user', draft.brief)]),
+      outlineMessage(
+        'assistant',
+        `${prior.some(({ role }) => role === 'assistant') ? 'I updated the plan to' : 'I planned'} ${result.data.slides.length} slides. You can edit the titles, points and layouts before generating.`
+      ),
+    ]);
     const revision = await updateOutline(userId, data.chat, data.revision, {
       ...draft,
       ...result.data,
@@ -538,7 +568,26 @@ export const generateDeck = createServerFn({ method: 'POST' })
         look,
         slides,
         'deck-generated',
-        'Generated from outline'
+        'Generated from outline',
+        {
+          revision: data.revision,
+          outline: {
+            ...draft,
+            conversation: deckConversation([
+              ...draft.conversation,
+              {
+                role: 'assistant',
+                text: `Your ${slides.length}-slide deck is ready.`,
+                scope: 'generate',
+                slideId: slides[0]!.id,
+                version: 1,
+                credits: cost,
+                slideNumber: 1,
+                preview: slidePreview(slides[0]!),
+              },
+            ]),
+          },
+        }
       );
       saved = true;
       await trackServer(userId, 'deck_generated', {
@@ -695,13 +744,25 @@ export const undoDeck = createServerFn({ method: 'POST' })
     return true;
   });
 
+function slidePreview(slide: Slide): Omit<Slide, 'notes'> {
+  return {
+    id: slide.id,
+    title: slide.title,
+    layout: slide.layout,
+    points: slide.points,
+    ...(slide.image ? { image: slide.image } : {}),
+    ...(slide.alt ? { alt: slide.alt } : {}),
+    ...(slide.imagePlacement ? { imagePlacement: slide.imagePlacement } : {}),
+  };
+}
+
 export const reviseDeck = createServerFn({ method: 'POST' })
   .validator(
     versionChange.extend({
       slide: z.string().max(14),
-      mode: z.enum(['slide', 'whole', 'add', 'layout', 'notes']),
+      mode: z.enum(['slide', 'whole', 'add']),
       request: z.string().trim().min(1).max(2200),
-      layout: layoutSchema.optional(),
+      quoted: z.number().int().positive(),
     })
   )
   .handler(async ({ data }) => {
@@ -717,85 +778,146 @@ export const reviseDeck = createServerFn({ method: 'POST' })
       throw new PublicError(
         'Select a slide first. Decks can contain up to 20 slides.'
       );
-    const release = await reserveDesignCredits(userId, creditCosts.revision);
-    const session = `${data.mode === 'whole' ? 'deck_revision' : 'design_section'}_${crypto.randomUUID().replaceAll('-', '')}`;
+    const outline: DeckDraft = workspace.project.outline ?? {
+      title: workspace.project.title,
+      slides: [],
+      brief: '',
+      count: 'Auto',
+      text: 'Medium',
+      images: 'None',
+      lookChoice: 'auto',
+      look: deck.look,
+      context: '',
+      projectImages: [],
+      conversation: [],
+    };
+    const cost = deckRevisionCost(data.mode, deck.slides.length);
+    if (data.quoted !== cost)
+      throw new PublicError(
+        'The credit total changed. Review it and try again.'
+      );
+    const release = await reserveDesignCredits(userId, cost);
+    const session = `deck_revision_${crypto.randomUUID().replaceAll('-', '')}`;
+    let saved = false;
     try {
       const reply = agentAvailable(
         await askConnectedAgent(
           agent,
           [
-            'Revise slide content for Unfold. Return only JSON {"slides":[{"title":"…","points":["…"],"layout":"list","notes":"…"}]}. No tools, external assets, links, or invented claims. Allowed layouts: title, list, cards, numbers, image, timeline, quote, closing.',
+            'Revise slide content for Unfold. Return only JSON {"summary":"one short sentence describing the actual change","slides":[{"title":"…","points":["…"],"layout":"list","notes":"…"}]}. No tools, external assets, links, or invented claims. Allowed layouts: title, list, cards, numbers, image, timeline, quote, closing.',
             data.mode === 'whole'
-              ? `Return exactly ${deck.slides.length} slides in the same order.`
+              ? `Return ${deck.slides.length} slides in the same order unless asked to shorten the deck by removing slides. When removing slides return at least one and give each kept slide its original 1-based position as sourceIndex, in ascending order.`
               : 'Return exactly one slide.',
-            'Each slide has about 40 visible words, title <= 120, 0–4 points each <= 160, notes <= 6000 characters. For changes to layout, keep text unchanged. For changes to speaker notes, expand only notes.',
+            'Each slide has about 40 visible words, title <= 120, 0–4 points each <= 160, notes <= 6000 characters. Set notesChanged to true only if the user requested a change to speaker notes. If asked only to change the notes, keep visible content and layout unchanged. If the request requires an unsupported feature like a new image or a real chart and cannot be fulfilled, return {"unsupported":true} instead of inventing a result.',
             JSON.stringify({
               operation: data.mode,
               request: data.request,
-              layout: data.layout,
-              current:
-                data.mode === 'whole'
-                  ? deck.slides.map(({ title, points, layout }) => ({
-                      title,
-                      points,
-                      layout,
-                    }))
-                  : data.mode === 'notes'
-                    ? {
-                        title: current.title,
-                        points: current.points,
-                        notes: current.notes,
-                      }
-                    : {
-                        title: current.title,
-                        points: current.points,
-                        layout: current.layout,
-                      },
+              recentConversation: recentDeckContext(outline),
+              current: (data.mode === 'whole' ? deck.slides : [current]).map(
+                ({ id, title, points, layout, notes }) => ({
+                  id,
+                  title,
+                  points,
+                  layout,
+                  notes,
+                })
+              ),
             }),
           ].join('\n\n'),
           { userId, session }
         )
       );
       const count = data.mode === 'whole' ? deck.slides.length : 1;
+      const value = getJSON(reply);
+      if (z.object({ unsupported: z.literal(true) }).safeParse(value).success)
+        throw new PublicError(
+          'This request needs a slide tool that isn’t part of this editor. No credits were spent.'
+        );
       const result = z
-        .object({ slides: z.array(generatedRow).length(count) })
-        .safeParse(getJSON(reply));
+        .object({
+          summary: z.string().trim().min(1).max(240).optional(),
+          slides: z
+            .array(
+              generatedRow.extend({
+                title: z.string().trim().min(1).max(120),
+                sourceIndex: z.number().int().min(1).max(count).optional(),
+                notesChanged: z.boolean().optional(),
+              })
+            )
+            .min(1)
+            .max(count),
+        })
+        .safeParse(value);
       if (!result.success || !result.data.slides[0])
         throw new PublicError(
           'The revision couldn’t be applied. No credits were spent.'
         );
       const slide = result.data.slides[0];
-      const slides = [...deck.slides];
+      const apply = (prev: typeof current, next: typeof slide) => ({
+        ...prev,
+        title: next.title,
+        points: next.points,
+        layout: next.layout,
+        notes: next.notesChanged ? next.notes : prev.notes,
+      });
+      let slides = [...deck.slides];
       let active = current.id;
-      if (data.mode === 'whole')
-        result.data.slides.forEach((next, index) => {
-          const prev = slides[index]!;
-          slides[index] = {
-            ...prev,
-            title: next.title,
-            points: next.points,
-            layout: next.layout,
-            notes: prev.notes,
-          };
+      if (data.mode === 'whole') {
+        let last = -1;
+        slides = result.data.slides.map((next, index) => {
+          const from =
+            result.data.slides.length === count
+              ? index
+              : (next.sourceIndex ?? 0) - 1;
+          if (from <= last || !deck.slides[from])
+            throw new PublicError(
+              'The shortened deck couldn’t be applied. No credits were spent.'
+            );
+          last = from;
+          return apply(deck.slides[from], next);
         });
-      else if (data.mode === 'add') {
+        active =
+          slides.find((next) => {
+            const original = deck.slides.find(({ id }) => id === next.id);
+            return JSON.stringify(original) !== JSON.stringify(next);
+          })?.id ??
+          (slides.some(({ id }) => id === current.id)
+            ? current.id
+            : slides[0]!.id);
+      } else if (data.mode === 'add') {
         active = newSlideId();
         slides.splice(selected + 1, 0, {
-          ...slide,
-          id: active,
-          image: undefined,
-        });
-      } else if (data.mode === 'notes')
-        slides[selected] = { ...current, notes: slide.notes };
-      else if (data.mode === 'layout')
-        slides[selected] = { ...current, layout: data.layout ?? slide.layout };
-      else
-        slides[selected] = {
-          ...current,
           title: slide.title,
           points: slide.points,
           layout: slide.layout,
-        };
+          notes: slide.notes,
+          id: active,
+        });
+      } else slides[selected] = apply(current, slide);
+      if (
+        slides.every(
+          (item, index) =>
+            JSON.stringify(item) === JSON.stringify(deck.slides[index])
+        ) &&
+        slides.length === deck.slides.length
+      )
+        throw new PublicError(
+          'That request didn’t change the deck. No credits were spent.'
+        );
+      const slideNumber = slides.findIndex(({ id }) => id === active) + 1;
+      const message = {
+        scope: data.mode,
+        slideId: data.mode === 'whole' ? null : current.id,
+        version: workspace.versions.length + 1,
+        credits: cost,
+      };
+      const text =
+        result.data.summary ??
+        (data.mode === 'whole'
+          ? `Revised the deck to ${slides.length} slides.`
+          : data.mode === 'add'
+            ? `Added slide ${slideNumber}: ${slide.title}.`
+            : `Updated slide ${slideNumber}: ${slide.title}.`);
       await appendDeckVersion(
         userId,
         data.chat,
@@ -804,12 +926,32 @@ export const reviseDeck = createServerFn({ method: 'POST' })
         deck.look,
         slides,
         'deck-revised',
-        'AI revision'
+        'AI revision',
+        {
+          revision: workspace.project.outlineRevision,
+          outline: {
+            ...outline,
+            title: workspace.project.title,
+            conversation: deckConversation([
+              ...outline.conversation,
+              { ...message, role: 'user', text: data.request },
+              {
+                ...message,
+                role: 'assistant',
+                text,
+                slideId: active,
+                slideNumber,
+                preview: slidePreview(slides[slideNumber - 1]!),
+              },
+            ]),
+          },
+        }
       );
+      saved = true;
       await trackServer(userId, 'deck_revised', { scope: data.mode });
       return active;
     } catch (error) {
-      await release().catch(console.error);
+      if (!saved) await release().catch(console.error);
       throw error;
     } finally {
       await deleteChat(`conversational_agent:${session}`, { userId }).catch(

@@ -99,8 +99,41 @@ export type DeckDraft = z.infer<typeof draftInput> & {
   context: string;
   projectImages: string[];
   file?: string;
-  conversation: { request: string; response: string }[];
+  conversation: StoredDeckMessage[];
 };
+export type DeckMessage = {
+  role: 'user' | 'assistant';
+  text: string;
+  scope: 'outline' | 'generate' | 'slide' | 'whole' | 'add';
+  slideId: string | null;
+  version: number | null;
+  credits: number;
+  slideNumber?: number;
+  preview?: Omit<Slide, 'notes'>;
+};
+type StoredDeckMessage = DeckMessage | { request: string; response: string };
+
+export function deckConversation(messages: StoredDeckMessage[]): DeckMessage[] {
+  return messages
+    .flatMap((message): DeckMessage[] =>
+      'role' in message
+        ? [message]
+        : (['user', 'assistant'] as const).map((role) => ({
+            role,
+            text: role === 'user' ? message.request : message.response,
+            scope: 'outline',
+            slideId: null,
+            version: null,
+            credits: 0,
+          }))
+    )
+    .slice(-50);
+}
+
+export const deckRevisionCost = (
+  scope: 'slide' | 'whole' | 'add',
+  slides: number
+) => (scope === 'whole' ? slides : creditCosts.revision);
 export const generatedRow = outlineRow.extend({
   notes: z.string().max(6000),
   image: z.string().max(600).optional(),
