@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { DeckConversation } from './deck-conversation';
 import { DeckLookPicker, DeckSelect } from './deck-controls';
+import { PlanSketch } from './deck-plan-sketch';
 import {
   deckCost,
   deckImageCount,
@@ -361,7 +362,10 @@ export function DeckOutline({
               }}
               className="rounded-xl border bg-card p-3"
             >
-              <PlanSketch composition={planned[index]?.composition} />
+              <PlanSketch
+                composition={planned[index]?.composition}
+                className="mb-2"
+              />
               <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
                 <span
                   draggable={!busy}
@@ -520,62 +524,6 @@ export function DeckOutline({
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-function PlanSketch({
-  composition,
-}: {
-  composition: OutlineRow['composition'];
-}) {
-  const shape = compositionInfo(composition)?.[2];
-  const center = ['statement', 'divider-slide', 'quotation'].includes(
-    composition ?? ''
-  );
-  const grid = [
-    'icon-cards',
-    'figures',
-    'process',
-    'timeline',
-    'bento',
-    'photo-grid',
-    'team',
-    'before-after',
-  ].includes(composition ?? '');
-  return (
-    <div
-      aria-hidden="true"
-      className="mb-2 flex aspect-video items-stretch gap-2 rounded-md border bg-muted/50 p-3"
-    >
-      <div
-        className={`flex min-w-0 flex-1 flex-col justify-center gap-2 ${center ? 'items-center' : 'items-start'}`}
-      >
-        <span className="h-1 w-6 rounded-full bg-primary/65" />
-        <span className="h-2 w-3/4 rounded-sm bg-foreground/55" />
-        {grid ? (
-          <span className="grid w-full grid-cols-3 items-stretch gap-1">
-            {[0, 1, 2].map((index) => (
-              <span
-                key={index}
-                className={`${composition === 'timeline' || composition === 'process' ? 'h-2' : 'h-5'} rounded-sm border bg-background`}
-              />
-            ))}
-          </span>
-        ) : composition === 'comparison' || composition === 'chart' ? (
-          <span className="grid w-full grid-cols-3 items-end gap-1">
-            <span className="h-2 border bg-background" />
-            <span className="h-4 border bg-background" />
-            <span className="h-5 border bg-background" />
-          </span>
-        ) : (
-          <>
-            <span className="h-1 w-4/5 rounded-full bg-muted-foreground/45" />
-            <span className="h-1 w-1/2 rounded-full bg-muted-foreground/45" />
-          </>
-        )}
-      </div>
-      {shape && <span className="w-2/5 rounded-sm border bg-muted" />}
     </div>
   );
 }

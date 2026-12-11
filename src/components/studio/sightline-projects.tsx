@@ -4,6 +4,7 @@ import { AppWindow, Plus, Layers2, Search, Smartphone } from 'lucide-react';
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import { PendingIcon } from '@/components/page-pending';
+import { ProjectCard, ProjectGrid } from '@/components/studio/project-cards';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -216,48 +217,30 @@ export function RecentProjects({
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-4 min-[480px]:grid-cols-2 xl:grid-cols-3">
+        <ProjectGrid>
           {matches.map(({ chat, cover, title, updatedAt }) => {
             const id = designPageId(chat);
             if (!cover || !id) return null;
             const mobile = cover.viewport === 'mobile';
-            const Icon = mobile ? Smartphone : AppWindow;
             return (
-              <Link
+              <ProjectCard
                 key={chat}
-                to="/studio/design/$designId"
-                params={{ designId: id }}
-                className="sight-project-card overflow-hidden rounded-xl border bg-card focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <div className="sight-project-cover relative aspect-video overflow-hidden border-b bg-muted">
+                link={{
+                  to: '/studio/design/$designId',
+                  params: { designId: id },
+                }}
+                icon={mobile ? Smartphone : AppWindow}
+                title={title}
+                date={updatedAt}
+                cover={
                   <ClientOnly>
                     <ProjectCover cover={cover} mobile={mobile} title={title} />
                   </ClientOnly>
-                </div>
-                <div className="flex min-w-0 items-center gap-2 px-3 py-3">
-                  <Icon
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="min-w-0 flex-1 truncate text-sm font-medium"
-                    title={title}
-                  >
-                    {title}
-                  </span>
-                  {updatedAt ? (
-                    <time
-                      dateTime={updatedAt}
-                      className="shrink-0 text-xs text-muted-foreground"
-                    >
-                      {updatedAt.slice(0, 10)}
-                    </time>
-                  ) : null}
-                </div>
-              </Link>
+                }
+              />
             );
           })}
-        </div>
+        </ProjectGrid>
       )}
     </section>
   );

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { designProjects, designSchemeVersions } from '@/db/schema';
 import { db } from '@/lib/db.server';
 import { openChat } from '@/lib/capabilities.server';
@@ -15,6 +15,7 @@ import {
   type Slide,
 } from './deck';
 import { deckDocument, readDeck } from './deck-document';
+import { planCompositions } from './deck-compositions';
 import { PublicError } from './public-error';
 
 const p = designProjects;
@@ -173,24 +174,47 @@ export async function renameDeckTitle(
 
 export async function deckLibrary(user: string) {
   const v = designSchemeVersions;
-  const rows = await db()
+  const database = db();
+  const latest = database
+    .select({ html: v.manualHtml })
+    .from(v)
+    .where(
+      and(
+        eq(v.userId, p.userId),
+        eq(v.chatId, p.chatId),
+        isNotNull(v.manualHtml)
+      )
+    )
+    .orderBy(desc(v.id))
+    .limit(1)
+    .as('latest_deck_version');
+  const rows = await database
     .select({
       chat: p.chatId,
       title: p.title,
       edited: p.deckEditedAt,
-      html: sql<
-        string | null
-      >`(select ${v.manualHtml} from ${v} where ${v.userId} = ${p.userId} and ${v.chatId} = ${p.chatId} order by ${v.id} desc limit 1)`,
+      outline: p.outline,
+      html: latest.html,
     })
     .from(p)
+    .leftJoinLateral(latest, sql`true`)
     .where(and(eq(p.userId, user), eq(p.kind, 'deck')))
     .orderBy(sql`${p.deckEditedAt} desc nulls last`, desc(p.chatId));
-  return rows.map(({ html, ...row }) => {
+  return rows.map(({ html, outline, ...row }) => {
     const deck = html && readDeck(html);
     const first = deck && deck.slides[0];
     return {
       ...row,
       count: deck ? deck.slides.length : 0,
+      draftComposition:
+        !first && outline?.slides?.length
+          ? planCompositions(
+              outline.slides,
+              outline.images === 'AI images' ||
+                (outline.images === 'Project images' &&
+                  Boolean(outline.projectImages?.length))
+            )[0]?.composition
+          : undefined,
       cover:
         first && deck
           ? deckDocument(row.title, deck.look, [first], { notes: false })

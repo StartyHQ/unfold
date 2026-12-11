@@ -4,15 +4,17 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { ChevronRight, Plus } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { Layers2, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 import { ModeToggle } from '@/components/mode-toggle';
 import { Reveal } from '@/components/reveal';
 import { ProductSidebar } from '@/components/studio/product-sidebar';
 import { DeckLookPicker, DeckSelect } from '@/components/studio/deck-controls';
 import { DeckCover } from '@/components/studio/deck-preview';
+import { PlanSketch } from '@/components/studio/deck-plan-sketch';
+import { ProjectCard, ProjectGrid } from '@/components/studio/project-cards';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,16 +80,12 @@ const starters = [
 
 export function PresentationsPage({
   viewerId,
-  activeChat,
   expanded,
   setExpanded,
-  children,
 }: {
   viewerId: string;
-  activeChat?: string;
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
-  children?: ReactNode;
 }) {
   const projects = useQuery(presentationProjectsQuery(viewerId));
   const [filter, setFilter] = useState('');
@@ -97,17 +95,14 @@ export function PresentationsPage({
       projects={projects}
       filter={filter}
       setFilter={setFilter}
-      activeChat={activeChat}
       expanded={expanded}
       setExpanded={setExpanded}
     >
-      {children ?? (
-        <PresentationLauncher
-          viewerId={viewerId}
-          projects={projects}
-          filter={filter}
-        />
-      )}
+      <PresentationLauncher
+        viewerId={viewerId}
+        projects={projects}
+        filter={filter}
+      />
     </ProductSidebar>
   );
 }
@@ -376,26 +371,33 @@ function PresentationLauncher({
           >
             Your presentations
           </h2>
-          <Button
-            variant="outline"
-            loading={createBlank.isPending}
-            disabled={waiting}
-            onClick={() => {
-              setProblem('');
-              createBlank.mutate();
-            }}
-          >
-            <Plus /> Blank presentation
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {!projects.isPending && !projects.isError && (
+              <span className="text-xs text-muted-foreground">
+                {matches.length}{' '}
+                {matches.length === 1 ? 'presentation' : 'presentations'}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              loading={createBlank.isPending}
+              disabled={waiting}
+              onClick={() => {
+                setProblem('');
+                createBlank.mutate();
+              }}
+            >
+              <Plus /> Blank presentation
+            </Button>
+          </div>
         </div>
         {projects.isPending ? (
-          <div
-            role="status"
-            aria-label="Loading presentations"
-            className="grid gap-2"
-          >
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
+          <div role="status" aria-label="Loading presentations">
+            <ProjectGrid>
+              <Skeleton className="aspect-video" />
+              <Skeleton className="aspect-video" />
+              <Skeleton className="hidden aspect-video xl:block" />
+            </ProjectGrid>
           </div>
         ) : projects.isError ? (
           <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
@@ -412,53 +414,39 @@ function PresentationLauncher({
             </Button>
           </div>
         ) : matches.length ? (
-          <ul className="divide-y border-y">
-            {matches.map(({ chat, title, cover, count, edited }) => {
+          <ProjectGrid>
+            {matches.map(({ chat, title, cover, edited, draftComposition }) => {
               const presentationId = designPageId(chat);
               if (!presentationId) return null;
               return (
-                <li key={chat}>
-                  <Link
-                    to="/studio/presentations/$presentationId"
-                    params={{ presentationId }}
-                    className="grid min-h-16 grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-4"
-                  >
-                    <div
-                      className="overflow-hidden rounded-sm border"
-                      aria-hidden="true"
-                    >
-                      {cover ? (
-                        <DeckCover html={cover} />
-                      ) : (
-                        <div className="grid aspect-video content-center gap-1 bg-muted px-3">
-                          <span className="h-0.5 w-3/4 bg-muted-foreground" />
-                          <span className="h-px w-full bg-muted-foreground/60" />
-                          <span className="h-px w-2/3 bg-muted-foreground/60" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="truncate text-sm font-medium">
-                        {title || 'Untitled presentation'}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {count
-                          ? `${count} ${count === 1 ? 'slide' : 'slides'}`
-                          : 'Draft outline'}
-                        {edited
-                          ? ` · ${new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(edited)}`
-                          : ''}
-                      </p>
-                    </div>
-                    <ChevronRight
-                      className="size-4 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
+                <ProjectCard
+                  key={chat}
+                  link={{
+                    to: '/studio/presentations/$presentationId',
+                    params: { presentationId },
+                  }}
+                  icon={Layers2}
+                  title={title || 'Untitled presentation'}
+                  date={edited?.toISOString()}
+                  cover={
+                    cover ? (
+                      <DeckCover html={cover} />
+                    ) : (
+                      <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] items-center justify-items-center gap-1 p-2">
+                        <PlanSketch
+                          composition={draftComposition}
+                          className="w-1/2 max-w-40 p-2 [&>div]:gap-1"
+                        />
+                        <span className="justify-self-start px-1 text-xs text-muted-foreground">
+                          Draft outline
+                        </span>
+                      </div>
+                    )
+                  }
+                />
               );
             })}
-          </ul>
+          </ProjectGrid>
         ) : (
           <p className="rounded-2xl border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
             {filter.trim()

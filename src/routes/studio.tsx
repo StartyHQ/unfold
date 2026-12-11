@@ -196,17 +196,20 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
       </ProductSidebar>
     );
   }
+  if (deck) {
+    return (
+      <div className="sight-studio sight-workspace grid w-full grid-rows-[minmax(0,1fr)] bg-background text-foreground">
+        <Outlet />
+      </div>
+    );
+  }
   if (product.id === presentations.id) {
-    const chat = deck ? designChatId(deck.params.presentationId) : null;
     return (
       <PresentationsPage
         viewerId={viewerId}
         expanded={expanded}
         setExpanded={setExpanded}
-        activeChat={chat ?? undefined}
-      >
-        {deck ? <Outlet /> : null}
-      </PresentationsPage>
+      />
     );
   }
   return (
