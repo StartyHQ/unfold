@@ -7,37 +7,46 @@ import {
   askConnectedAgent,
   deleteChat,
   finishUpload,
-  openChat,
 } from '@/lib/capabilities.server';
-import { designImageUrls } from '@/lib/design-image';
 import { reserveDesignCredits } from '@/lib/design-plans.server';
+import { listEditImages } from '@/lib/design-edit-images.server';
 import { deleteDesignSchemeRow } from '@/lib/design-schemes.server';
 import { designChatId, designPageId } from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
 import {
-  deckArtDirection,
   deckConversation,
   deckCost,
-  deckImageCount,
-  deckImagePlan,
   deckRevisionCost,
   deckStart,
-  directedDeckLook,
   draftInput,
-  generatedRow,
+  outlineRow,
   lookForTheme,
   newSlideId,
   outlineSchema,
   slideSchema,
   themeId,
   type DeckDraft,
-  type DeckImagePlan,
-  type DeckLook,
   type DeckMessage,
   type DraftInput,
   type Slide,
 } from './deck';
-import { readDeck } from './deck-document';
+import { deckDocument, readDeck } from './deck-document';
+import { compositions, planCompositions } from './deck-compositions';
+import {
+  cleanSlideHtml,
+  deckSystem,
+  escapeDeck,
+  sectionProposal,
+  sourceNumbers,
+  starterSlide,
+} from './deck-html';
+import {
+  advanceDeckRun,
+  deckGenerationView,
+  htmlInstructions,
+  reserveDeckGeneration,
+  stopDeckRun,
+} from './deck-generation.server';
 import {
   appendDeckVersion,
   deckSource,
@@ -48,6 +57,7 @@ import {
   resolveDeckLook,
   sourceDesigns,
   updateOutline,
+  updateDeckVersionHtml,
 } from './decks.server';
 
 const agent = 'conversational_agent@14';
@@ -147,8 +157,10 @@ export const getDeckWorkspace = createServerFn({ method: 'GET' })
         brief: outline.brief,
         conversation: deckConversation(outline.conversation),
         imageCount: outline.projectImages.length,
+        projectImages: outline.projectImages,
       },
       revision: row.outlineRevision,
+      generation: deckGenerationView(row.deckGeneration),
       versions: versions.map(({ id, scheme, manualSummary }) => ({
         id,
         scheme,
@@ -250,7 +262,16 @@ export const blankDeck = createServerFn({ method: 'POST' })
       null,
       title,
       look,
-      [{ id: newSlideId(), title, points: [], layout: 'title', notes: '' }],
+      [
+        {
+          id: newSlideId(),
+          title,
+          points: [],
+          layout: 'title',
+          notes: '',
+          ...starterSlide(title, 'title', []),
+        },
+      ],
       'deck-start',
       'Blank presentation'
     );
@@ -298,13 +319,15 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
       await askConnectedAgent(
         agent,
         [
-          'Write only a slide outline in this JSON shape: {"title":"deck title","slides":[{"title":"slide title","points":["point"],"layout":"title"}]}. Do not generate slides, images or files, use other tools, or ask a question. Read the attached document as source material when available.',
+          'Write only a slide outline in this JSON shape: {"title":"deck title","slides":[{"title":"slide title","points":["point"],"layout":"title","composition":"photo-cover","visual":"describe a specific visual subject or meaningful icons"}]}. Do not generate slides, images or files, use other tools, or ask a question. Read the attached document as source material when available.',
           `Use ${count}. Title <= 80 characters, slide title <= 120, 1–3 points each <= 160 characters. Layout must be title, list, cards, numbers, image, timeline, quote or closing. Preserve the language of the brief. Do not invent facts, numbers or quotes.`,
           'Build an arc specific to the subject, the audience and what they should understand or decide. Use concrete, informative headlines instead of generic labels such as Overview or Key Takeaways. Choose layouts by meaning: numbers only for supplied figures, timeline for a real sequence, quote only for a supplied quote, image for an idea that benefits from a subject-specific visual.',
+          `Compositions: ${compositions.map(([id, title]) => `${id} (${title})`).join('; ')}. No adjacent repeats and distinct cover and closing. At least five distinct compositions in eight slides and at least four in six. When images are enabled, assign a different photo subject to at least half the slides, up to 8 images per deck. Use wide establishing shots, portrait panels and square details. Text budget outside tables: Brief 15, Medium 25, Detailed 45 words. Notes will carry the rest.`,
           JSON.stringify({
             brief: draft.brief,
             sourceText: draft.context,
             density: draft.text,
+            images: draft.images,
             currentOutline: initial ? undefined : draft.slides,
             recentConversation: recentDeckContext(draft),
             change: data.request,
@@ -324,6 +347,11 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
       throw new PublicError(
         'The outline didn’t come back in the requested format. Try writing it again.'
       );
+    const slides = planCompositions(
+      result.data.slides,
+      draft.images === 'AI images' ||
+        (draft.images === 'Project images' && draft.projectImages.length > 0)
+    );
     const prior = deckConversation(draft.conversation);
     const conversation = deckConversation([
       ...prior,
@@ -340,6 +368,7 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
     const revision = await updateOutline(userId, data.chat, data.revision, {
       ...draft,
       ...result.data,
+      slides,
       conversation,
     });
     await trackServer(userId, 'deck_outline_written', {
@@ -347,60 +376,26 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
     });
     return {
       ...result.data,
+      slides,
       conversation,
       revision,
       lookName: draft.look.name,
     };
   });
 
-async function illustrateDeckSlide(
-  userId: string,
-  session: string,
-  plan: DeckImagePlan,
-  style: string,
-  look: DeckLook
-) {
-  const imageChat = `conversational_agent:${session}`;
-  try {
-    const reply = agentAvailable(
-      await askConnectedAgent(
-        agent,
-        [
-          'Use the built-in image generation tool now to create exactly one original raster illustration for an Unfold slide. Do not just describe the image. Do not use any other tool or make a document.',
-          `Subject: ${plan.subject}\nArt direction: ${style}\nDeck palette reference: ${look.bg}, ${look.ink}, ${look.accent}.`,
-          'Make a single cohesive image, not a collage, slide mockup, chart or infographic. No text, signs, logos or watermark. Use a single clear focal area with breathing room for a center crop. Use natural proportions and crop-safe framing. Do not imply that a generated scene is an actual named company, product or customer.',
-          plan.placement === 'bleed'
-            ? 'Frame vertically, around 4:5, for a full-height side panel.'
-            : 'Frame near-square for a large editorial photo panel.',
-          'After generating, return the actual image tool URL.',
-        ].join('\n\n'),
-        { userId, session: imageChat }
-      )
-    );
-    const images = designImageUrls(
-      (await openChat(imageChat, { userId })).messages.flatMap(
-        ({ files }) => files ?? []
-      )
-    );
-    return images.find((url) => reply.includes(url)) ?? images[0];
-  } finally {
-    await deleteChat(imageChat, { userId }).catch(() => {});
-  }
-}
-
 export const generateDeck = createServerFn({ method: 'POST' })
-  .validator(
-    draftChange.extend({
-      quoted: z.number().int().positive(),
-    })
-  )
+  .validator(draftChange.extend({ quoted: z.number().int().positive() }))
   .handler(async ({ data }) => {
-    const { id: userId } = await requireUser();
-    const { project: row, versions } = await requireDeck(userId, data.chat);
-    if (versions.length || row.outlineRevision !== data.revision)
+    const { id: user } = await requireUser();
+    const { project: row, versions } = await requireDeck(user, data.chat);
+    if (
+      versions.length ||
+      row.outlineRevision !== data.revision ||
+      row.deckGeneration
+    )
       throw outdated();
     const draft = await draftWithLook(
-      userId,
+      user,
       draftGuard(row.outline),
       data.draft
     );
@@ -416,192 +411,27 @@ export const generateDeck = createServerFn({ method: 'POST' })
       throw new PublicError(
         'The credit total changed. Review it and try again.'
       );
-    const release = await reserveDesignCredits(userId, cost);
-    const session = `deck_generate_${crypto.randomUUID().replaceAll('-', '')}`;
-    const agentChat = `conversational_agent:${session}`;
-    let saved = false;
-    try {
-      const imageCount =
-        draft.images === 'AI images' ? deckImageCount(draft.slides.length) : 0;
-      const prompt = [
-        'Art-direct and write an Unfold 1920×1080 presentation. Return JSON only: {"direction":{"name":"specific style name","bg":"background hex","ink":"text hex","accent":"accent hex","edition":"editorial","imageStyle":"shared lighting, medium and colour direction"},"slides":[{"title":"…","points":["…"],"layout":"title","notes":"…"}],"images":[{"slide":1,"subject":"precise drawable scene","alt":"short visual description","placement":"bleed"}]}. No tool calls.',
-        'Build a coherent visual identity from the topic, audience, brand cues and desired tone. Choose editorial for a tactile or narrative style, precision for an analytical document, immersive for a bold campaign or story. Give it a high-contrast deck-wide palette of three six-digit hex values; avoid a stock blue SaaS look unless the brief calls for it. Give the imagery a shared visual language but vary subjects and distance; no repeat shots or generic stock.',
-        'Match the approved count, order and layouts. Preserve the language of the brief, and keep the author’s ideas and factual claims. Do not invent performance data, benchmarks, customer quotes or business facts; distinguish proposed actions and hypotheses from facts. Use takeaway headlines and concrete specific language. One idea per slide: 0–4 short points, titles max 120 characters and points max 160 characters. Put details in private notes, not on the canvas. Honor text density while keeping covers, closing slides and photos concise. For supplied data, lead a numbers point with the real value followed by its label; do not invent values to populate a numbers slide.',
-        imageCount
-          ? `Plan exactly ${imageCount} original images on ${imageCount} different slides, using 1-based slide numbers. Prefer an opening image and story moments across the middle or later sections. Leave analytical, detailed and decision-focused slides without a photo where practical. Each subject must directly support that slide's message, with concrete details, not an abstract business concept. On image slides aim for at most 3 short lines of supporting ideas. Use placement "bleed" for a full-height title or section photo, "inset" for a right-hand photo or "left" for a left-hand photo. Do not put any URLs in slides.`
-          : draft.images === 'Project images'
-            ? 'Return an empty images array. You may add an image and alt field to a suitable slide using an exact supplied project URL; use each at most once and only where it strengthens the story.'
-            : 'Return an empty images array and no image fields on slides.',
-        JSON.stringify({
-          title: draft.title,
-          brief: draft.brief,
-          sourceText: draft.context,
-          outline: draft.slides,
-          chosenLook: draft.lookChoice === 'auto' ? undefined : draft.look,
-          textAmount: draft.text,
-          ...(draft.images === 'Project images'
-            ? { projectImages: draft.projectImages }
-            : {}),
-        }),
-      ].join('\n\n');
-      const schema = z
-        .object({
-          direction: deckArtDirection,
-          slides: z
-            .array(
-              generatedRow.omit({ layout: true }).extend({
-                notes: generatedRow.shape.notes
-                  .nullish()
-                  .transform((notes) => notes ?? ''),
-                image: generatedRow.shape.image
-                  .nullish()
-                  .transform((image) => image ?? undefined),
-                alt: generatedRow.shape.alt
-                  .nullish()
-                  .transform((alt) => alt ?? undefined),
-              })
-            )
-            .length(draft.slides.length),
-          images: (imageCount
-            ? z.array(deckImagePlan)
-            : z.array(deckImagePlan).default([])
-          ).refine(
-            (items) =>
-              items.length === imageCount &&
-              new Set(items.map(({ slide }) => slide)).size === imageCount &&
-              items.every(({ slide }) => slide <= draft.slides.length),
-            'Supply exactly the requested number of distinct, valid image placements.'
-          ),
-        })
-        .refine(
-          ({ slides }) => slides.every(({ title }) => Boolean(title.trim())),
-          'Every slide needs a nonempty title.'
-        );
-      const ask = async (message: string) =>
-        schema.safeParse(
-          getJSON(
-            agentAvailable(
-              await askConnectedAgent(agent, message, {
-                userId,
-                session: agentChat,
-              })
-            )
-          )
-        );
-      let result = await ask(prompt);
-      if (!result.success) {
-        const issues = result.error.issues
-          .map(({ path, message }) => `${path.join('.') || 'root'}: ${message}`)
-          .slice(0, 12);
-        result = await ask(
-          `The response could not be validated. Rewrite the entire plan as one valid JSON object, with no text before or after it. Fix these issues: ${issues.join('; ')}.\n\n${prompt}`
-        );
-      }
-      if (!result.success)
-        throw new PublicError(
-          'The slides didn’t come back in the requested format. No credits were spent.'
-        );
-      const { direction, images: plans } = result.data;
-      const look = directedDeckLook(
-        draft.look,
-        direction,
-        draft.lookChoice === 'auto'
-      );
-      const plannedImages = await Promise.allSettled(
-        plans.map((plan) =>
-          illustrateDeckSlide(
-            userId,
-            `deck_illustrate_${session}_${plan.slide}`,
-            plan,
-            direction.imageStyle,
-            look
-          )
-        )
-      );
-      const pictures = new Map<number, DeckImagePlan & { url: string }>();
-      const generated = new Set<string>();
-      plans.forEach((plan, index) => {
-        const finished = plannedImages[index];
-        const url =
-          finished?.status === 'fulfilled' ? finished.value : undefined;
-        if (url && url.length <= 600 && !generated.has(url)) {
-          pictures.set(plan.slide, { ...plan, url });
-          generated.add(url);
-        }
-      });
-      if (pictures.size !== imageCount)
-        throw new PublicError(
-          'Not all slide images could be made. Try again or choose None. No credits were spent.'
-        );
-      const approved = new Set(
-        draft.images === 'Project images' ? draft.projectImages : []
-      );
-      const used = new Set<string>();
-      const slides = result.data.slides.map((slide, index) => {
-        const picture = pictures.get(index + 1);
-        const image =
-          picture?.url ??
-          (slide.image && approved.has(slide.image) && !used.has(slide.image)
-            ? slide.image
-            : undefined);
-        if (image) used.add(image);
-        return {
-          ...slide,
-          id: newSlideId(),
-          layout: draft.slides[index]!.layout,
-          image,
-          alt: image ? (picture?.alt ?? slide.alt) : undefined,
-          imagePlacement: picture?.placement,
-        };
-      });
-      const current = await requireDeck(userId, data.chat);
-      if (
-        current.project.outlineRevision !== data.revision ||
-        current.versions.length
-      )
-        throw outdated();
-      await appendDeckVersion(
-        userId,
-        data.chat,
-        null,
-        draft.title,
-        look,
-        slides,
-        'deck-generated',
-        'Generated from outline',
-        {
-          revision: data.revision,
-          outline: {
-            ...draft,
-            conversation: deckConversation([
-              ...draft.conversation,
-              {
-                role: 'assistant',
-                text: `Your ${slides.length}-slide deck is ready.`,
-                scope: 'generate',
-                slideId: slides[0]!.id,
-                version: 1,
-                credits: cost,
-                slideNumber: 1,
-                preview: slidePreview(slides[0]!),
-              },
-            ]),
-          },
-        }
-      );
-      saved = true;
-      await trackServer(userId, 'deck_generated', {
-        slide_count: slides.length,
-        credits: cost,
-        image_count: used.size,
-      });
-      return { slideCount: slides.length };
-    } catch (error) {
-      if (!saved) await release().catch(console.error);
-      throw error;
-    } finally {
-      await deleteChat(agentChat, { userId }).catch(() => {});
-    }
+    return reserveDeckGeneration(
+      { user, chat: data.chat, revision: data.revision },
+      draft,
+      cost
+    );
+  });
+
+const generationChange = project.extend({
+  revision: z.number().int().nonnegative(),
+});
+export const continueDeckGeneration = createServerFn({ method: 'POST' })
+  .validator(generationChange)
+  .handler(async ({ data }) => {
+    const { id: user } = await requireUser();
+    await advanceDeckRun({ user, ...data });
+  });
+export const stopDeckGeneration = createServerFn({ method: 'POST' })
+  .validator(generationChange)
+  .handler(async ({ data }) => {
+    const { id: user } = await requireUser();
+    await stopDeckRun({ user, ...data });
   });
 
 const versionChange = project.extend({ base: z.number().int().positive() });
@@ -620,7 +450,8 @@ async function editableHead(user: string, chat: string, base: number) {
   const workspace = await requireDeck(user, chat);
   const latest = workspace.versions.at(-1);
   const deck = latest?.manualHtml && readDeck(latest.manualHtml);
-  if (latest?.id !== base || !deck) throw outdated();
+  if (latest?.id !== base || !deck || workspace.project.deckGeneration)
+    throw outdated();
   return { workspace, deck };
 }
 
@@ -631,6 +462,45 @@ export const getDeckVersion = createServerFn({ method: 'GET' })
     const html = deck.versions.find(({ id }) => id === data.base)?.manualHtml;
     if (!html) throw outdated();
     return html;
+  });
+
+export const saveDeckFit = createServerFn({ method: 'POST' })
+  .validator(
+    versionChange.extend({
+      adjustments: z
+        .array(
+          z.object({
+            id: slideSchema.shape.id,
+            fit: z.union([z.literal(0.95), z.literal(0.9), z.literal(0.85)]),
+          })
+        )
+        .max(20),
+    })
+  )
+  .handler(async ({ data }) => {
+    const { id: user } = await requireUser();
+    const { project: row, versions } = await requireDeck(user, data.chat);
+    const previous = versions.find(({ id }) => id === data.base)?.manualHtml;
+    const deck = previous && readDeck(previous);
+    if (!deck || !previous) throw outdated();
+    const adjustments = new Map(
+      data.adjustments.map(({ id, fit }) => [id, fit])
+    );
+    const slides = deck.slides.map((slide) => {
+      const fit = adjustments.get(slide.id);
+      return slide.html && fit && fit < (slide.fit ?? 1)
+        ? { ...slide, fit }
+        : slide;
+    });
+    if (slides.every((slide, index) => slide === deck.slides[index]))
+      return null;
+    return updateDeckVersionHtml(
+      user,
+      data.chat,
+      data.base,
+      previous,
+      deckDocument(row.title, deck.look, slides)
+    );
   });
 
 export const saveDeckEdit = createServerFn({ method: 'POST' })
@@ -658,6 +528,9 @@ export const saveDeckEdit = createServerFn({ method: 'POST' })
     const allowed = new Set([
       ...deck.slides.map(({ image }) => image),
       ...(workspace.project.outline?.projectImages ?? []),
+      ...(await listEditImages(user, data.chat)).map(
+        ({ url }) => url ?? undefined
+      ),
     ]);
     if (data.upload) {
       const file = await finishUpload(data.upload, { userId: user });
@@ -680,7 +553,20 @@ export const saveDeckEdit = createServerFn({ method: 'POST' })
       data.base,
       workspace.project.title,
       deck.look,
-      data.slides,
+      data.slides.map((slide) => {
+        if (slide.html === undefined) return slide;
+        const original = deck.slides.find(({ id }) => id === slide.id);
+        const chartSource =
+          original?.chartSource ??
+          sourceNumbers(
+            `${workspace.project.outline?.brief ?? ''}\n${workspace.project.outline?.context ?? ''}`
+          );
+        return {
+          ...slide,
+          chartSource,
+          html: cleanSlideHtml(slide.html, { slide: { chartSource } }).html,
+        };
+      }),
       'deck-manual',
       data.summary
     );
@@ -691,7 +577,22 @@ export const themeDeck = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { id: user } = await requireUser();
     const { workspace, deck } = await editableHead(user, data.chat, data.base);
-    const look = { ...lookForTheme(data.theme), edition: deck.look.edition };
+    const look = {
+      ...lookForTheme(data.theme),
+      edition: deck.look.edition,
+      radius: deck.look.radius,
+      space: deck.look.space,
+      pair: deck.slides.some(({ html }) => html !== undefined)
+        ? ((
+            {
+              cobalt: 'grotesk',
+              paper: 'editorial',
+              midnight: 'technical',
+            } as const
+          )[data.theme as 'cobalt' | 'paper' | 'midnight'] ??
+          ('humanist' as const))
+        : undefined,
+    };
     return appendDeckVersion(
       user,
       data.chat,
@@ -753,6 +654,14 @@ function slidePreview(slide: Slide): Omit<Slide, 'notes'> {
     ...(slide.image ? { image: slide.image } : {}),
     ...(slide.alt ? { alt: slide.alt } : {}),
     ...(slide.imagePlacement ? { imagePlacement: slide.imagePlacement } : {}),
+    ...(slide.html !== undefined
+      ? {
+          html: slide.html,
+          composition: slide.composition,
+          fit: slide.fit,
+          chartSource: slide.chartSource,
+        }
+      : {}),
   };
 }
 
@@ -804,22 +713,39 @@ export const reviseDeck = createServerFn({ method: 'POST' })
         await askConnectedAgent(
           agent,
           [
-            'Revise slide content for Unfold. Return only JSON {"summary":"one short sentence describing the actual change","slides":[{"title":"…","points":["…"],"layout":"list","notes":"…"}]}. No tools, external assets, links, or invented claims. Allowed layouts: title, list, cards, numbers, image, timeline, quote, closing.',
+            htmlInstructions,
+            'Revise the slide HTML. Return only JSON {"summary":"one sentence about the actual change","slides":[{"section":"<section data-title=\\"…\\">…</section>","composition":"statement","notes":"…","sourceIndex":1}]}. For unchanged slides use {"sourceIndex":1}, without section or notes. Omit notes unless asked to change them or adding a new slide.',
             data.mode === 'whole'
               ? `Return ${deck.slides.length} slides in the same order unless asked to shorten the deck by removing slides. When removing slides return at least one and give each kept slide its original 1-based position as sourceIndex, in ascending order.`
               : 'Return exactly one slide.',
-            'Each slide has about 40 visible words, title <= 120, 0–4 points each <= 160, notes <= 6000 characters. Set notesChanged to true only if the user requested a change to speaker notes. If asked only to change the notes, keep visible content and layout unchanged. If the request requires an unsupported feature like a new image or a real chart and cannot be fulfilled, return {"unsupported":true} instead of inventing a result.',
+            'Keep slides at most 45 visible words outside tables. Keep any existing photo using <img class="photo" data-slot="1">, or omit the slot only if asked to remove it. No new image URLs. If asked for new imagery, make layout changes only when helpful and explain that the image can be made with Swap image. For a notes-only request omit section.',
             JSON.stringify({
               operation: data.mode,
               request: data.request,
               recentConversation: recentDeckContext(outline),
+              designSystem: deckSystem(deck.look),
+              source: `${outline.brief}\n${outline.context}`.slice(0, 20_000),
               current: (data.mode === 'whole' ? deck.slides : [current]).map(
-                ({ id, title, points, layout, notes }) => ({
+                ({
                   id,
                   title,
                   points,
                   layout,
                   notes,
+                  html,
+                  composition,
+                  image,
+                }) => ({
+                  id,
+                  title,
+                  points,
+                  layout,
+                  notes,
+                  composition,
+                  imageSlot: Boolean(image),
+                  html:
+                    html ??
+                    `<h1 class="display">${escapeDeck(title)}</h1>${points.map((point) => `<p>${escapeDeck(point)}</p>`).join('')}`,
                 })
               ),
             }),
@@ -838,10 +764,11 @@ export const reviseDeck = createServerFn({ method: 'POST' })
           summary: z.string().trim().min(1).max(240).optional(),
           slides: z
             .array(
-              generatedRow.extend({
-                title: z.string().trim().min(1).max(120),
+              z.object({
+                section: z.string().max(40_000).optional(),
+                composition: outlineRow.shape.composition,
                 sourceIndex: z.number().int().min(1).max(count).optional(),
-                notesChanged: z.boolean().optional(),
+                notes: z.string().max(6000).optional(),
               })
             )
             .min(1)
@@ -853,13 +780,37 @@ export const reviseDeck = createServerFn({ method: 'POST' })
           'The revision couldn’t be applied. No credits were spent.'
         );
       const slide = result.data.slides[0];
-      const apply = (prev: typeof current, next: typeof slide) => ({
-        ...prev,
-        title: next.title,
-        points: next.points,
-        layout: next.layout,
-        notes: next.notesChanged ? next.notes : prev.notes,
-      });
+      const source = sourceNumbers(
+        `${outline.brief}\n${outline.context}\n${data.request}`
+      );
+      function apply(prev: Slide, next: typeof slide) {
+        const notes = next.notes ?? prev.notes;
+        if (!next.section) return { ...prev, notes };
+        const hasImage =
+          Boolean(prev.image) && cleanSlideHtml(next.section).slots > 0;
+        const proposal = sectionProposal(next.section, source, 45, hasImage);
+        if (!proposal)
+          throw new PublicError(
+            'The revised slide couldn’t be fitted or validated. No credits were spent.'
+          );
+        if (
+          proposal.html === prev.html &&
+          proposal.title === prev.title &&
+          (!next.composition || next.composition === prev.composition)
+        )
+          return { ...prev, notes };
+        return {
+          ...prev,
+          ...proposal,
+          notes,
+          points: [],
+          fit: undefined,
+          chartSource: source,
+          image: hasImage ? prev.image : undefined,
+          composition:
+            next.composition ?? prev.composition ?? ('statement' as const),
+        };
+      }
       let slides = [...deck.slides];
       let active = current.id;
       if (data.mode === 'whole') {
@@ -886,20 +837,31 @@ export const reviseDeck = createServerFn({ method: 'POST' })
             : slides[0]!.id);
       } else if (data.mode === 'add') {
         active = newSlideId();
-        slides.splice(selected + 1, 0, {
-          title: slide.title,
-          points: slide.points,
-          layout: slide.layout,
-          notes: slide.notes,
-          id: active,
-        });
+        if (!slide.section)
+          throw new PublicError(
+            'The new slide didn’t come back in the requested format. No credits were spent.'
+          );
+        slides.splice(
+          selected + 1,
+          0,
+          apply(
+            { id: active, title: '', points: [], notes: '', layout: 'list' },
+            slide
+          )
+        );
       } else slides[selected] = apply(current, slide);
+      const spent =
+        data.mode === 'whole'
+          ? deck.slides.filter(
+              (prior) =>
+                JSON.stringify(prior) !==
+                JSON.stringify(slides.find(({ id }) => id === prior.id))
+            ).length
+          : 1;
       if (
-        slides.every(
-          (item, index) =>
-            JSON.stringify(item) === JSON.stringify(deck.slides[index])
-        ) &&
-        slides.length === deck.slides.length
+        !spent ||
+        (data.mode === 'slide' &&
+          JSON.stringify(slides[selected]) === JSON.stringify(current))
       )
         throw new PublicError(
           'That request didn’t change the deck. No credits were spent.'
@@ -909,15 +871,15 @@ export const reviseDeck = createServerFn({ method: 'POST' })
         scope: data.mode,
         slideId: data.mode === 'whole' ? null : current.id,
         version: workspace.versions.length + 1,
-        credits: cost,
+        credits: spent,
       };
       const text =
         result.data.summary ??
         (data.mode === 'whole'
           ? `Revised the deck to ${slides.length} slides.`
           : data.mode === 'add'
-            ? `Added slide ${slideNumber}: ${slide.title}.`
-            : `Updated slide ${slideNumber}: ${slide.title}.`);
+            ? `Added slide ${slideNumber}: ${slides[slideNumber - 1]?.title}.`
+            : `Updated slide ${slideNumber}: ${slides[slideNumber - 1]?.title}.`);
       await appendDeckVersion(
         userId,
         data.chat,
@@ -942,12 +904,14 @@ export const reviseDeck = createServerFn({ method: 'POST' })
                 slideId: active,
                 slideNumber,
                 preview: slidePreview(slides[slideNumber - 1]!),
+                previewLook: deck.look,
               },
             ]),
           },
         }
       );
       saved = true;
+      if (cost > spent) await release(cost - spent).catch(console.error);
       await trackServer(userId, 'deck_revised', { scope: data.mode });
       return active;
     } catch (error) {

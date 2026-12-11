@@ -118,15 +118,16 @@ export async function reserveDesignCredits(userId: string, cost: number) {
     })
     .returning({ spent: designCreditUsage.spent });
   if (!charged) throw insufficient();
-  return async () => {
+  return async (amount = cost) => {
+    if (!Number.isInteger(amount) || amount < 1 || amount > cost) return;
     await db()
       .update(designCreditUsage)
-      .set({ spent: sql`${designCreditUsage.spent} - ${cost}` })
+      .set({ spent: sql`${designCreditUsage.spent} - ${amount}` })
       .where(
         and(
           eq(designCreditUsage.userId, poolId),
           eq(designCreditUsage.month, month),
-          gte(designCreditUsage.spent, cost)
+          gte(designCreditUsage.spent, amount)
         )
       );
   };

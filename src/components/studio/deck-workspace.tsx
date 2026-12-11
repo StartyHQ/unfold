@@ -1,14 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { CreditGuide } from './credit-guide';
 import { ConversationToggle } from './conversation-panel';
 import { DeckOutline } from './deck-outline';
 import { DeckEditor } from './deck-editor';
-import { deckWorkspaceQuery } from '@/lib/decks.functions';
+import { DeckMaking } from './deck-making';
+import {
+  continueDeckGeneration,
+  deckWorkspaceQuery,
+  stopDeckGeneration,
+} from '@/lib/decks.functions';
+import { designAccessQuery } from '@/lib/design-plans.functions';
+import { presentationProjectsQuery } from '@/lib/studio-products.functions';
 import { errorMessage } from '@/lib/public-error';
 import { presentations } from '@/lib/products';
 
@@ -21,8 +29,36 @@ export function DeckWorkspace({
   viewerId: string;
   title: string;
 }) {
-  const result = useQuery(deckWorkspaceQuery(viewerId, chat));
+  const client = useQueryClient();
+  const result = useQuery({
+    ...deckWorkspaceQuery(viewerId, chat),
+    refetchInterval: (query) => (query.state.data?.generation ? 1900 : false),
+    refetchIntervalInBackground: true,
+  });
   const deck = result.data;
+  const run = deck?.generation;
+  const revision = deck?.revision ?? 0;
+  const shouldAdvance = Boolean(run?.canAdvance);
+  const stop = useMutation({
+    mutationFn: stopDeckGeneration,
+    onSuccess: () => void result.refetch(),
+  });
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (shouldAdvance)
+      void continueDeckGeneration({ data: { chat, revision } }).catch(() => {});
+  }, [chat, revision, shouldAdvance, result.dataUpdatedAt]);
+  useEffect(() => {
+    if (!run && wasRunning.current) {
+      void client.invalidateQueries({
+        queryKey: designAccessQuery(viewerId).queryKey,
+      });
+      void client.invalidateQueries({
+        queryKey: presentationProjectsQuery(viewerId).queryKey,
+      });
+    }
+    wasRunning.current = Boolean(run);
+  }, [run, client, viewerId]);
   const [chatOpen, setChatOpen] = useState(true);
   const toggleChat = useCallback(() => setChatOpen((open) => !open), []);
   useEffect(() => {
@@ -79,10 +115,31 @@ export function DeckWorkspace({
         <h1 className="mr-auto min-w-0 truncate text-sm font-semibold">
           {deck?.title || title || 'Untitled presentation'}
         </h1>
-        <span className="text-xs text-muted-foreground">
-          Step 1 of 2 · Plan the slides
+        <span
+          className="flex items-center gap-2 text-xs text-muted-foreground"
+          role="status"
+        >
+          {run ? (
+            <>
+              <Spinner className="motion-reduce:animate-none" /> Making slides ·{' '}
+              {run.plan.filter(({ slide }) => slide).length} of{' '}
+              {run.plan.length} written
+            </>
+          ) : (
+            'Step 1 of 2 · Plan the slides'
+          )}
         </span>
         <CreditGuide />
+        {run && !chatOpen && (
+          <Button
+            size="sm"
+            variant="outline"
+            loading={stop.isPending}
+            onClick={() => stop.mutate({ data: { chat, revision } })}
+          >
+            Stop · keep finished slides
+          </Button>
+        )}
       </header>
       {result.isPending ? (
         <div className="space-y-3 p-4">
@@ -100,6 +157,17 @@ export function DeckWorkspace({
             Try again
           </Button>
         </div>
+      ) : run ? (
+        <DeckMaking
+          run={run}
+          outline={deck?.outline ?? null}
+          chat={chat}
+          viewerId={viewerId}
+          chatOpen={chatOpen}
+          stopping={stop.isPending}
+          error={stop.error ? errorMessage(stop.error) : ''}
+          stop={() => stop.mutate({ data: { chat, revision } })}
+        />
       ) : deck?.outline ? (
         <DeckOutline
           outline={deck.outline}

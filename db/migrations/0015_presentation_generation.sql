@@ -1,0 +1,1 @@
+ALTER TABLE "design_projects" ADD COLUMN "deck_generation" jsonb;

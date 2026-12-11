@@ -15,6 +15,43 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@layer base {
+  .deck-writing-caret {
+    display: inline-block;
+    width: 2px;
+    height: 0.9em;
+    margin-inline-start: 0.15em;
+    background: var(--primary);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .deck-writing-caret {
+      animation: deck-caret 1s steps(1) infinite;
+    }
+    .deck-making-status {
+      color: transparent;
+      background: linear-gradient(
+          90deg,
+          var(--muted-foreground) 35%,
+          var(--foreground) 50%,
+          var(--muted-foreground) 65%
+        )
+        200% / 200% 100%;
+      background-clip: text;
+      animation: deck-shimmer 3s linear infinite;
+    }
+  }
+  @keyframes deck-caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes deck-shimmer {
+    to {
+      background-position: -200%;
+    }
+  }
+}
+
 /*
  * The app's design system, in shadcn's shape. :root holds every colour and the radius; .dark holds the same
  * names with dark values, only when the app has dark mode; @theme inline holds the fonts and the names the

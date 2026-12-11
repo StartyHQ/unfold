@@ -1,4 +1,4 @@
-import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
+import { parse, serialize, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import {
   deckHeight,
   deckWidth,
@@ -7,6 +7,12 @@ import {
   type DeckLook,
   type Slide,
 } from './deck.ts';
+import {
+  cleanSlideHtml,
+  deckBaseV2,
+  deckSystem,
+  publicChartValues,
+} from './deck-html.ts';
 
 const esc = (s: string) =>
   s
@@ -35,10 +41,39 @@ export function readDeck(html: string) {
   const stage = find(find(root, 'body'), 'main');
   if (!stage) return null;
   try {
-    const look = lookSchema.parse(JSON.parse(attr(stage, 'data-look') ?? ''));
+    const system =
+      head &&
+      elements(head).find(
+        (node) =>
+          node.tagName === 'style' &&
+          attr(node, 'data-deck-system') !== undefined
+      );
+    const look = lookSchema.parse(
+      JSON.parse(
+        (system && attr(system, 'data-look')) ?? attr(stage, 'data-look') ?? ''
+      )
+    );
     const slides = elements(stage)
       .filter((node) => node.tagName === 'section')
       .map((node) => {
+        if (attr(node, 'data-v') === '2') {
+          const content = find(node, 'div');
+          return slideSchema.parse({
+            id: attr(node, 'data-slide-id'),
+            title: attr(node, 'data-title'),
+            layout: attr(node, 'data-legacy-layout') ?? 'list',
+            composition: attr(node, 'data-layout'),
+            points: [],
+            notes: text(find(node, 'aside')),
+            html: content ? serialize(content) : '',
+            image: attr(node, 'data-image-ref'),
+            alt: attr(node, 'data-image-alt'),
+            fit: attr(node, 'data-fit')
+              ? Number(attr(node, 'data-fit'))
+              : undefined,
+            chartSource: JSON.parse(attr(node, 'data-chart-source') ?? '[]'),
+          });
+        }
         const content = find(node, 'div');
         const points = find(content, 'ul');
         const photo = find(node, 'img');
@@ -74,6 +109,9 @@ export function deckDocument(
     notes?: boolean;
     assets?: ReadonlyMap<string, string>;
     editor?: boolean;
+    render?: boolean;
+    fonts?: string;
+    writing?: boolean;
   } = {}
 ) {
   const safe = lookSchema.parse(look);
@@ -124,8 +162,9 @@ export function deckDocument(
     .slide.dense li,.slide.has-image.dense li{font-size:26px}
   `
     : '';
-  const rules = `:root{--bg:${safe.bg};--fg:${safe.ink};--accent:${safe.accent};--muted:color-mix(in srgb,var(--fg) 75%,var(--bg));--card:color-mix(in srgb,var(--accent) 9%,var(--bg));--heading:${safe.heading},sans-serif;--body:${safe.body},sans-serif}
-    *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg)}.deck{margin:0;padding:0}
+  const rules = `*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg)}.deck{margin:0;padding:0}
+    .slide:not([data-v]){--muted:color-mix(in srgb,var(--fg) 75%,var(--bg));--card:color-mix(in srgb,var(--accent) 9%,var(--bg))}
+    .deck[data-edition] .slide:not([data-v]){--muted:var(--fg);--tint:color-mix(in srgb,var(--accent) 7%,var(--bg));--line:color-mix(in srgb,var(--fg) 26%,var(--bg))}
     .slide{position:relative;width:${deckWidth}px;height:${deckHeight}px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:100px 128px;color:var(--fg);background:var(--bg);font:42px/1.22 var(--body)}
     .slide::before{content:"";position:absolute;left:128px;top:76px;width:94px;height:10px;background:var(--accent)}
     .slide-copy{position:relative;z-index:1;min-width:0;max-width:100%}
@@ -148,6 +187,24 @@ export function deckDocument(
     @page{size:1920px 1080px;margin:0}@media print{.slide{break-after:page}.slide:last-child{break-after:auto}*{print-color-adjust:exact}}`;
   const sections = slides
     .map((slide) => {
+      if (slide.html !== undefined && slide.composition) {
+        const content = cleanSlideHtml(slide.html, {
+          slide,
+          assets: options.assets,
+          editor: options.editor,
+          writing: options.writing,
+          render: Boolean(
+            options.render || options.active || options.assets || options.editor
+          ),
+        });
+        const stored =
+          !options.active &&
+          !options.render &&
+          !options.editor &&
+          !options.assets;
+        const fit = slide.fit ?? 1;
+        return `<section class="slide" data-v="2" data-slide-id="${slide.id}" data-title="${esc(slide.title)}" data-layout="${slide.composition}" data-legacy-layout="${slide.layout}"${stored && slide.image ? ` data-image-ref="${esc(slide.image)}" data-image-alt="${esc(slide.alt ?? '')}"` : ''}${stored && slide.chartSource?.length ? ` data-chart-source="${esc(JSON.stringify(slide.chartSource))}"` : ''}${fit !== 1 ? ` data-fit="${fit}"` : ''}${options.active ? ' data-single' : ''}${options.active === slide.id ? ' data-active' : ''}><div class="stage-content"${fit !== 1 ? ` style="--fit:${fit}"` : ''}>${content.html}</div>${options.notes === false ? '' : `<aside data-speaker-notes hidden>${esc(slide.notes)}</aside>`}</section>`;
+      }
       const src = slide.image && options.assets?.get(slide.image);
       const embedded =
         src && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(src)
@@ -177,11 +234,21 @@ export function deckDocument(
       return `<section class="slide${slide.image ? ' has-image' : ''}${compact ? ' compact' : ''}${dense ? ' dense' : ''}" data-slide-id="${slide.id}" data-layout="${slide.layout}"${slide.image && placement ? ` data-image-placement="${placement}"` : ''}${options.active === slide.id ? ' data-active' : ''}><div class="slide-copy"><h1${edit}>${esc(slide.title)}</h1><ul>${points.map((point) => `<li${edit}>${pointMarkup(point)}</li>`).join('')}</ul></div>${slide.image ? `<img class="slide-photo" width="${placement === 'bleed' ? 883 : safe.edition ? 806 : 749}" height="${placement === 'bleed' ? 1080 : safe.edition ? 868 : 780}" data-sightline-image="${esc(slide.image)}"${embedded ? ` src="${embedded}"` : ''} alt="${esc(slide.alt || 'Slide image')}">` : ''}${options.notes === false ? '' : `<aside data-speaker-notes hidden>${esc(slide.notes)}</aside>`}</section>`;
     })
     .join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${esc(title)}</title><style>${rules}</style></head><body><main class="deck"${safe.edition ? ` data-edition="${safe.edition}"` : ''} data-look="${esc(JSON.stringify(safe))}">${sections}</main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${esc(title)}</title><style>${rules}${deckBaseV2}</style><style data-deck-system data-look="${esc(JSON.stringify(safe))}">${deckSystem(safe, options.fonts)}</style></head><body><main class="deck"${safe.edition ? ` data-edition="${safe.edition}"` : ''}>${sections}</main></body></html>`;
 }
 
 export function publicDeck(html: string, title: string) {
   const deck = readDeck(html);
   if (!deck) return null;
-  return deckDocument(title, deck.look, deck.slides, { notes: false });
+  return deckDocument(
+    title,
+    deck.look,
+    deck.slides.map((slide) => ({
+      ...slide,
+      chartSource: slide.html
+        ? publicChartValues(slide.html, slide.chartSource ?? [])
+        : undefined,
+    })),
+    { notes: false }
+  );
 }

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 
 import {
   designEditImageJobs,
+  designCreditUsage,
   designProjects,
   designSchemeVersions as table,
 } from '@/db/schema';
@@ -73,7 +74,17 @@ export async function insertDesignScheme(
   chatId: string,
   recipe: Omit<SchemeRevision, 'id'> & { automatic: boolean },
   head: number | null,
-  deckChat?: { outline: DeckDraft; revision: number }
+  deckChat?: {
+    outline: DeckDraft;
+    revision: number;
+    completion?: {
+      id: string;
+      sequence: number;
+      pool: string;
+      month: string;
+      refund: number;
+    };
+  }
 ) {
   const d = db();
   const deckProject = designProjects;
@@ -82,7 +93,10 @@ export async function insertDesignScheme(
         eq(deckProject.userId, userId),
         eq(deckProject.chatId, chatId),
         eq(deckProject.kind, 'deck'),
-        eq(deckProject.outlineRevision, deckChat.revision)
+        eq(deckProject.outlineRevision, deckChat.revision),
+        deckChat.completion
+          ? sql`${deckProject.deckGeneration}->>'id' = ${deckChat.completion.id} and ${deckProject.deckGeneration}->>'sequence' = ${String(deckChat.completion.sequence)}`
+          : sql`${deckProject.deckGeneration} is null`
       )
     : undefined;
   // The lock and the write are separate statements in one transaction. The
@@ -118,11 +132,22 @@ export async function insertDesignScheme(
           update ${deckProject}
           set outline = ${JSON.stringify(deckChat.outline)}::jsonb,
               ${head === null ? sql`title = ${deckChat.outline.title},` : sql``}
+              ${deckChat.completion ? sql`deck_generation = null,` : sql``}
               outline_revision = outline_revision + 1,
               deck_edited_at = now()
           where ${deckGuard} and exists (select 1 from saved)
           returning 1
-        )
+        )${
+          deckChat.completion
+            ? sql`, refunded as (
+          update ${designCreditUsage}
+          set spent = spent - ${deckChat.completion.refund}
+          where user_id = ${deckChat.completion.pool} and month = ${deckChat.completion.month}
+            and exists (select 1 from logged)
+          returning 1
+        )`
+            : sql``
+        }
         select saved.id from saved, logged
       `),
     ]);

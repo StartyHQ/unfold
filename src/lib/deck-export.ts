@@ -3,6 +3,7 @@ import { deckDocument, type readDeck } from './deck-document.ts';
 import { captureSlide, downloadDesignFile } from './design-export.ts';
 import { snapshotPagesPdf } from './design-export-files.ts';
 import { loadDesignImage } from './design-image.ts';
+import { loadDeckFonts } from './deck-fonts.ts';
 
 export async function exportDeck(
   title: string,
@@ -16,6 +17,7 @@ export async function exportDeck(
       : deck.slides;
   if (!slides.length) throw new Error('No slides');
   const assets = new Map<string, string>();
+  const fonts = await loadDeckFonts(deck.look.pair);
   const filename =
     title
       .replace(/[^a-z0-9-]+/gi, '-')
@@ -30,9 +32,18 @@ export async function exportDeck(
   }
   if (format === 'html') {
     downloadDesignFile(
-      new Blob([deckDocument(title, deck.look, slides, { assets })], {
-        type: 'text/html;charset=utf-8',
-      }),
+      new Blob(
+        [
+          deckDocument(title, deck.look, slides, {
+            assets,
+            fonts,
+            notes: false,
+          }),
+        ],
+        {
+          type: 'text/html;charset=utf-8',
+        }
+      ),
       `${filename}.html`
     );
     return;
@@ -43,6 +54,7 @@ export async function exportDeck(
       active: slide.id,
       notes: false,
       assets,
+      fonts,
     });
     const image = await captureSlide(
       { html, width: deckWidth, viewportHeight: deckHeight },

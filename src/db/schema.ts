@@ -72,6 +72,7 @@ export const designProjects = pgTable(
       .default('design'),
     outline: jsonb().$type<import('@/lib/deck').DeckDraft>(),
     outlineRevision: integer().notNull().default(0),
+    deckGeneration: jsonb().$type<import('@/lib/deck').DeckGeneration>(),
     deckEditedAt: timestamp({ withTimezone: true }),
   },
   (project) => [primaryKey({ columns: [project.userId, project.chatId] })]

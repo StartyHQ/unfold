@@ -71,7 +71,13 @@ export async function updateOutline(
       outlineRevision: sql`${p.outlineRevision} + 1`,
       deckEditedAt: new Date(),
     })
-    .where(and(owned(user, chat), eq(p.outlineRevision, revision)))
+    .where(
+      and(
+        owned(user, chat),
+        eq(p.outlineRevision, revision),
+        sql`${p.deckGeneration} is null`
+      )
+    )
     .returning({ revision: p.outlineRevision });
   if (!saved) throw outdated();
   return saved.revision;
@@ -86,7 +92,7 @@ export async function appendDeckVersion(
   slides: Slide[],
   scheme: string,
   summary: string,
-  deckChat?: { outline: DeckDraft; revision: number }
+  deckChat?: Parameters<typeof insertDesignScheme>[4]
 ) {
   const result = await insertDesignScheme(
     user,
@@ -125,6 +131,30 @@ export async function latestDeckHtml(user: string, chat: string) {
     .orderBy(desc(v.id))
     .limit(1);
   return row?.html ?? null;
+}
+
+export async function updateDeckVersionHtml(
+  user: string,
+  chat: string,
+  version: number,
+  before: string,
+  after: string
+) {
+  const v = designSchemeVersions;
+  const [saved] = await db()
+    .update(v)
+    .set({ manualHtml: after })
+    .where(
+      and(
+        eq(v.id, version),
+        eq(v.userId, user),
+        eq(v.chatId, chat),
+        eq(v.manualHtml, before)
+      )
+    )
+    .returning({ html: v.manualHtml });
+  if (!saved) throw outdated();
+  return saved.html;
 }
 
 export async function renameDeckTitle(

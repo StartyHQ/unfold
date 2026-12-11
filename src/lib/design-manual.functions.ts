@@ -26,6 +26,7 @@ import {
   insertDesignScheme,
 } from '@/lib/design-schemes.server';
 import { designVersions, manualImageUrls } from '@/lib/design-versions';
+import { deckProject } from '@/lib/decks.server';
 import { creditCosts } from '@/lib/pricing-plans';
 import { PublicError } from '@/lib/public-error';
 
@@ -139,6 +140,7 @@ export const generateEditImage = createServerFn({ method: 'POST' })
   .validator(
     project.extend({
       description: z.string().trim().min(3).max(500),
+      presentation: z.boolean().optional(),
       shape: z.enum([
         'square_hd',
         'portrait_4_3',
@@ -149,16 +151,24 @@ export const generateEditImage = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const { id: userId } = await requireUser();
-    const chat = await openChat(data.chat, { userId });
-    if (chat.running || !designVersions(chat.messages, []).length)
-      throw new PublicError(
-        'Open a finished design before generating an image.'
-      );
+    if (data.presentation) {
+      const deck = await deckProject(userId, data.chat);
+      if (!deck?.versions.length || deck.project.deckGeneration)
+        throw new PublicError(
+          'Open a finished presentation before generating an image.'
+        );
+    } else {
+      const chat = await openChat(data.chat, { userId });
+      if (chat.running || !designVersions(chat.messages, []).length)
+        throw new PublicError(
+          'Open a finished design before generating an image.'
+        );
+    }
     const release = await reserveDesignCredits(userId, creditCosts.revision);
     const job = await startCapability(
       'text_to_image@2',
       {
-        prompt: `Make one raster image asset for an interface image slot. Use the subject and requested mood below, with a clean composition, an uncluttered focal point and enough space around it to crop. Fit the requested frame. Do not draw an interface, mockup, watermark, captions or readable text.\nImage brief: ${data.description}`,
+        prompt: `Make one raster image asset for ${data.presentation ? 'a premium presentation slide with a clear editorial art direction' : 'an interface image slot'}. Use the subject and requested mood below, with a clean composition, an uncluttered focal point and enough space around it to crop. Fit the requested frame. Do not draw an interface, mockup, watermark, captions or readable text.\nImage brief: ${data.description}`,
         image_size: data.shape,
         output_format: 'jpeg',
       },
@@ -194,7 +204,13 @@ export const finishEditImage = createServerFn({ method: 'POST' })
       throw new PublicError(
         'That image couldn’t be generated. Try another description.'
       );
-    if (await saveEditImage(userId, data.chat, data.jobId, url))
-      await trackServer(userId, 'design_image_generated', { image_count: 1 });
+    if (await saveEditImage(userId, data.chat, data.jobId, url)) {
+      const deck = await deckProject(userId, data.chat);
+      await trackServer(
+        userId,
+        deck ? 'deck_image_generated' : 'design_image_generated',
+        { image_count: 1 }
+      );
+    }
     return url;
   });

@@ -20,16 +20,16 @@
         "session": "deck_outline"
       },
       {
-        "where": "src/lib/decks.functions.ts#generateDeck",
-        "for": "art-direct and write a deck from its approved outline, and plan relevant slide imagery",
+        "where": "src/lib/deck-generation.server.ts#deckDirection",
+        "for": "choose a single art direction and design system from the approved presentation plan",
         "call": "agent",
-        "session": "deck_generate"
+        "session": "deck_direction"
       },
       {
-        "where": "src/lib/decks.functions.ts#illustrateDeckSlide",
-        "for": "make one original image for a planned slide using the deck's shared art direction",
+        "where": "src/lib/deck-generation.server.ts#writeDeckSections",
+        "for": "write batches of safe editorial slide sections from the approved presentation outline",
         "call": "agent",
-        "session": "deck_illustrate"
+        "session": "deck_sections"
       },
       {
         "where": "src/lib/decks.functions.ts#reviseDeck",
@@ -43,7 +43,13 @@
     "uses": [
       {
         "where": "src/lib/design-manual.functions.ts#generateEditImage",
-        "for": "generate a replacement raster image for an individually selected design image slot",
+        "for": "generate a replacement raster image for a selected design or presentation image slot",
+        "call": "run",
+        "inputs": ["prompt", "image_size", "output_format"]
+      },
+      {
+        "where": "src/lib/deck-generation.server.ts#illustrateDeckSlide",
+        "for": "make one composition-specific original image for a planned slide using the shared art direction",
         "call": "run",
         "inputs": ["prompt", "image_size", "output_format"]
       }

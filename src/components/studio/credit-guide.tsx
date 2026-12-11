@@ -107,7 +107,7 @@ export function CreditGuide() {
             />
             <CreditRow
               label="AI images in a presentation"
-              value={`+${creditCosts.deckImages} credits`}
+              value={`${creditCosts.deckImages} credit per image`}
             />
             <CreditRow
               label="AI slide or notes revision, or new slide"
@@ -115,7 +115,7 @@ export function CreditGuide() {
             />
             <CreditRow
               label="AI whole-deck revision"
-              value="1 credit per slide"
+              value="1 credit per changed slide"
             />
           </dl>
         </section>

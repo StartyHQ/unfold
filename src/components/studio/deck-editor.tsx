@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ArrowLeft, Play, Plus } from 'lucide-react';
@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { useFileUpload } from '@/hooks/use-file-upload';
+import { useCapabilityJob } from '@/hooks/use-capability-job';
 import {
   deckLayouts,
   deckRevisionCost,
@@ -45,6 +46,9 @@ import {
   type Slide,
 } from '@/lib/deck';
 import { readDeck } from '@/lib/deck-document';
+import { cleanSlideHtml, starterSlide } from '@/lib/deck-html';
+import { measureDeckFit } from '@/lib/deck-fit';
+import { compositionInfo } from '@/lib/deck-compositions';
 import {
   getDeckVersion,
   deckWorkspaceQuery,
@@ -52,10 +56,16 @@ import {
   restoreDeck,
   reviseDeck,
   saveDeckEdit,
+  saveDeckFit,
   themeDeck,
   undoDeck,
   type getDeckWorkspace,
 } from '@/lib/decks.functions';
+import {
+  editImageJobsQuery,
+  finishEditImage,
+  generateEditImage,
+} from '@/lib/design-manual.functions';
 import { designAccessQuery } from '@/lib/design-plans.functions';
 import { errorMessage, PublicError } from '@/lib/public-error';
 import { presentations } from '@/lib/products';
@@ -121,6 +131,12 @@ export function DeckEditor({
     id?: string;
   } | null>(null);
   const [alt, setAlt] = useState('');
+  const [imageBrief, setImageBrief] = useState('');
+  const [jobOverride, setJobOverride] = useState('');
+  const [fitResult, setFitResult] = useState<{ html: string; ids: string[] }>({
+    html: '',
+    ids: [],
+  });
   const [notesDraft, setNotesDraft] = useState<{
     id: string;
     notes: string;
@@ -133,9 +149,80 @@ export function DeckEditor({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [problem, setProblem] = useState('');
   const frame = useRef<Document | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
   const dragging = useRef<string | null>(null);
   const uploader = useFileUpload();
   const client = useQueryClient();
+  const imageJobs = useQuery({
+    ...editImageJobsQuery(chat),
+    enabled: edit,
+  });
+  const jobId =
+    jobOverride || imageJobs.data?.find(({ url }) => !url)?.jobId || null;
+  const imageJob = useCapabilityJob(edit ? jobId : null);
+  const startImage = useMutation({
+    mutationFn: generateEditImage,
+    onSuccess: (job) => {
+      setJobOverride(job.jobId);
+      setImageBrief('');
+      void client.invalidateQueries({
+        queryKey: editImageJobsQuery(chat).queryKey,
+      });
+      void client.invalidateQueries({
+        queryKey: designAccessQuery(viewerId).queryKey,
+      });
+    },
+    onError: (error) => setProblem(errorMessage(error)),
+  });
+  const finishImage = useMutation({
+    mutationFn: finishEditImage,
+    onSuccess: () => {
+      setJobOverride('');
+      void client.invalidateQueries({
+        queryKey: editImageJobsQuery(chat).queryKey,
+      });
+    },
+    onError: (error) => setProblem(errorMessage(error)),
+  });
+  const finishedImage = useRef('');
+  const collectImage = finishImage.mutate;
+  useEffect(() => {
+    if (
+      edit &&
+      jobId &&
+      imageJob.data?.status === 'done' &&
+      finishedImage.current !== jobId
+    ) {
+      finishedImage.current = jobId;
+      collectImage({ data: { chat, jobId } });
+    }
+  }, [edit, jobId, imageJob.data?.status, chat, collectImage]);
+  const versionHtml = history?.html ?? latest;
+  const versionId = history?.id ?? base;
+  useEffect(() => {
+    const parsed = readDeck(versionHtml);
+    if (!parsed || !versionId || edit) return;
+    const controller = new AbortController();
+    void measureDeckFit(parsed, controller.signal)
+      .then(async ({ adjustments, overflow }) => {
+        if (controller.signal.aborted) return;
+        if (adjustments.length) {
+          const saved = await saveDeckFit({
+            data: { chat, base: versionId, adjustments },
+          });
+          if (controller.signal.aborted) return;
+          if (saved && versionId !== base)
+            setHistory({ id: versionId, html: saved });
+          else if (saved)
+            void client.invalidateQueries({
+              queryKey: deckWorkspaceQuery(viewerId, chat).queryKey,
+            });
+        }
+        setFitResult({ html: versionHtml, ids: overflow });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [versionHtml, versionId, base, edit, chat, viewerId, client]);
   const refresh = async () => {
     await client.invalidateQueries({
       queryKey: deckWorkspaceQuery(viewerId, chat).queryKey,
@@ -313,8 +400,9 @@ export function DeckEditor({
       id: newSlideId(),
       layout,
       title: 'Slide title',
-      points: placeholder[layout],
+      points: [],
       notes: '',
+      ...starterSlide('Slide title', layout, placeholder[layout]),
     };
     setAddOpen(false);
     saveSlides(
@@ -327,16 +415,36 @@ export function DeckEditor({
     if (!deck || !current || !frame.current) return;
     const doc = frame.current;
     const newTitle = (
-      doc.querySelector('h1')?.textContent ?? current.title
+      doc.querySelector('.stage-content :is(h1,h2,.display), .slide-copy h1')
+        ?.textContent ?? current.title
     ).trim();
-    const points = Array.from(doc.querySelectorAll('li'), (item) =>
-      item.textContent.trim()
-    ).filter(Boolean);
+    const points =
+      current.html === undefined
+        ? Array.from(doc.querySelectorAll('li'), (item) =>
+            item.textContent.trim()
+          ).filter(Boolean)
+        : [];
     if (newTitle.length > 120 || points.some((point) => point.length > 160)) {
       setProblem(
         'Use up to 120 characters for the title and 160 for each point.'
       );
       return;
+    }
+    const stage = doc.querySelector('.stage-content')?.cloneNode(true);
+    let html = current.html;
+    if (stage && stage.nodeType === 1) {
+      const content = stage as Element;
+      for (const img of content.querySelectorAll('img'))
+        img.removeAttribute('src');
+      for (const node of content.querySelectorAll('[data-chart], [data-icon]'))
+        node.replaceChildren();
+      const cleaned = cleanSlideHtml(content.innerHTML, { slide: current });
+      html =
+        imageDraft?.url && !cleaned.slots
+          ? `<div class="split"><div class="copy">${cleaned.html}</div><img class="photo" data-slot="1"></div>`
+          : cleaned.html;
+      if (html.length > 40_000)
+        return setProblem('This slide has too much content to save.');
     }
     const next = {
       ...current,
@@ -344,6 +452,8 @@ export function DeckEditor({
       points,
       ...(imageDraft ? { image: imageDraft.url || undefined } : {}),
       alt,
+      html,
+      fit: html !== current.html ? undefined : current.fit,
     };
     setProblem('');
     save.mutate({
@@ -379,6 +489,12 @@ export function DeckEditor({
     setEdit(false);
     setImageDraft(null);
     setProblem('');
+  }
+  function beginDirect(focusImage = false) {
+    setEdit(true);
+    setAlt(current?.alt ?? '');
+    setProblem('');
+    if (focusImage) requestAnimationFrame(() => imageInput.current?.focus());
   }
 
   const header = (
@@ -643,6 +759,50 @@ export function DeckEditor({
           chat={chat}
           open={chatOpen}
           messages={outline?.conversation ?? []}
+          status={
+            fitResult.html === versionHtml && fitResult.ids.length > 0 ? (
+              <div className="max-h-32 space-y-1 overflow-y-auto py-1">
+                {fitResult.ids.map((id) => {
+                  const number =
+                    deck.slides.findIndex((slide) => slide.id === id) + 1;
+                  if (!number) return null;
+                  return (
+                    <div
+                      key={id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card p-2 text-xs"
+                    >
+                      <p>Slide {number} has too much text.</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={locked}
+                        loading={
+                          revise.isPending &&
+                          revise.variables?.data.slide === id
+                        }
+                        onClick={() => {
+                          setChatProblem('');
+                          revise.mutate({
+                            data: {
+                              chat,
+                              base,
+                              slide: id,
+                              mode: 'slide',
+                              quoted: 1,
+                              request:
+                                'Shorten the text to fit. Keep the composition, important facts, image and speaker notes unchanged.',
+                            },
+                          });
+                        }}
+                      >
+                        Shorten it · 1 credit
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null
+          }
           card={
             outline &&
             outline.slides.length > 0 && (
@@ -665,7 +825,7 @@ export function DeckEditor({
                 ? 'Change the whole deck…'
                 : `Describe a new slide after slide ${active + 1}…`
           }
-          cost={`${cost} ${cost === 1 ? 'credit' : 'credits'}${scope === 'whole' ? ' · 1 per slide' : ''}`}
+          cost={`${scope === 'whole' ? 'Up to ' : ''}${cost} ${cost === 1 ? 'credit' : 'credits'}${scope === 'whole' ? ' · 1 per changed slide' : ''}`}
           controls={
             <DeckSelect
               label="Revision scope"
@@ -695,6 +855,11 @@ export function DeckEditor({
                   ]
                 : []
           }
+          onSuggestion={(suggestion) => {
+            if (suggestion !== 'Add an image') return false;
+            beginDirect(true);
+            return true;
+          }}
           pending={revise.isPending}
           pendingLabel={
             scope === 'add' ? 'Writing the new slide…' : 'Revising your deck…'
@@ -742,7 +907,7 @@ export function DeckEditor({
                 >
                   <SlidePreview
                     slide={{ ...message.preview, notes: '' }}
-                    look={deck.look}
+                    look={message.previewLook ?? deck.look}
                     className="rounded-sm"
                   />
                 </button>
@@ -768,13 +933,17 @@ export function DeckEditor({
               variant="outline"
               size="sm"
               disabled={locked}
-              onClick={() => {
-                setEdit(true);
-                setAlt(current.alt ?? '');
-                setProblem('');
-              }}
+              onClick={() => beginDirect()}
             >
               Edit directly
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={locked}
+              onClick={() => beginDirect(true)}
+            >
+              {current.image ? 'Swap image' : 'Add image'}
             </Button>
             <Button
               variant="ghost"
@@ -842,7 +1011,7 @@ export function DeckEditor({
           {edit && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2">
               <p className="mr-auto text-xs text-muted-foreground">
-                Click the title or a point on the slide to edit.
+                Click text on the slide to edit it.
               </p>
               <Button
                 variant="ghost"
@@ -873,6 +1042,36 @@ export function DeckEditor({
               )}
             />
           </div>
+          {!chatOpen &&
+            fitResult.html === versionHtml &&
+            fitResult.ids.includes(current.id) && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2 text-xs">
+                <p className="mr-auto">
+                  Slide {active + 1} has text outside the slide.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={revise.isPending}
+                  disabled={locked}
+                  onClick={() =>
+                    revise.mutate({
+                      data: {
+                        chat,
+                        base,
+                        slide: current.id,
+                        mode: 'slide',
+                        quoted: 1,
+                        request:
+                          'Shorten the text to fit. Keep the composition, important facts, image and speaker notes unchanged.',
+                      },
+                    })
+                  }
+                >
+                  Shorten it · 1 credit
+                </Button>
+              </div>
+            )}
           {edit ? (
             <div className="flex flex-wrap items-center gap-2">
               <label
@@ -883,6 +1082,7 @@ export function DeckEditor({
               </label>
               <Input
                 id="slide-image"
+                ref={imageInput}
                 type="file"
                 className="w-full sm:w-64"
                 accept="image/jpeg,image/png,image/webp"
@@ -929,6 +1129,84 @@ export function DeckEditor({
                     : 'Image will be removed on save.'}
                 </p>
               )}
+              {(() => {
+                const choices = [
+                  ...new Map([
+                    ...(outline?.projectImages ?? []).map(
+                      (url, index) =>
+                        [url, `Source image ${index + 1}`] as const
+                    ),
+                    ...deck.slides.flatMap(({ image, title }) =>
+                      image ? [[image, title] as const] : []
+                    ),
+                    ...(imageJobs.data ?? []).flatMap(({ url, description }) =>
+                      url ? [[url, description] as const] : []
+                    ),
+                  ]),
+                ];
+                return (
+                  choices.length > 0 && (
+                    <DeckSelect
+                      label="Choose a project image"
+                      value={imageDraft?.url || current.image || ''}
+                      choices={choices.map(([value, label]) => ({
+                        value,
+                        label: label.slice(0, 70),
+                      }))}
+                      disabled={busy}
+                      onChange={(url) => setImageDraft({ url })}
+                    />
+                  )
+                );
+              })()}
+              <div className="flex w-full flex-wrap items-center gap-2">
+                <Input
+                  aria-label="New image brief"
+                  placeholder="Describe a new image…"
+                  value={imageBrief}
+                  maxLength={500}
+                  className="w-full sm:w-72"
+                  onChange={(event) => setImageBrief(event.target.value)}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={
+                    startImage.isPending ||
+                    finishImage.isPending ||
+                    Boolean(
+                      jobId &&
+                      !imageJob.isError &&
+                      (!imageJob.data || imageJob.data.status === 'pending')
+                    )
+                  }
+                  disabled={busy || imageBrief.trim().length < 3}
+                  onClick={() => {
+                    setProblem('');
+                    const shape = compositionInfo(current.composition)?.[2];
+                    startImage.mutate({
+                      data: {
+                        chat,
+                        presentation: true,
+                        description: imageBrief.trim(),
+                        shape:
+                          shape === 'cover'
+                            ? 'landscape_16_9'
+                            : shape === 'portrait'
+                              ? 'portrait_4_3'
+                              : 'square_hd',
+                      },
+                    });
+                  }}
+                >
+                  Make image · 1 credit
+                </Button>
+                {imageJob.data?.failed && (
+                  <span role="status" className="text-xs text-muted-foreground">
+                    The image couldn’t be made. Try a different description.
+                  </span>
+                )}
+              </div>
             </div>
           ) : null}
           {strip}

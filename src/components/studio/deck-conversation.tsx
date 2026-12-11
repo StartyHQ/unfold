@@ -25,10 +25,12 @@ export function DeckConversation({
   open,
   messages,
   card,
+  status,
   placeholder,
   controls,
   cost,
   suggestions,
+  onSuggestion,
   pending,
   pendingLabel,
   disabled,
@@ -41,10 +43,12 @@ export function DeckConversation({
   open: boolean;
   messages: DeckMessage[];
   card?: ReactNode;
+  status?: ReactNode;
   placeholder: string;
   controls?: ReactNode;
   cost: string;
   suggestions?: readonly string[];
+  onSuggestion?: (suggestion: string) => boolean;
   pending: boolean;
   pendingLabel: string;
   disabled: boolean;
@@ -175,6 +179,7 @@ export function DeckConversation({
         </div>
       </ConversationLog>
       <div className="sight-chat-dock flex w-full shrink-0 flex-col">
+        {status}
         {open && away && <ScrollToBottom onClick={toBottom} input={input} />}
         {suggestions && suggestions.length > 0 && (
           <div
@@ -189,6 +194,7 @@ export function DeckConversation({
                 className="rounded-full"
                 disabled={disabled || pending}
                 onClick={() => {
+                  if (onSuggestion?.(suggestion)) return;
                   setDraft(suggestion);
                   input.current?.focus();
                 }}
@@ -216,7 +222,7 @@ export function DeckConversation({
             aria-label="Presentation message"
             placeholder={placeholder}
             value={draft}
-            disabled={pending}
+            disabled={pending || disabled}
             maxLength={2200}
             rows={1}
             onChange={(event) => setDraft(event.target.value)}

@@ -48,6 +48,7 @@ async function capture(
       throw new PublicError(
         'This browser couldn’t render a snapshot. Try HTML + CSS instead.'
       );
+    await doc.fonts.ready;
     const height = fixed
       ? viewportHeight
       : Math.max(

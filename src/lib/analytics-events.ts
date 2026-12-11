@@ -15,6 +15,11 @@ export const appEvents = {
     about: 'A presentation or its notes were revised',
     props: {} as { scope: string },
   },
+  deck_image_generated: {
+    from: 'server',
+    about: 'A replacement presentation image was generated',
+    props: {} as { image_count: number },
+  },
   design_scheme_applied: {
     from: 'server',
     about: 'A theme was saved as a design version',

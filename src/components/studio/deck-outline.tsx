@@ -10,11 +10,15 @@ import { DeckLookPicker, DeckSelect } from './deck-controls';
 import {
   deckCost,
   deckImageCount,
-  deckLayouts,
   namedChoices,
   type DraftInput,
   type OutlineRow,
 } from '@/lib/deck';
+import {
+  compositionInfo,
+  compositions,
+  planCompositions,
+} from '@/lib/deck-compositions';
 import {
   deckWorkspaceQuery,
   generateDeck,
@@ -31,7 +35,7 @@ type Outline = NonNullable<
 >;
 type WorkspaceSnapshot = Awaited<ReturnType<typeof getDeckWorkspace>>;
 const blank: OutlineRow = { title: '', points: [], layout: 'list' };
-const layouts = deckLayouts.map(([value, label]) => ({ value, label }));
+const layouts = compositions.map(([value, label]) => ({ value, label }));
 let keySequence = 0;
 
 export function DeckOutline({
@@ -168,6 +172,11 @@ export function DeckOutline({
   ]);
 
   const cost = deckCost(draft.slides.length, draft.images);
+  const planned = planCompositions(
+    draft.slides,
+    draft.images === 'AI images' ||
+      (draft.images === 'Project images' && outline.imageCount > 0)
+  );
   const busy = write.isPending || save.isPending || generate.isPending;
   const dirty = saved !== JSON.stringify(draft);
   const saveOutline = save.mutate;
@@ -269,8 +278,8 @@ export function DeckOutline({
       {draft.images === 'AI images' && (
         <p className="text-xs text-muted-foreground">
           {draft.slides.length >= 3
-            ? `${deckImageCount(draft.slides.length)} original ${deckImageCount(draft.slides.length) === 1 ? 'image' : 'images'} on selected slides · 3 credits included in the total`
-            : 'Original images on selected slides · 3 credits added at generation'}
+            ? `Up to ${deckImageCount(draft.slides.length)} original images · 1 credit each, only for completed images`
+            : 'Original images on selected slides · 1 credit each'}
         </p>
       )}
       <Button
@@ -287,7 +296,7 @@ export function DeckOutline({
       </Button>
       <p className="text-xs text-muted-foreground">
         {draft.slides.length >= 3
-          ? `${cost} credits · 1 per slide (4 minimum)${draft.images === 'AI images' ? ' + 3 for AI images' : ''}`
+          ? `Up to ${cost} credits · 1 per slide (4 minimum)${draft.images === 'AI images' ? ' + 1 per AI image' : ''}`
           : 'Add at least 3 slides for a credit quote.'}
       </p>
     </section>
@@ -352,7 +361,7 @@ export function DeckOutline({
               }}
               className="rounded-xl border bg-card p-3"
             >
-              <PlanSketch layout={row.layout} />
+              <PlanSketch composition={planned[index]?.composition} />
               <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
                 <span
                   draggable={!busy}
@@ -397,10 +406,10 @@ export function DeckOutline({
               />
               <div className="flex flex-wrap items-center gap-1">
                 <DeckSelect
-                  label={`Slide ${index + 1} layout`}
-                  value={row.layout}
+                  label={`Slide ${index + 1} composition`}
+                  value={planned[index]?.composition ?? 'statement'}
                   choices={layouts}
-                  onChange={(layout) => changeRow(index, { layout })}
+                  onChange={(composition) => changeRow(index, { composition })}
                   disabled={generate.isPending || write.isPending}
                 />
                 <Button
@@ -436,6 +445,21 @@ export function DeckOutline({
                   <Trash2 />
                 </Button>
               </div>
+              <Input
+                className="mt-2"
+                aria-label={`Slide ${index + 1} visual direction`}
+                placeholder={
+                  compositionInfo(planned[index]?.composition)?.[2]
+                    ? 'Photo subject and framing'
+                    : 'Visual direction'
+                }
+                value={row.visual ?? ''}
+                maxLength={420}
+                disabled={busy}
+                onChange={(event) =>
+                  changeRow(index, { visual: event.target.value })
+                }
+              />
             </li>
           ))}
         </ol>
@@ -500,9 +524,25 @@ export function DeckOutline({
   );
 }
 
-function PlanSketch({ layout }: { layout: OutlineRow['layout'] }) {
-  const center =
-    layout === 'title' || layout === 'closing' || layout === 'quote';
+function PlanSketch({
+  composition,
+}: {
+  composition: OutlineRow['composition'];
+}) {
+  const shape = compositionInfo(composition)?.[2];
+  const center = ['statement', 'divider-slide', 'quotation'].includes(
+    composition ?? ''
+  );
+  const grid = [
+    'icon-cards',
+    'figures',
+    'process',
+    'timeline',
+    'bento',
+    'photo-grid',
+    'team',
+    'before-after',
+  ].includes(composition ?? '');
   return (
     <div
       aria-hidden="true"
@@ -513,14 +553,20 @@ function PlanSketch({ layout }: { layout: OutlineRow['layout'] }) {
       >
         <span className="h-1 w-6 rounded-full bg-primary/65" />
         <span className="h-2 w-3/4 rounded-sm bg-foreground/55" />
-        {layout === 'cards' || layout === 'numbers' || layout === 'timeline' ? (
+        {grid ? (
           <span className="grid w-full grid-cols-3 items-stretch gap-1">
             {[0, 1, 2].map((index) => (
               <span
                 key={index}
-                className={`${layout === 'timeline' ? 'h-2' : 'h-5'} rounded-sm border bg-background`}
+                className={`${composition === 'timeline' || composition === 'process' ? 'h-2' : 'h-5'} rounded-sm border bg-background`}
               />
             ))}
+          </span>
+        ) : composition === 'comparison' || composition === 'chart' ? (
+          <span className="grid w-full grid-cols-3 items-end gap-1">
+            <span className="h-2 border bg-background" />
+            <span className="h-4 border bg-background" />
+            <span className="h-5 border bg-background" />
           </span>
         ) : (
           <>
@@ -529,9 +575,7 @@ function PlanSketch({ layout }: { layout: OutlineRow['layout'] }) {
           </>
         )}
       </div>
-      {layout === 'image' && (
-        <span className="w-2/5 rounded-sm border bg-muted" />
-      )}
+      {shape && <span className="w-2/5 rounded-sm border bg-muted" />}
     </div>
   );
 }

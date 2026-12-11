@@ -5,6 +5,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { deckHeight, deckWidth, type DeckLook, type Slide } from '@/lib/deck';
 import { deckDocument, readDeck } from '@/lib/deck-document';
 import { loadDesignImage } from '@/lib/design-image';
+import { loadDeckFonts } from '@/lib/deck-fonts';
+import { replaySlide } from '@/lib/deck-writing';
 
 const deckImageQuery = (url?: string) => ({
   queryKey: ['deck-image', url],
@@ -20,16 +22,28 @@ export function SlidePreview({
   look,
   editable = false,
   onLoad,
+  writing = false,
+  replay = false,
   className,
 }: {
   slide: Slide;
   look: DeckLook;
   editable?: boolean;
   className?: string;
+  writing?: boolean;
+  replay?: boolean;
   onLoad?: ReactEventHandler<HTMLIFrameElement>;
 }) {
   const [scale, setScale] = useState(0);
   const image = useQuery(deckImageQuery(slide.image));
+  const pair = look.pair;
+  const fonts = useQuery({
+    queryKey: ['deck-fonts', pair],
+    queryFn: ({ signal }) => loadDeckFonts(pair, signal),
+    enabled: Boolean(pair),
+    staleTime: Infinity,
+    retry: false,
+  });
   const observe = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -51,18 +65,22 @@ export function SlidePreview({
         className
       )}
     >
-      {scale > 0 && (!slide.image || !image.isPending) ? (
+      {scale > 0 &&
+      (!slide.image || !image.isPending || writing) &&
+      (!look.pair || !fonts.isPending) ? (
         <iframe
           title={
             editable ? `Edit ${slide.title || 'slide'}` : slide.title || 'Slide'
           }
           referrerPolicy="no-referrer"
-          sandbox={editable ? 'allow-same-origin' : ''}
+          sandbox={editable || replay ? 'allow-same-origin' : ''}
           srcDoc={deckDocument(slide.title, look, [visible], {
             active: slide.id,
             notes: false,
             assets: loaded,
             editor: editable,
+            fonts: fonts.data,
+            writing,
           })}
           width={deckWidth}
           height={deckHeight}
@@ -73,7 +91,14 @@ export function SlidePreview({
           style={{ scale }}
           tabIndex={editable ? undefined : -1}
           aria-hidden={!editable || undefined}
-          onLoad={onLoad}
+          onLoad={
+            replay
+              ? (event) => {
+                  replaySlide(event.currentTarget);
+                  onLoad?.(event);
+                }
+              : onLoad
+          }
         />
       ) : (
         <Skeleton className="absolute inset-0 size-full" />

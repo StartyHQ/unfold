@@ -6,6 +6,8 @@ import {
   fontPairOf,
 } from './color-schemes.js';
 import { creditCosts } from './pricing-plans.ts';
+import { compositions, deckImageCount } from './deck-compositions.ts';
+export { deckImageCount } from './deck-compositions.ts';
 
 export const deckLayouts = [
   ['title', 'Title'],
@@ -24,6 +26,8 @@ export const outlineRow = z.object({
   title: z.string().max(120),
   points: z.array(z.string().max(160)).max(4),
   layout: layoutSchema,
+  composition: z.enum(compositions.map(([id]) => id)).optional(),
+  visual: z.string().max(420).optional(),
 });
 export const outlineSchema = z.object({
   title: z.string().trim().min(1).max(80),
@@ -42,6 +46,24 @@ export const lookSchema = z.object({
   heading: font,
   body: font,
   edition: deckEdition.optional(),
+  pair: z
+    .enum([
+      'grotesk',
+      'editorial',
+      'serif',
+      'graphic',
+      'modern',
+      'soft',
+      'display',
+      'humanist',
+      'technical',
+      'classic',
+      'compact',
+      'studio',
+    ])
+    .optional(),
+  radius: z.number().int().min(0).max(64).optional(),
+  space: z.number().int().min(24).max(60).optional(),
 });
 export type DeckLook = z.infer<typeof lookSchema>;
 export const deckThemes = COLOR_SCHEMES.map((theme) => ({
@@ -110,6 +132,7 @@ export type DeckMessage = {
   credits: number;
   slideNumber?: number;
   preview?: Omit<Slide, 'notes'>;
+  previewLook?: DeckLook;
 };
 type StoredDeckMessage = DeckMessage | { request: string; response: string };
 
@@ -142,6 +165,9 @@ export const generatedRow = outlineRow.extend({
 export const slideSchema = generatedRow.extend({
   id: z.string().regex(/^s_[a-f0-9]{12}$/),
   imagePlacement: z.enum(['bleed', 'inset', 'left']).optional(),
+  html: z.string().max(40_000).optional(),
+  fit: z.number().min(0.85).max(1).optional(),
+  chartSource: z.array(z.number().finite()).max(100).optional(),
 });
 export const deckArtDirection = z.object({
   name: z.string().trim().min(1).max(70),
@@ -150,6 +176,9 @@ export const deckArtDirection = z.object({
   accent: lookSchema.shape.accent,
   edition: deckEdition,
   imageStyle: z.string().trim().min(1).max(350),
+  pair: lookSchema.shape.pair,
+  radius: lookSchema.shape.radius,
+  space: lookSchema.shape.space,
 });
 export const deckImagePlan = z.object({
   slide: z.number().int().min(1).max(20),
@@ -158,9 +187,6 @@ export const deckImagePlan = z.object({
   placement: slideSchema.shape.imagePlacement.unwrap(),
 });
 export type DeckImagePlan = z.infer<typeof deckImagePlan>;
-export const deckImageCount = (slides: number) =>
-  Math.min(4, Math.max(1, Math.round(slides * 0.4)));
-
 export function directedDeckLook(
   base: DeckLook,
   direction: z.infer<typeof deckArtDirection>,
@@ -196,7 +222,7 @@ export function directedDeckLook(
     bg: direction.bg,
     ink,
     accent:
-      contrast(direction.bg, direction.accent) >= 3 ? direction.accent : ink,
+      contrast(direction.bg, direction.accent) >= 4.5 ? direction.accent : ink,
     heading:
       direction.edition === 'editorial'
         ? 'Georgia, serif'
@@ -205,15 +231,35 @@ export function directedDeckLook(
           : 'Arial, sans-serif',
     body: 'Arial, sans-serif',
     edition: direction.edition,
+    pair:
+      direction.pair ??
+      (direction.edition === 'editorial' ? 'editorial' : 'grotesk'),
+    radius: direction.radius,
+    space: direction.space,
   };
 }
 export type Slide = z.infer<typeof slideSchema>;
+export type DeckGeneration = {
+  id: string;
+  worker: string;
+  sequence: number;
+  lease: number;
+  stopped: boolean;
+  reserved: number;
+  pool: string;
+  month: string;
+  draft: DeckDraft;
+  look?: DeckLook;
+  imageStyle?: string;
+  slides: Record<string, Slide>;
+  pictures: Record<string, { id?: string; url?: string; failed?: boolean }>;
+};
 export type OutlineRow = z.infer<typeof outlineRow>;
 export type DraftInput = z.infer<typeof draftInput>;
 export const newSlideId = () =>
   `s_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
 export const deckCost = (count: number, images: DraftInput['images']) =>
   Math.max(4, count * creditCosts.deckSlide) +
-  (images === 'AI images' ? creditCosts.deckImages : 0);
+  (images === 'AI images' ? deckImageCount(count) * creditCosts.deckImages : 0);
 export const deckWidth = 1920;
 export const deckHeight = 1080;
