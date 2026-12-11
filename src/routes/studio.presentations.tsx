@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { presentationProjectsQuery } from '@/lib/studio-products.functions';
 
@@ -20,6 +20,5 @@ export const Route = createFileRoute('/studio/presentations')({
       { name: 'robots', content: 'noindex' },
     ],
   }),
-  // The Studio layout selects the product and keeps the shared navigation around it.
-  component: () => null,
+  component: Outlet,
 });

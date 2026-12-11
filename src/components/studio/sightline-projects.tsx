@@ -1,12 +1,6 @@
 import { ClientOnly, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import {
-  AppWindow,
-  Plus,
-  Presentation,
-  Search,
-  Smartphone,
-} from 'lucide-react';
+import { AppWindow, Plus, Layers2, Search, Smartphone } from 'lucide-react';
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import { PendingIcon } from '@/components/page-pending';
@@ -24,7 +18,7 @@ import {
 import type { StudioProduct } from '@/lib/products';
 
 type Projects = ReturnType<typeof useSightlineProjects>;
-type ProjectEntry = { chat: string; title: string };
+type ProjectEntry = { chat: string; title: string; count?: number };
 
 export function ProjectSearch({
   input,
@@ -67,6 +61,7 @@ export function ProjectLinks({
   const matches = (projects.data ?? []).filter((item) =>
     item.title.toLowerCase().includes(filter.trim().toLowerCase())
   );
+  const decks = product.kind === 'deck';
   return (
     <nav
       aria-label={`Recent ${product.name.toLowerCase()}`}
@@ -75,7 +70,9 @@ export function ProjectLinks({
       <p className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
         Recent {product.name.toLowerCase()}
       </p>
-      {projects.isPending ? <Skeleton className="mx-2 h-7" /> : null}
+      {projects.isPending ? (
+        <Skeleton className={cn('mx-2', decks ? 'h-11' : 'h-7')} />
+      ) : null}
       {projects.isError ? (
         <p className="px-2 text-xs text-muted-foreground">
           Couldn’t load projects.
@@ -89,6 +86,40 @@ export function ProjectLinks({
       {matches.slice(0, 20).map((entry) => {
         const id = designPageId(entry.chat);
         if (!id) return null;
+        if (decks) {
+          const title = entry.title || 'Untitled presentation';
+          const active = activeChat === entry.chat;
+          return (
+            <Link
+              key={entry.chat}
+              to="/studio/presentations/$presentationId"
+              params={{ presentationId: id }}
+              onClick={() => onOpen(entry.chat)}
+              title={title}
+              aria-current={active ? 'location' : undefined}
+              className={cn(
+                'flex min-h-11 min-w-0 shrink-0 items-center gap-2.5 rounded-md px-2 py-1 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                { 'bg-unfold-highlight-soft': active }
+              )}
+            >
+              <PendingIcon to={`/studio/presentations/${id}`}>
+                <span className="grid h-5 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                  <Layers2 className="size-3.5" aria-hidden="true" />
+                </span>
+              </PendingIcon>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] leading-tight font-medium">
+                  {title}
+                </span>
+                <span className="block text-[11px] leading-tight text-muted-foreground">
+                  {entry.count
+                    ? `${entry.count} ${entry.count === 1 ? 'slide' : 'slides'}`
+                    : 'Draft outline'}
+                </span>
+              </span>
+            </Link>
+          );
+        }
         return (
           <Link
             key={entry.chat}
@@ -100,17 +131,10 @@ export function ProjectLinks({
             className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <PendingIcon to="/studio/design/$designId">
-              {product.kind === 'deck' ? (
-                <Presentation className="size-4 shrink-0" />
-              ) : (
-                <AppWindow className="size-4 shrink-0" />
-              )}
+              <AppWindow className="size-4 shrink-0" />
             </PendingIcon>
             <span className="truncate">
-              {entry.title ||
-                (product.kind === 'deck'
-                  ? 'Untitled presentation'
-                  : 'Design conversation')}
+              {entry.title || 'Design conversation'}
             </span>
           </Link>
         );

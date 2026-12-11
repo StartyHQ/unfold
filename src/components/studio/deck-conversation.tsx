@@ -118,8 +118,8 @@ export function DeckConversation({
                 return (
                   <li key={entry.chat}>
                     <Link
-                      to="/studio/design/$designId"
-                      params={{ designId: id }}
+                      to="/studio/presentations/$presentationId"
+                      params={{ presentationId: id }}
                       aria-current={entry.chat === chat ? 'page' : undefined}
                       onClick={() => setHistoryOpen(false)}
                       className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted"

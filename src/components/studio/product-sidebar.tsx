@@ -58,7 +58,7 @@ export function ProductSidebar({
 }: {
   product: StudioProduct;
   projects: {
-    data?: { chat: string; title: string }[];
+    data?: { chat: string; title: string; count?: number }[];
     isPending: boolean;
     isError: boolean;
   };

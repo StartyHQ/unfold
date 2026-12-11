@@ -27,6 +27,7 @@ import { Route as StudioPresentationsRouteImport } from './routes/studio.present
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$';
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api/payments/webhook';
 import { Route as StudioDesignDesignIdRouteImport } from './routes/studio.design.$designId';
+import { Route as StudioPresentationsPresentationIdRouteImport } from './routes/studio.presentations.$presentationId';
 import { Route as ApiStartyContactsSyncRouteImport } from './routes/api/starty/contacts/sync';
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,6 +120,12 @@ const StudioDesignDesignIdRoute = StudioDesignDesignIdRouteImport.update({
   path: '/design/$designId',
   getParentRoute: () => StudioRoute,
 } as any);
+const StudioPresentationsPresentationIdRoute =
+  StudioPresentationsPresentationIdRouteImport.update({
+    id: '/$presentationId',
+    path: '/$presentationId',
+    getParentRoute: () => StudioPresentationsRoute,
+  } as any);
 const ApiStartyContactsSyncRoute = ApiStartyContactsSyncRouteImport.update({
   id: '/api/starty/contacts/sync',
   path: '/api/starty/contacts/sync',
@@ -140,10 +147,11 @@ export interface FileRoutesByFullPath {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
-  '/studio/presentations': typeof StudioPresentationsRoute;
+  '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
+  '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
 export interface FileRoutesByTo {
@@ -161,10 +169,11 @@ export interface FileRoutesByTo {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
-  '/studio/presentations': typeof StudioPresentationsRoute;
+  '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
+  '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
 export interface FileRoutesById {
@@ -183,10 +192,11 @@ export interface FileRoutesById {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
-  '/studio/presentations': typeof StudioPresentationsRoute;
+  '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
+  '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
 }
 export interface FileRouteTypes {
@@ -210,6 +220,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
+    | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
+    | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
   id:
     | '__root__'
@@ -252,6 +264,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/payments/webhook'
     | '/studio/design/$designId'
+    | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
   fileRoutesById: FileRoutesById;
 }
@@ -403,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioDesignDesignIdRouteImport;
       parentRoute: typeof StudioRoute;
     };
+    '/studio/presentations/$presentationId': {
+      id: '/studio/presentations/$presentationId';
+      path: '/$presentationId';
+      fullPath: '/studio/presentations/$presentationId';
+      preLoaderRoute: typeof StudioPresentationsPresentationIdRouteImport;
+      parentRoute: typeof StudioPresentationsRoute;
+    };
     '/api/starty/contacts/sync': {
       id: '/api/starty/contacts/sync';
       path: '/api/starty/contacts/sync';
@@ -413,13 +433,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface StudioPresentationsRouteChildren {
+  StudioPresentationsPresentationIdRoute: typeof StudioPresentationsPresentationIdRoute;
+}
+
+const StudioPresentationsRouteChildren: StudioPresentationsRouteChildren = {
+  StudioPresentationsPresentationIdRoute:
+    StudioPresentationsPresentationIdRoute,
+};
+
+const StudioPresentationsRouteWithChildren =
+  StudioPresentationsRoute._addFileChildren(StudioPresentationsRouteChildren);
+
 interface StudioRouteChildren {
-  StudioPresentationsRoute: typeof StudioPresentationsRoute;
+  StudioPresentationsRoute: typeof StudioPresentationsRouteWithChildren;
   StudioDesignDesignIdRoute: typeof StudioDesignDesignIdRoute;
 }
 
 const StudioRouteChildren: StudioRouteChildren = {
-  StudioPresentationsRoute: StudioPresentationsRoute,
+  StudioPresentationsRoute: StudioPresentationsRouteWithChildren,
   StudioDesignDesignIdRoute: StudioDesignDesignIdRoute,
 };
 

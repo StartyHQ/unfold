@@ -129,10 +129,7 @@ function subscribeToWorkspaceWidth(notify: () => void) {
 function StudioPage() {
   const { viewer } = Route.useRouteContext();
   return viewer ? (
-    <>
-      <StudioProductPage key={viewer.id} viewerId={viewer.id} />
-      <Outlet />
-    </>
+    <StudioProductPage key={viewer.id} viewerId={viewer.id} />
   ) : null;
 }
 
@@ -145,9 +142,11 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
     from: '/studio/presentations',
     shouldThrow: false,
   });
-  const deck =
-    workspace?.loaderData?.kind === 'deck' ? workspace.loaderData : undefined;
-  const product = presentationPage || deck ? presentations : designs;
+  const deck = useMatch({
+    from: '/studio/presentations/$presentationId',
+    shouldThrow: false,
+  });
+  const product = presentationPage ? presentations : designs;
   const [expanded, setExpanded] = useState(true);
   const client = useQueryClient();
   const { mutate: remember } = useMutation({
@@ -175,7 +174,7 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
   }, [client, product.id, ready, remember, viewerId]);
 
   if (!ready) {
-    if (workspace?.status !== 'pending') return null;
+    if (workspace?.status !== 'pending') return <Outlet />;
     return (
       <ProductSidebar
         product={designs}
@@ -198,23 +197,27 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
     );
   }
   if (product.id === presentations.id) {
-    const chat =
-      deck && workspace ? designChatId(workspace.params.designId) : null;
+    const chat = deck ? designChatId(deck.params.presentationId) : null;
     return (
       <PresentationsPage
         viewerId={viewerId}
         expanded={expanded}
         setExpanded={setExpanded}
-        project={chat && deck ? { chat, title: deck.title } : undefined}
-      />
+        activeChat={chat ?? undefined}
+      >
+        {deck ? <Outlet /> : null}
+      </PresentationsPage>
     );
   }
   return (
-    <DesignWorkspace
-      viewerId={viewerId}
-      expanded={expanded}
-      setExpanded={setExpanded}
-    />
+    <>
+      <DesignWorkspace
+        viewerId={viewerId}
+        expanded={expanded}
+        setExpanded={setExpanded}
+      />
+      <Outlet />
+    </>
   );
 }
 
