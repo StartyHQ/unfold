@@ -6,20 +6,58 @@ import robotsParser from 'robots-parser';
 import { PublicError } from '@/lib/public-error';
 
 const bot = 'Unfold-BrandScan';
+const manual = 'You can add your logo and brand details below instead.';
+const failure = (reason: string) => new PublicError(`${reason} ${manual}`);
 const blocked = () =>
   new PublicError('Brand scans can only reach public HTTPS websites.');
 const timeout = () =>
-  new PublicError(
-    'The website took too long to respond. Try again or add the brand kit yourself.'
+  failure(
+    'The scan timed out. Try again or use a different public page you’re allowed to scan.'
   );
 const pageError = () =>
-  new PublicError(
-    'The website did not return a readable page. Check the address or add the brand kit yourself.'
-  );
+  failure('The website sent an incomplete or unsupported response.');
 const tooBig = () =>
-  new PublicError(
-    'The website sent a page or file that was too large to scan.'
+  failure(
+    'The website sent a page or file that was too large to scan. Try a smaller page, such as About.'
   );
+const dnsError = () =>
+  failure(
+    'The scan couldn’t look up the website’s address. Check the URL and try again.'
+  );
+
+const isChallenge = (headers: Headers) =>
+  headers.get('cf-mitigated')?.toLowerCase() === 'challenge';
+
+function accessError(reply: Reply, checkingRobots: boolean) {
+  if (isChallenge(reply.headers))
+    return failure(
+      checkingRobots
+        ? 'The site requires a browser security check even for robots.txt, so Unfold can’t confirm permission to scan it.'
+        : 'This page requires a browser security check that Unfold’s scanner can’t complete. Try another public page on the site that doesn’t require the check.'
+    );
+  if (reply.status >= 200 && reply.status < 300) return null;
+  if (checkingRobots)
+    return failure(
+      'The website didn’t allow Unfold to read its robots.txt rules, so the scan stopped.'
+    );
+  if (reply.status === 401 || reply.status === 403)
+    return failure(
+      'The website denied access to the scanner. Try a public page that doesn’t require sign-in or block automated readers.'
+    );
+  if (reply.status === 404 || reply.status === 410)
+    return failure(
+      'The website couldn’t find this page. Check the URL or try its homepage.'
+    );
+  if (reply.status === 429)
+    return failure(
+      'The website is limiting requests. Wait a little before retrying.'
+    );
+  if (reply.status >= 500)
+    return failure(
+      'The website returned a server error. Try again later or use another public page.'
+    );
+  return pageError();
+}
 
 export function scanUrl(input: string | URL, base?: URL) {
   let url: URL;
@@ -71,17 +109,19 @@ async function publicAddress(url: URL, signal: AbortSignal) {
           signal,
           redirect: 'manual',
         });
-        if (!response.ok) throw pageError();
+        if (!response.ok) throw dnsError();
         const result = await response.json<{
           Status: number;
           Answer?: { type: number; data: string }[];
         }>();
-        if (result.Status !== 0 && result.Status !== 3) throw pageError();
+        if (result.Status !== 0 && result.Status !== 3) throw dnsError();
         return (result.Answer ?? [])
           .filter((record) => record.type === type)
           .map(({ data }) => data);
       })
-    )
+    ).catch(() => {
+      throw dnsError();
+    })
   ).flat();
   if (
     addresses.some(
@@ -89,7 +129,7 @@ async function publicAddress(url: URL, signal: AbortSignal) {
     )
   )
     throw blocked();
-  if (!addresses[0]) throw pageError();
+  if (!addresses[0]) throw dnsError();
   return addresses[0];
 }
 
@@ -159,7 +199,7 @@ async function request(
       const transfer = headers.get('transfer-encoding');
       const length = headers.get('content-length');
       const bytes =
-        status >= 300
+        status >= 300 || isChallenge(headers)
           ? Buffer.alloc(0)
           : transfer === 'chunked'
             ? unchunk(body, limit)
@@ -195,12 +235,14 @@ async function request(
           headers.append(field.slice(0, colon), field.slice(colon + 1));
         }
         header = { status: Number(match[1]), headers };
-        if (header.status >= 300) return finish();
+        if (header.status >= 300 || isChallenge(headers)) return finish();
         const length = headers.get('content-length');
         if (length !== null && !/^\d+$/.test(length)) throw pageError();
         if (length !== null && Number(length) > limit) throw tooBig();
         if (!['identity', null].includes(headers.get('content-encoding')))
-          throw pageError();
+          throw failure(
+            'The website sent a compressed response the scanner can’t read. Try another public page.'
+          );
         part = head.subarray(boundary + 4);
         head = Buffer.alloc(0);
       }
@@ -242,10 +284,20 @@ export function brandNetwork(root: URL, whole: AbortSignal) {
         robots &&
         !(await policy(current, signal)).isAllowed(current.href, bot)
       )
-        throw new PublicError(
+        throw failure(
           'The website’s robots.txt rules do not allow this page to be scanned.'
         );
-      const response = await request(current, address, signal, limit);
+      const response = await request(current, address, signal, limit).catch(
+        (error: unknown) => {
+          if (signal.aborted || error instanceof PublicError) throw error;
+          throw failure(
+            robots
+              ? 'Unfold couldn’t open a secure connection to this page. Try again or use another public page.'
+              : 'Unfold couldn’t open a secure connection to read this site’s robots.txt rules, so the scan stopped before reading the page.'
+          );
+        }
+      );
+      if (isChallenge(response.headers)) return { ...response, url: current };
       if (![301, 302, 303, 307, 308].includes(response.status))
         return { ...response, url: current };
       const target = response.headers.get('location');
@@ -259,11 +311,16 @@ export function brandNetwork(root: URL, whole: AbortSignal) {
     if (existing) return existing;
     const file = new URL('/robots.txt', url);
     const pending = follow(file, 512000, signal, false, false).then((reply) => {
-      if (reply.status === 404 || reply.status === 410)
+      if (
+        !isChallenge(reply.headers) &&
+        (reply.status === 404 || reply.status === 410)
+      )
         return robotsParser(file.href, '');
-      if (reply.status < 200 || reply.status >= 300)
-        throw new PublicError(
-          'Couldn’t confirm the website’s robots.txt permissions.'
+      const error = accessError(reply, true);
+      if (error) throw error;
+      if (/(?:html|json|xml)/i.test(reply.headers.get('content-type') ?? ''))
+        throw failure(
+          'The site didn’t return readable robots.txt rules, so the scan stopped.'
         );
       return robotsParser(file.href, reply.bytes.toString('utf8'));
     });
@@ -277,7 +334,8 @@ export function brandNetwork(root: URL, whole: AbortSignal) {
       const signal = AbortSignal.any([whole, AbortSignal.timeout(10_000)]);
       try {
         const reply = await follow(url, limit, signal, true, kind === 'page');
-        if (reply.status < 200 || reply.status >= 300) throw pageError();
+        const error = accessError(reply, false);
+        if (error) throw error;
         return reply;
       } catch (error) {
         if (signal.aborted) throw timeout();
