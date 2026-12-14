@@ -2,6 +2,12 @@
   "conversational_agent@14": {
     "uses": [
       {
+        "where": "src/lib/campaigns.server.ts#editBrandInChat",
+        "for": "interpret explicit edits to the editable campaign brand kit",
+        "call": "agent",
+        "session": "brand_edit"
+      },
+      {
         "where": "src/routes/studio.tsx#DesignWorkspace",
         "for": "clarify one interface brief and generate or revise a standalone HTML design, including filling existing image slots with images from the agent’s image tool",
         "call": "agent",
@@ -36,6 +42,16 @@
         "for": "revise one or all slides or private speaker notes, or add a slide from the presentation conversation",
         "call": "agent",
         "session": "deck_revision"
+      }
+    ]
+  },
+  "research_brief@1": {
+    "uses": [
+      {
+        "where": "src/lib/campaigns.server.ts#organizeBrand",
+        "for": "extract only source-backed brand details and verbatim reviews from already scanned pages",
+        "call": "run",
+        "inputs": ["sources", "audience", "question"]
       }
     ]
   },

@@ -274,7 +274,7 @@ export function ProductSidebar({
               </p>
             </div>
           )}
-          {account}
+          <div className={cn('min-w-0', { 'px-1.5': !compact })}>{account}</div>
           {!compact && (
             <PrivacyChoices className="px-2 text-xs text-muted-foreground hover:underline" />
           )}

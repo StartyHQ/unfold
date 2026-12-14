@@ -1,6 +1,13 @@
 import { ClientOnly, Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { AppWindow, Plus, Layers2, Search, Smartphone } from 'lucide-react';
+import {
+  AppWindow,
+  Plus,
+  Layers2,
+  Megaphone,
+  Search,
+  Smartphone,
+} from 'lucide-react';
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 
 import { PendingIcon } from '@/components/page-pending';
@@ -85,6 +92,22 @@ export function ProjectLinks({
         </p>
       ) : null}
       {matches.slice(0, 20).map((entry) => {
+        if (product.kind === 'campaign')
+          return (
+            <Link
+              key={entry.chat}
+              to="/studio/campaigns/$campaignId"
+              params={{ campaignId: entry.chat }}
+              onClick={() => onOpen(entry.chat)}
+              title={entry.title}
+              className="flex h-8 min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <PendingIcon to={`/studio/campaigns/${entry.chat}`}>
+                <Megaphone className="size-4 shrink-0" />
+              </PendingIcon>
+              <span className="truncate">{entry.title}</span>
+            </Link>
+          );
         const id = designPageId(entry.chat);
         if (!id) return null;
         if (decks) {

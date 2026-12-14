@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   integer,
   index,
   jsonb,
@@ -82,8 +83,79 @@ export const studioPreferences = pgTable('studio_preferences', {
   userId: uuid()
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
-  lastProduct: text({ enum: ['designs', 'presentations'] }).notNull(),
+  lastProduct: text({
+    enum: ['designs', 'presentations', 'campaigns'],
+  }).notNull(),
 });
+
+export const brandKits = pgTable(
+  'brand_kits',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    site: text().notNull().default(''),
+    kit: jsonb().$type<import('@/lib/brand-kit').BrandKit>().notNull(),
+    revision: integer().notNull().default(0),
+    scannedAt: timestamp({ withTimezone: true }),
+  },
+  (kit) => [index().on(kit.userId)]
+);
+
+export const campaigns = pgTable(
+  'campaigns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    brandKitId: uuid()
+      .notNull()
+      .references(() => brandKits.id, { onDelete: 'cascade' }),
+    platforms: jsonb()
+      .$type<import('@/lib/brand-kit').BrandPlatform[]>()
+      .notNull(),
+    scan: jsonb().$type<import('@/lib/brand-kit').BrandScan>(),
+    messages: jsonb()
+      .$type<import('@/lib/brand-kit').BrandMessage[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (campaign) => [index().on(campaign.userId, campaign.updatedAt)]
+);
+
+const bytes = customType<{ data: string }>({ dataType: () => 'bytea' });
+
+export const brandAssets = pgTable(
+  'brand_assets',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    brandKitId: uuid()
+      .notNull()
+      .references(() => brandKits.id, { onDelete: 'cascade' }),
+    mime: text().notNull(),
+    content: bytes().notNull(),
+  },
+  (asset) => [index().on(asset.brandKitId)]
+);
+
+export const brandScanUsage = pgTable(
+  'brand_scan_usage',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: text().notNull(),
+    attempts: integer().notNull(),
+  },
+  (usage) => [primaryKey({ columns: [usage.userId, usage.day] })]
+);
 
 export const designShares = pgTable(
   'design_shares',

@@ -101,6 +101,8 @@
   --color-signal: var(--signal);
   --color-unfold-highlight-soft: var(--unfold-highlight-soft);
   --color-unfold-on-lime: var(--unfold-on-lime);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-night: var(--brand-night);
   --color-landing-paper: var(--landing-paper);
   --color-landing-deep: var(--landing-deep);
   --color-landing-action: var(--landing-action);
@@ -153,6 +155,8 @@
   --unfold-sample-paper: #fff; /* Neutral paper and light specimen text in Themes cards */
   --unfold-lime: #c9f04a; /* The user's Ink + Lime brand highlight and dark-mode action */
   --unfold-on-lime: #10160a; /* Text on lime actions */
+  --brand-paper: #ffffff; /* Light logo proofing surface */
+  --brand-night: #14161a; /* Dark logo proofing surface */
   --unfold-olive: #477300; /* Links and focus indicators on light surfaces */
   --unfold-action: light-dark(
     var(--unfold-action-light),

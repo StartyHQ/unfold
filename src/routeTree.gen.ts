@@ -23,9 +23,12 @@ import { Route as ApiARouteImport } from './routes/api/a';
 import { Route as ApiAgentChatRouteImport } from './routes/api/agent-chat';
 import { Route as ApiTryRouteImport } from './routes/api/try';
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback';
+import { Route as StudioCampaignsRouteImport } from './routes/studio.campaigns';
 import { Route as StudioPresentationsRouteImport } from './routes/studio.presentations';
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$';
+import { Route as ApiBrandImageAssetIdRouteImport } from './routes/api/brand-image/$assetId';
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api/payments/webhook';
+import { Route as StudioCampaignsCampaignIdRouteImport } from './routes/studio.campaigns.$campaignId';
 import { Route as StudioDesignDesignIdRouteImport } from './routes/studio.design.$designId';
 import { Route as StudioPresentationsPresentationIdRouteImport } from './routes/studio.presentations.$presentationId';
 import { Route as ApiStartyContactsSyncRouteImport } from './routes/api/starty/contacts/sync';
@@ -100,6 +103,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any);
+const StudioCampaignsRoute = StudioCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
+  getParentRoute: () => StudioRoute,
+} as any);
 const StudioPresentationsRoute = StudioPresentationsRouteImport.update({
   id: '/presentations',
   path: '/presentations',
@@ -110,11 +118,22 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any);
+const ApiBrandImageAssetIdRoute = ApiBrandImageAssetIdRouteImport.update({
+  id: '/api/brand-image/$assetId',
+  path: '/api/brand-image/$assetId',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ApiPaymentsWebhookRoute = ApiPaymentsWebhookRouteImport.update({
   id: '/api/payments/webhook',
   path: '/api/payments/webhook',
   getParentRoute: () => rootRouteImport,
 } as any);
+const StudioCampaignsCampaignIdRoute =
+  StudioCampaignsCampaignIdRouteImport.update({
+    id: '/$campaignId',
+    path: '/$campaignId',
+    getParentRoute: () => StudioCampaignsRoute,
+  } as any);
 const StudioDesignDesignIdRoute = StudioDesignDesignIdRouteImport.update({
   id: '/design/$designId',
   path: '/design/$designId',
@@ -147,9 +166,12 @@ export interface FileRoutesByFullPath {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/campaigns': typeof StudioCampaignsRouteWithChildren;
   '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/brand-image/$assetId': typeof ApiBrandImageAssetIdRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
+  '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
@@ -169,9 +191,12 @@ export interface FileRoutesByTo {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/campaigns': typeof StudioCampaignsRouteWithChildren;
   '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/brand-image/$assetId': typeof ApiBrandImageAssetIdRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
+  '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
@@ -192,9 +217,12 @@ export interface FileRoutesById {
   '/api/agent-chat': typeof ApiAgentChatRoute;
   '/api/try': typeof ApiTryRoute;
   '/auth/callback': typeof AuthCallbackRoute;
+  '/studio/campaigns': typeof StudioCampaignsRouteWithChildren;
   '/studio/presentations': typeof StudioPresentationsRouteWithChildren;
   '/api/auth/$': typeof ApiAuthSplatRoute;
+  '/api/brand-image/$assetId': typeof ApiBrandImageAssetIdRoute;
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute;
+  '/studio/campaigns/$campaignId': typeof StudioCampaignsCampaignIdRoute;
   '/studio/design/$designId': typeof StudioDesignDesignIdRoute;
   '/studio/presentations/$presentationId': typeof StudioPresentationsPresentationIdRoute;
   '/api/starty/contacts/sync': typeof ApiStartyContactsSyncRoute;
@@ -216,9 +244,12 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/campaigns'
     | '/studio/presentations'
     | '/api/auth/$'
+    | '/api/brand-image/$assetId'
     | '/api/payments/webhook'
+    | '/studio/campaigns/$campaignId'
     | '/studio/design/$designId'
     | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
@@ -238,9 +269,12 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/campaigns'
     | '/studio/presentations'
     | '/api/auth/$'
+    | '/api/brand-image/$assetId'
     | '/api/payments/webhook'
+    | '/studio/campaigns/$campaignId'
     | '/studio/design/$designId'
     | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
@@ -260,9 +294,12 @@ export interface FileRouteTypes {
     | '/api/agent-chat'
     | '/api/try'
     | '/auth/callback'
+    | '/studio/campaigns'
     | '/studio/presentations'
     | '/api/auth/$'
+    | '/api/brand-image/$assetId'
     | '/api/payments/webhook'
+    | '/studio/campaigns/$campaignId'
     | '/studio/design/$designId'
     | '/studio/presentations/$presentationId'
     | '/api/starty/contacts/sync';
@@ -284,6 +321,7 @@ export interface RootRouteChildren {
   ApiTryRoute: typeof ApiTryRoute;
   AuthCallbackRoute: typeof AuthCallbackRoute;
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute;
+  ApiBrandImageAssetIdRoute: typeof ApiBrandImageAssetIdRoute;
   ApiPaymentsWebhookRoute: typeof ApiPaymentsWebhookRoute;
   ApiStartyContactsSyncRoute: typeof ApiStartyContactsSyncRoute;
 }
@@ -388,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/studio/campaigns': {
+      id: '/studio/campaigns';
+      path: '/campaigns';
+      fullPath: '/studio/campaigns';
+      preLoaderRoute: typeof StudioCampaignsRouteImport;
+      parentRoute: typeof StudioRoute;
+    };
     '/studio/presentations': {
       id: '/studio/presentations';
       path: '/presentations';
@@ -402,12 +447,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/api/brand-image/$assetId': {
+      id: '/api/brand-image/$assetId';
+      path: '/api/brand-image/$assetId';
+      fullPath: '/api/brand-image/$assetId';
+      preLoaderRoute: typeof ApiBrandImageAssetIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/api/payments/webhook': {
       id: '/api/payments/webhook';
       path: '/api/payments/webhook';
       fullPath: '/api/payments/webhook';
       preLoaderRoute: typeof ApiPaymentsWebhookRouteImport;
       parentRoute: typeof rootRouteImport;
+    };
+    '/studio/campaigns/$campaignId': {
+      id: '/studio/campaigns/$campaignId';
+      path: '/$campaignId';
+      fullPath: '/studio/campaigns/$campaignId';
+      preLoaderRoute: typeof StudioCampaignsCampaignIdRouteImport;
+      parentRoute: typeof StudioCampaignsRoute;
     };
     '/studio/design/$designId': {
       id: '/studio/design/$designId';
@@ -433,6 +492,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface StudioCampaignsRouteChildren {
+  StudioCampaignsCampaignIdRoute: typeof StudioCampaignsCampaignIdRoute;
+}
+
+const StudioCampaignsRouteChildren: StudioCampaignsRouteChildren = {
+  StudioCampaignsCampaignIdRoute: StudioCampaignsCampaignIdRoute,
+};
+
+const StudioCampaignsRouteWithChildren = StudioCampaignsRoute._addFileChildren(
+  StudioCampaignsRouteChildren,
+);
+
 interface StudioPresentationsRouteChildren {
   StudioPresentationsPresentationIdRoute: typeof StudioPresentationsPresentationIdRoute;
 }
@@ -446,11 +517,13 @@ const StudioPresentationsRouteWithChildren =
   StudioPresentationsRoute._addFileChildren(StudioPresentationsRouteChildren);
 
 interface StudioRouteChildren {
+  StudioCampaignsRoute: typeof StudioCampaignsRouteWithChildren;
   StudioPresentationsRoute: typeof StudioPresentationsRouteWithChildren;
   StudioDesignDesignIdRoute: typeof StudioDesignDesignIdRoute;
 }
 
 const StudioRouteChildren: StudioRouteChildren = {
+  StudioCampaignsRoute: StudioCampaignsRouteWithChildren,
   StudioPresentationsRoute: StudioPresentationsRouteWithChildren,
   StudioDesignDesignIdRoute: StudioDesignDesignIdRoute,
 };
@@ -474,6 +547,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTryRoute: ApiTryRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBrandImageAssetIdRoute: ApiBrandImageAssetIdRoute,
   ApiPaymentsWebhookRoute: ApiPaymentsWebhookRoute,
   ApiStartyContactsSyncRoute: ApiStartyContactsSyncRoute,
 };

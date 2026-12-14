@@ -1,5 +1,18 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  brand_scanned: {
+    from: 'server',
+    about: 'A website brand scan completed and saved a brand kit',
+    props: {} as { page_count: number; photo_count: number },
+  },
+  brand_sources_read: {
+    from: 'server',
+    about: 'AI interpreted the public sources gathered during a brand scan',
+  },
+  brand_edit_interpreted: {
+    from: 'server',
+    about: 'AI interpreted a requested brand kit edit',
+  },
   deck_outline_written: {
     from: 'server',
     about: 'A presentation outline was written or revised',

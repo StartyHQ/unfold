@@ -15,14 +15,16 @@ export const products = [
     kind: 'deck',
     status: 'live',
   },
-  { id: 'posters', name: 'Posters', sub: 'Social and print', status: 'soon' },
-  { id: 'videos', name: 'Videos', sub: 'Short promos', status: 'soon' },
   {
     id: 'campaigns',
     name: 'Campaigns',
-    sub: 'Everything at once',
-    status: 'soon',
+    sub: 'Social campaigns',
+    to: '/studio/campaigns',
+    kind: 'campaign',
+    status: 'live',
   },
+  { id: 'posters', name: 'Posters', sub: 'Social and print', status: 'soon' },
+  { id: 'videos', name: 'Videos', sub: 'Short promos', status: 'soon' },
 ] as const;
 
 export type ProductId = (typeof products)[number]['id'];
@@ -30,5 +32,5 @@ export const liveProducts = products.filter(
   (product) => product.status === 'live'
 );
 export type StudioProduct = (typeof liveProducts)[number];
-export type ProjectKind = StudioProduct['kind'];
-export const [designs, presentations] = products;
+export type ProjectKind = Exclude<StudioProduct['kind'], 'campaign'>;
+export const [designs, presentations, campaignsProduct] = products;

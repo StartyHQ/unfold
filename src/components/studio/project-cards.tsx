@@ -12,6 +12,7 @@ export function ProjectGrid({ children }: { children: ReactNode }) {
 
 type ProjectDestination =
   | { to: '/studio/design/$designId'; params: { designId: string } }
+  | { to: '/studio/campaigns/$campaignId'; params: { campaignId: string } }
   | {
       to: '/studio/presentations/$presentationId';
       params: { presentationId: string };

@@ -260,6 +260,7 @@ export async function deckSource(user: string, chat: string) {
     designConversationTitle(messages) ||
     'Source design';
   return {
+    html: cover.html,
     look: lookForDesign(cover.html, title),
     text: cover.html
       .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')

@@ -29,6 +29,7 @@ import { CreditGuide } from '@/components/studio/credit-guide';
 import { ConversationToggle } from '@/components/studio/conversation-panel';
 import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { PresentationsPage } from '@/components/studio/presentations-page';
+import { CampaignsPage } from '@/components/studio/campaigns-page';
 import { ProductSidebar } from '@/components/studio/product-sidebar';
 import { ProjectShare } from '@/components/studio/project-share';
 import { ProjectTitle } from '@/components/studio/project-title';
@@ -71,7 +72,7 @@ import {
   withDesignTarget,
   type DesignElementTarget,
 } from '@/lib/design-studio';
-import { designs, presentations } from '@/lib/products';
+import { campaignsProduct, designs, presentations } from '@/lib/products';
 import { errorMessage } from '@/lib/public-error';
 import {
   lastStudioProductQuery,
@@ -98,6 +99,8 @@ export const Route = createFileRoute('/studio')({
       );
       if (last === presentations.id)
         throw redirect({ to: presentations.to, replace: true });
+      if (last === campaignsProduct.id)
+        throw redirect({ to: campaignsProduct.to, replace: true });
     }
   },
   head: () => ({
@@ -146,7 +149,19 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
     from: '/studio/presentations/$presentationId',
     shouldThrow: false,
   });
-  const product = presentationPage ? presentations : designs;
+  const campaignPage = useMatch({
+    from: '/studio/campaigns',
+    shouldThrow: false,
+  });
+  const campaign = useMatch({
+    from: '/studio/campaigns/$campaignId',
+    shouldThrow: false,
+  });
+  const product = campaignPage
+    ? campaignsProduct
+    : presentationPage
+      ? presentations
+      : designs;
   const [expanded, setExpanded] = useState(true);
   const client = useQueryClient();
   const { mutate: remember } = useMutation({
@@ -196,11 +211,27 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
       </ProductSidebar>
     );
   }
+  if (campaign) {
+    return (
+      <div className="sight-studio w-full bg-background text-foreground">
+        <Outlet />
+      </div>
+    );
+  }
   if (deck) {
     return (
       <div className="sight-studio sight-workspace grid w-full grid-rows-[minmax(0,1fr)] bg-background text-foreground">
         <Outlet />
       </div>
+    );
+  }
+  if (product.id === campaignsProduct.id) {
+    return (
+      <CampaignsPage
+        viewerId={viewerId}
+        expanded={expanded}
+        setExpanded={setExpanded}
+      />
     );
   }
   if (product.id === presentations.id) {
