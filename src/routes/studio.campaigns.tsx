@@ -17,7 +17,7 @@ export const Route = createFileRoute('/studio/campaigns')({
       {
         name: 'description',
         content:
-          'Start from a website, an Unfold design, or your own logo and colours. Review and save brand kits in your private Campaigns library.',
+          'Start a private campaign from your website and approve a post prompt, or build a reusable brand kit from a design or logo.',
       },
       { name: 'robots', content: 'noindex' },
     ],

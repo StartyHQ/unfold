@@ -18,11 +18,11 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
   },
   head: ({ loaderData }) => ({
     meta: [
-      { title: `${loaderData?.title ?? 'Campaign brand kit'} | Unfold` },
+      { title: `${loaderData?.title ?? 'Campaign board'} | Unfold` },
       {
         name: 'description',
         content:
-          'Review and edit the logo, colours, fonts, photos, voice and source details for this campaign in your private Unfold workspace.',
+          'Review your post prompt, draft social posts, and open the saved brand kit in your private Unfold campaign board.',
       },
       { name: 'robots', content: 'noindex' },
     ],

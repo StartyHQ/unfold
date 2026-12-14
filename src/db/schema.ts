@@ -117,6 +117,8 @@ export const campaigns = pgTable(
       .$type<import('@/lib/brand-kit').BrandPlatform[]>()
       .notNull(),
     scan: jsonb().$type<import('@/lib/brand-kit').BrandScan>(),
+    postDraft:
+      jsonb().$type<import('@/lib/campaign-posts').CampaignPostDraft>(),
     messages: jsonb()
       .$type<import('@/lib/brand-kit').BrandMessage[]>()
       .notNull()

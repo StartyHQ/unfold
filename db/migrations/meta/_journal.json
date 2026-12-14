@@ -120,6 +120,13 @@
       "when": 1797249370229,
       "tag": "0016_campaign_brand_kits",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797257615406,
+      "tag": "0017_campaign_post_approval",
+      "breakpoints": true
     }
   ]
 }

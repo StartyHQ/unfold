@@ -6,8 +6,7 @@ import robotsParser from 'robots-parser';
 import { PublicError } from '@/lib/public-error';
 
 const bot = 'Unfold-BrandScan';
-const manual = 'You can add your logo and brand details below instead.';
-const failure = (reason: string) => new PublicError(`${reason} ${manual}`);
+const failure = (reason: string) => new PublicError(reason);
 const blocked = () =>
   new PublicError('Brand scans can only reach public HTTPS websites.');
 const timeout = () =>

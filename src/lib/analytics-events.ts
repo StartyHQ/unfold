@@ -13,6 +13,12 @@ export const appEvents = {
     from: 'server',
     about: 'AI interpreted a requested brand kit edit',
   },
+  campaign_posts_drafted: {
+    from: 'server',
+    about:
+      'Social post drafts were saved after the campaign prompt was approved',
+    props: {} as { post_count: number },
+  },
   deck_outline_written: {
     from: 'server',
     about: 'A presentation outline was written or revised',

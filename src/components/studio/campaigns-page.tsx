@@ -77,7 +77,7 @@ export function CampaignsPage({
         const url = /^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`;
         if (!URL.canParse(url) || new URL(url).protocol !== 'https:')
           throw new PublicError('Enter a valid HTTPS website address.');
-        return scanBrand({ data: { url, confirmed, platforms } });
+        return scanBrand({ data: { url, confirmed, platforms: [] } });
       }
       if (source === 'design') {
         if (!chat) throw new PublicError('Choose a finished design.');
@@ -144,8 +144,8 @@ export function CampaignsPage({
                 Campaigns
               </h1>
               <p className="mt-2 max-w-[62ch] text-sm text-muted-foreground">
-                Build a brand kit from your website, a finished Unfold design,
-                or your own logo and colours.
+                Start with your website. Unfold will prepare a post prompt for
+                your approval.
               </p>
             </div>
             <form
@@ -336,34 +336,36 @@ export function CampaignsPage({
                   </div>
                 </div>
               )}
-              <div className="grid gap-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Platforms for this campaign{' '}
-                  <span className="font-normal">(optional)</span>
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {brandPlatforms.map((platform) => (
-                    <Button
-                      key={platform}
-                      type="button"
-                      size="sm"
-                      variant={
-                        platforms.includes(platform) ? 'secondary' : 'outline'
-                      }
-                      aria-pressed={platforms.includes(platform)}
-                      onClick={() =>
-                        setPlatforms((old) =>
-                          old.includes(platform)
-                            ? old.filter((item) => item !== platform)
-                            : [...old, platform]
-                        )
-                      }
-                    >
-                      {platform}
-                    </Button>
-                  ))}
+              {source !== 'site' && (
+                <div className="grid gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Platforms for this campaign{' '}
+                    <span className="font-normal">(optional)</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {brandPlatforms.map((platform) => (
+                      <Button
+                        key={platform}
+                        type="button"
+                        size="sm"
+                        variant={
+                          platforms.includes(platform) ? 'secondary' : 'outline'
+                        }
+                        aria-pressed={platforms.includes(platform)}
+                        onClick={() =>
+                          setPlatforms((old) =>
+                            old.includes(platform)
+                              ? old.filter((item) => item !== platform)
+                              : [...old, platform]
+                          )
+                        }
+                      >
+                        {platform}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
               {start.isError && (
                 <p className="text-sm text-destructive" role="alert">
                   {errorMessage(start.error)}
@@ -376,7 +378,7 @@ export function CampaignsPage({
                   loading={start.isPending}
                   disabled={source === 'design' && !chat}
                 >
-                  {source === 'site' ? 'Scan my brand' : 'Create brand kit'}
+                  {source === 'site' ? 'Create campaign' : 'Create brand kit'}
                 </Button>
                 <span className="text-xs text-muted-foreground">
                   {source === 'site'
@@ -478,11 +480,13 @@ export function CampaignsPage({
                           </svg>
                         ) : (
                           <span className="pb-4 text-center text-xs text-muted-foreground">
-                            {entry.state === 'failed'
-                              ? 'Scan needs attention'
-                              : entry.state && entry.state !== 'complete'
-                                ? 'Scanning website'
-                                : 'Brand kit'}
+                            {entry.posts && entry.state === 'failed'
+                              ? 'Campaign board'
+                              : entry.state === 'failed'
+                                ? 'Scan needs attention'
+                                : entry.state && entry.state !== 'complete'
+                                  ? 'Scanning website'
+                                  : 'Brand kit'}
                           </span>
                         )}
                       </div>
@@ -494,7 +498,7 @@ export function CampaignsPage({
               <p className="rounded-xl border bg-card px-5 py-7 text-sm text-muted-foreground">
                 {filter.trim()
                   ? 'No campaigns match your search.'
-                  : 'No campaigns yet. Start above to save your first brand kit.'}
+                  : 'No campaigns yet. Start above to create your first campaign.'}
               </p>
             )}
           </section>

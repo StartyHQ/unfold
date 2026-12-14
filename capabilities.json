@@ -2,6 +2,12 @@
   "conversational_agent@14": {
     "uses": [
       {
+        "where": "src/lib/campaign-posts.server.ts#writeCampaignPosts",
+        "for": "write private social captions after the owner of a campaign approves its source-grounded prompt",
+        "call": "agent",
+        "session": "campaign_posts"
+      },
+      {
         "where": "src/lib/campaigns.server.ts#editBrandInChat",
         "for": "interpret explicit edits to the editable campaign brand kit",
         "call": "agent",

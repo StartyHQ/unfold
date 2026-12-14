@@ -22,6 +22,7 @@ import {
   type BrandScan,
 } from '@/lib/brand-kit';
 import { brandNetwork, sameSite, scanUrl } from '@/lib/brand-network.server';
+import { readPostBoard } from '@/lib/campaign-posts.server';
 import {
   askConnectedAgent,
   finishUpload,
@@ -50,6 +51,7 @@ export async function campaignLibrary(user: string) {
       colours: sql<BrandKit['colours']>`${brandKits.kit}->'colours'`,
       edited: campaigns.updatedAt,
       state: sql<BrandScan['state'] | null>`${campaigns.scan}->>'state'`,
+      posts: sql<boolean>`${campaigns.postDraft} is not null`,
     })
     .from(campaigns)
     .innerJoin(
@@ -73,6 +75,7 @@ export async function ownCampaign(user: string, id: string) {
       scan: campaigns.scan,
       messages: campaigns.messages,
       platforms: campaigns.platforms,
+      postDraft: campaigns.postDraft,
     })
     .from(campaigns)
     .innerJoin(
@@ -83,7 +86,12 @@ export async function ownCampaign(user: string, id: string) {
       )
     )
     .where(owned(user, id));
-  return row ?? null;
+  if (!row) return null;
+  const { postDraft, ...campaign } = row;
+  return {
+    postBoard: await readPostBoard({ ...campaign, postDraft }),
+    ...campaign,
+  };
 }
 async function requireCampaign(user: string, id: string) {
   const row = await ownCampaign(user, id);
@@ -103,9 +111,14 @@ async function saveCampaign(
     d
       .insert(brandKits)
       .values({ id: brandKitId, userId: user, site: kit.site, kit }),
-    d
-      .insert(campaigns)
-      .values({ id, userId: user, platforms, brandKitId, scan }),
+    d.insert(campaigns).values({
+      id,
+      userId: user,
+      platforms,
+      brandKitId,
+      scan,
+      postDraft: scan ? { status: 'unapproved', website: kit.site } : null,
+    }),
   ]);
   return { id, brandKitId };
 }
@@ -165,7 +178,13 @@ export async function retryBrandScan(
   const [saved] = await db()
     .update(campaigns)
     .set({ scan })
-    .where(and(owned(user, id), sql`${campaigns.scan}->>'state' = 'failed'`))
+    .where(
+      and(
+        owned(user, id),
+        sql`${campaigns.scan}->>'state' = 'failed'`,
+        sql`(${campaigns.postDraft} is null or ${campaigns.postDraft}->>'status' = 'unapproved')`
+      )
+    )
     .returning({ id: campaigns.id });
   if (!saved) throw changed();
   waitUntil(runScan(user, id, row.brandId, root, scan));
@@ -242,7 +261,7 @@ async function runScan(
     scan.pages = [...new Set(pages.map(({ url }) => url.href))];
     if (!home.page.text && !home.page.description)
       throw new PublicError(
-        'This site didn’t send readable content without running scripts. Start with your logo or an Unfold project instead.'
+        'This site didn’t send readable content without running scripts.'
       );
     await update('assets');
     const visual = visualBrand(home.page, css, home.url);

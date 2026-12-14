@@ -7,6 +7,7 @@ import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { AccountButton } from '@/components/studio/account-button';
+import { CampaignPostBoardPanel } from '@/components/studio/campaign-post-board';
 import {
   ConversationComposer,
   ConversationHeader,
@@ -87,6 +88,7 @@ export function CampaignWorkspace({
   const [draft, setDraft] = useState(row.kit);
   const [prompt, setPrompt] = useState('');
   const [attested, setAttested] = useState(false);
+  const [showBrand, setShowBrand] = useState(false);
   const client = useQueryClient();
   const navigate = useNavigate();
   const running = scanning(row.scan);
@@ -221,25 +223,48 @@ export function CampaignWorkspace({
           brandContrast(a.hex, b.hex) < 4.5
       )
   );
-  return (
-    <main className="flex min-h-dvh min-w-0 flex-col md:h-dvh md:min-h-0">
-      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-card px-2 py-2 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link
-            to="/studio/campaigns"
-            className={cn(
-              buttonVariants({ size: 'icon-sm', variant: 'ghost' }),
-              'shrink-0'
-            )}
-            aria-label="Back to Campaigns"
-            title="Back to Campaigns"
+  const header = (
+    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-card px-2 py-2 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="flex min-w-0 items-center gap-2">
+        <Link
+          to="/studio/campaigns"
+          className={cn(
+            buttonVariants({ size: 'icon-sm', variant: 'ghost' }),
+            'shrink-0'
+          )}
+          aria-label="Back to Campaigns"
+          title="Back to Campaigns"
+        >
+          <PendingIcon to="/studio/campaigns">
+            <ArrowLeft />
+          </PendingIcon>
+        </Link>
+        <h1 className="truncate text-sm font-medium">{row.kit.name}</h1>
+      </div>
+      {row.postBoard ? (
+        <div
+          role="group"
+          aria-label="Campaign view"
+          className="order-last col-span-2 flex flex-wrap items-center justify-center gap-2 md:order-none md:col-span-1"
+        >
+          <Button
+            size="sm"
+            variant={showBrand ? 'ghost' : 'secondary'}
+            aria-pressed={!showBrand}
+            onClick={() => setShowBrand(false)}
           >
-            <PendingIcon to="/studio/campaigns">
-              <ArrowLeft />
-            </PendingIcon>
-          </Link>
-          <h1 className="truncate text-sm font-medium">{row.kit.name}</h1>
+            Posts
+          </Button>
+          <Button
+            size="sm"
+            variant={showBrand ? 'secondary' : 'ghost'}
+            aria-pressed={showBrand}
+            onClick={() => setShowBrand(true)}
+          >
+            Brand kit
+          </Button>
         </div>
+      ) : (
         <ol
           aria-label="Campaign steps"
           className="order-last col-span-2 flex flex-wrap items-center justify-center gap-2 text-xs sm:gap-3 md:order-none md:col-span-1"
@@ -259,18 +284,37 @@ export function CampaignWorkspace({
             </li>
           ))}
         </ol>
-        <div className="flex items-center justify-end gap-1">
-          <CreditGuide />
-          <ModeToggle />
-          <div className="sight-avatar-only">
-            <AccountButton
-              settingsTo="/settings"
-              signInTo="/sign-in"
-              accounts={<Link to="/settings" hash="connected-accounts" />}
-            />
-          </div>
+      )}
+      <div className="flex items-center justify-end gap-1">
+        <CreditGuide />
+        <ModeToggle />
+        <div className="sight-avatar-only">
+          <AccountButton
+            settingsTo="/settings"
+            signInTo="/sign-in"
+            accounts={<Link to="/settings" hash="connected-accounts" />}
+          />
         </div>
-      </header>
+      </div>
+    </header>
+  );
+  if (row.postBoard && !showBrand)
+    return (
+      <main className="flex min-h-dvh min-w-0 flex-col md:h-dvh md:min-h-0">
+        {header}
+        <CampaignPostBoardPanel
+          board={row.postBoard}
+          scan={row.scan}
+          id={row.id}
+          viewerId={viewerId}
+          refreshFailed={refreshFailed}
+          retryRefresh={retryRefresh}
+        />
+      </main>
+    );
+  return (
+    <main className="flex min-h-dvh min-w-0 flex-col md:h-dvh md:min-h-0">
+      {header}
       <div className="grid min-h-0 flex-1 items-stretch md:grid-cols-[minmax(250px,27%)_minmax(0,1fr)]">
         <ConversationPanel className="flex flex-col border-b bg-card md:border-r md:border-b-0">
           <ConversationHeader className="border-b px-4 py-3">
@@ -369,28 +413,30 @@ export function CampaignWorkspace({
                 <p className="text-destructive" role="alert">
                   {row.scan.error}
                 </p>
-                {row.revision === 0 && (
-                  <label className="flex items-start gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 accent-primary"
-                      checked={attested}
-                      onChange={(event) => setAttested(event.target.checked)}
-                    />
-                    I’m allowed to use this website’s content.
-                  </label>
-                )}
-                {row.revision === 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={again.isPending}
-                    disabled={!attested || dirty}
-                    onClick={() => again.mutate()}
-                  >
-                    Retry scan
-                  </Button>
-                )}
+                {row.revision === 0 &&
+                  (!row.postBoard || row.postBoard.status === 'unapproved') && (
+                    <label className="flex items-start gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 accent-primary"
+                        checked={attested}
+                        onChange={(event) => setAttested(event.target.checked)}
+                      />
+                      I’m allowed to use this website’s content.
+                    </label>
+                  )}
+                {row.revision === 0 &&
+                  (!row.postBoard || row.postBoard.status === 'unapproved') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={again.isPending}
+                      disabled={!attested || dirty}
+                      onClick={() => again.mutate()}
+                    >
+                      Retry scan
+                    </Button>
+                  )}
                 {again.isError && (
                   <p className="text-destructive" role="alert">
                     {errorMessage(again.error)}

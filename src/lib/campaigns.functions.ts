@@ -8,6 +8,7 @@ import {
   brandPlatforms,
   scanning,
 } from '@/lib/brand-kit';
+import { startCampaignPosts } from '@/lib/campaign-posts.server';
 import {
   addBrandImage,
   beginBrandScan,
@@ -52,6 +53,22 @@ export const retryCampaignScan = createServerFn({ method: 'POST' })
   .validator(z.object({ id: campaignId, confirmed: z.boolean() }))
   .handler(async ({ data }) =>
     retryBrandScan((await requireUser()).id, data.id, data.confirmed)
+  );
+export const approveCampaignPosts = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      id: campaignId,
+      promptId: z.string().regex(/^[a-f0-9]{64}$/),
+      retry: z.boolean().default(false),
+    })
+  )
+  .handler(async ({ data }) =>
+    startCampaignPosts(
+      (await requireUser()).id,
+      data.id,
+      data.promptId,
+      data.retry
+    )
   );
 export const startManualCampaign = createServerFn({ method: 'POST' })
   .validator(
@@ -125,6 +142,12 @@ export const campaignQuery = (user: string, id: string) =>
   queryOptions({
     queryKey: ['campaign', user, id],
     queryFn: () => readCampaign({ data: id }),
-    refetchInterval: (query) =>
-      scanning(query.state.data?.scan) ? 1300 : false,
+    refetchInterval: (query) => {
+      const row = query.state.data;
+      if (row?.postBoard)
+        return ['preparing', 'writing'].includes(row.postBoard.status)
+          ? 1300
+          : false;
+      return scanning(row?.scan) ? 1300 : false;
+    },
   });
