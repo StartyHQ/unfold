@@ -123,7 +123,7 @@ async function saveCampaign(
   return { id, brandKitId };
 }
 
-async function reserveScan(user: string) {
+export async function reserveScan(user: string) {
   const [row] = await db()
     .insert(brandScanUsage)
     .values({
@@ -139,7 +139,7 @@ async function reserveScan(user: string) {
     .returning({ attempts: brandScanUsage.attempts });
   if (!row)
     throw new PublicError(
-      'You’ve used today’s 10 free brand scans. Try again tomorrow or start with a logo.'
+      'You’ve used today’s 10 free website scans. Try again tomorrow.'
     );
 }
 

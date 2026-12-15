@@ -129,6 +129,45 @@ export const campaigns = pgTable(
   (campaign) => [index().on(campaign.userId, campaign.updatedAt)]
 );
 
+export const websiteCampaigns = pgTable(
+  'website_campaigns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    website: text().notNull(),
+    scan: jsonb().$type<import('@/lib/campaign-media').WebsiteScan>().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (campaign) => [index().on(campaign.userId, campaign.updatedAt)]
+);
+
+export const campaignMedia = pgTable(
+  'campaign_media',
+  {
+    campaignId: uuid()
+      .notNull()
+      .references(() => websiteCampaigns.id, { onDelete: 'cascade' }),
+    card: text()
+      .$type<import('@/lib/campaign-media').CampaignCardId>()
+      .notNull(),
+    kind: text()
+      .$type<import('@/lib/campaign-media').CampaignMediaKind>()
+      .notNull(),
+    prompt: text().notNull(),
+    status: text()
+      .$type<'starting' | 'running' | 'done' | 'failed'>()
+      .notNull(),
+    token: uuid().notNull(),
+    attempts: integer().notNull(),
+    jobId: text(),
+    url: text(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (post) => [uniqueIndex().on(post.campaignId, post.card)]
+);
+
 const bytes = customType<{ data: string }>({ dataType: () => 'bytea' });
 
 export const brandAssets = pgTable(

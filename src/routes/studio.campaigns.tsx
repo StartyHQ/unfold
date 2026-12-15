@@ -17,7 +17,7 @@ export const Route = createFileRoute('/studio/campaigns')({
       {
         name: 'description',
         content:
-          'Start a private campaign from your website and approve a post prompt, or build a reusable brand kit from a design or logo.',
+          'Turn your website into editable social post prompts, then generate images or videos one card at a time.',
       },
       { name: 'robots', content: 'noindex' },
     ],

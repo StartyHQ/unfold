@@ -258,6 +258,16 @@ export function extractBrandPage(html: string, base?: URL) {
   const body = nodes.find(({ node }) => node.tagName === 'body')?.node;
   const heading = targets.find(({ node }) => node.tagName === 'h1')?.node;
   const text = body ? space(visible(body)).slice(0, 30_000) : '';
+  const contentParagraphs = nodes.filter(
+    ({ node, parents }) =>
+      node.tagName === 'p' &&
+      !hidden(node) &&
+      !parents.some((parent) =>
+        /^(nav|aside|footer|header|dialog)$/.test(parent.tagName)
+      )
+  );
+  const inMain = ({ parents }: (typeof contentParagraphs)[number]) =>
+    parents.some((parent) => /^(main|article)$/.test(parent.tagName));
   return {
     name: space(
       metadata('og:site_name') ||
@@ -268,6 +278,12 @@ export function extractBrandPage(html: string, base?: URL) {
       metadata('description') || metadata('og:description')
     ).slice(0, 1000),
     heading: heading ? space(visible(heading)).slice(0, 300) : '',
+    paragraphs: [
+      ...contentParagraphs.filter(inMain),
+      ...contentParagraphs.filter((item) => !inMain(item)),
+    ]
+      .slice(0, 12)
+      .map(({ node }) => space(visible(node)).slice(0, 1000)),
     text,
     reviews: reviews.filter(
       (review) => text.includes(review.text) && text.includes(review.author)

@@ -127,6 +127,13 @@
       "when": 1797257615406,
       "tag": "0017_campaign_post_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797336253997,
+      "tag": "0018_website_campaign_media",
+      "breakpoints": true
     }
   ]
 }

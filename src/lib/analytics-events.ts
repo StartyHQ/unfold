@@ -1,5 +1,11 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  campaign_media_generated: {
+    from: 'server',
+    about:
+      'An image or video was generated after a person submitted a campaign prompt',
+    props: {} as { kind: 'image' | 'video' },
+  },
   brand_scanned: {
     from: 'server',
     about: 'A website brand scan completed and saved a brand kit',

@@ -64,6 +64,12 @@
   "text_to_image@2": {
     "uses": [
       {
+        "where": "src/lib/campaign-media.server.ts#startCampaignMedia",
+        "for": "render the edited visual prompt as a single campaign image, without writing a caption",
+        "call": "run",
+        "inputs": ["prompt", "image_size", "output_format"]
+      },
+      {
         "where": "src/lib/design-manual.functions.ts#generateEditImage",
         "for": "generate a replacement raster image for a selected design or presentation image slot",
         "call": "run",
@@ -74,6 +80,16 @@
         "for": "make one composition-specific original image for a planned slide using the shared art direction",
         "call": "run",
         "inputs": ["prompt", "image_size", "output_format"]
+      }
+    ]
+  },
+  "text_to_video@2": {
+    "uses": [
+      {
+        "where": "src/lib/campaign-media.server.ts#startCampaignMedia",
+        "for": "render the edited visual prompt as a short silent campaign video",
+        "call": "run",
+        "inputs": ["prompt"]
       }
     ]
   }

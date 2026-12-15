@@ -9,6 +9,7 @@ import {
   scanning,
 } from '@/lib/brand-kit';
 import { startCampaignPosts } from '@/lib/campaign-posts.server';
+import { websiteCampaignLibrary } from '@/lib/campaign-media.server';
 import {
   addBrandImage,
   beginBrandScan,
@@ -28,7 +29,17 @@ const campaignId = z.uuid();
 const file = z.string().regex(/^file_[A-Za-z0-9_-]{22}$/);
 const revision = z.number().int().min(0);
 export const listCampaigns = createServerFn({ method: 'GET' }).handler(
-  async () => campaignLibrary((await requireUser()).id)
+  async () => {
+    const { id } = await requireUser();
+    const [sites, legacy] = await Promise.all([
+      websiteCampaignLibrary(id),
+      campaignLibrary(id),
+    ]);
+    return [
+      ...sites,
+      ...legacy.map((row) => ({ ...row, type: 'legacy' as const })),
+    ].sort((a, b) => +b.edited - +a.edited);
+  }
 );
 export const readCampaign = createServerFn({ method: 'GET' })
   .validator(campaignId)
@@ -133,7 +144,10 @@ export const campaignsQuery = (user: string) =>
     queryFn: () => listCampaigns(),
     refetchInterval: (query) =>
       query.state.data?.some(
-        (item) => item.state && !['complete', 'failed'].includes(item.state)
+        (item) =>
+          item.type === 'legacy' &&
+          item.state &&
+          !['complete', 'failed'].includes(item.state)
       )
         ? 2500
         : false,
