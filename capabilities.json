@@ -2,6 +2,18 @@
   "conversational_agent@14": {
     "uses": [
       {
+        "where": "src/lib/campaign-evidence.server.ts#verifyEvidence",
+        "for": "find verbatim business names, descriptions and offerings in public website text already read by Unfold",
+        "call": "agent",
+        "session": "campaign_evidence"
+      },
+      {
+        "where": "src/lib/campaign-ideas.server.ts#writeIdeaBatch",
+        "for": "write or revise private platform-specific post ideas from verified source excerpts, without generating media",
+        "call": "agent",
+        "session": "campaign_ideas"
+      },
+      {
         "where": "src/lib/campaign-posts.server.ts#writeCampaignPosts",
         "for": "write private social captions after the owner of a campaign approves its source-grounded prompt",
         "call": "agent",
@@ -51,6 +63,16 @@
       }
     ]
   },
+  "web_search@1": {
+    "uses": [
+      {
+        "where": "src/lib/campaign-evidence.server.ts#searchLeads",
+        "for": "find public listing URLs to verify when the business website has insufficient readable evidence",
+        "call": "run",
+        "inputs": ["query"]
+      }
+    ]
+  },
   "research_brief@1": {
     "uses": [
       {
@@ -63,6 +85,12 @@
   },
   "text_to_image@2": {
     "uses": [
+      {
+        "where": "src/lib/campaign-idea-media.server.ts#submitIdeaMedia",
+        "for": "render one image or cover for an approved campaign idea at the platform size",
+        "call": "run",
+        "inputs": ["prompt", "image_size", "output_format"]
+      },
       {
         "where": "src/lib/campaign-media.server.ts#startCampaignMedia",
         "for": "render the edited visual prompt as a single campaign image, without writing a caption",
@@ -85,6 +113,12 @@
   },
   "text_to_video@2": {
     "uses": [
+      {
+        "where": "src/lib/campaign-idea-media.server.ts#submitIdeaMedia",
+        "for": "render one short silent video for a campaign idea the user chose",
+        "call": "run",
+        "inputs": ["prompt"]
+      },
       {
         "where": "src/lib/campaign-media.server.ts#startCampaignMedia",
         "for": "render the edited visual prompt as a short silent campaign video",

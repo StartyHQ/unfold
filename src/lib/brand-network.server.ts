@@ -327,12 +327,18 @@ export function brandNetwork(root: URL, whole: AbortSignal) {
     return pending;
   }
   return {
-    async read(url: URL, kind: 'page' | 'asset' | 'css') {
+    async read(url: URL, kind: 'page' | 'asset' | 'css' | 'sitemap') {
       const limit =
         kind === 'page' ? 3_000_000 : kind === 'css' ? 500_000 : 1_250_000;
       const signal = AbortSignal.any([whole, AbortSignal.timeout(10_000)]);
       try {
-        const reply = await follow(url, limit, signal, true, kind === 'page');
+        const reply = await follow(
+          url,
+          limit,
+          signal,
+          true,
+          kind === 'page' || kind === 'sitemap'
+        );
         const error = accessError(reply, false);
         if (error) throw error;
         return reply;

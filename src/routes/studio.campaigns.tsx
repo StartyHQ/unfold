@@ -17,7 +17,7 @@ export const Route = createFileRoute('/studio/campaigns')({
       {
         name: 'description',
         content:
-          'Turn your website into editable social post prompts, then generate images or videos one card at a time.',
+          'Turn your business website into source-backed social post ideas, then generate images or videos one card at a time.',
       },
       { name: 'robots', content: 'noindex' },
     ],

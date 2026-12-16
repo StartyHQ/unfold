@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { ArrowLeft, Check, Circle, Plus, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -15,6 +15,7 @@ import {
   ConversationLog,
   ConversationPanel,
   ConversationSend,
+  ConversationToggle,
 } from '@/components/studio/conversation-panel';
 import { CreditGuide } from '@/components/studio/credit-guide';
 import {
@@ -89,6 +90,30 @@ export function CampaignWorkspace({
   const [prompt, setPrompt] = useState('');
   const [attested, setAttested] = useState(false);
   const [showBrand, setShowBrand] = useState(false);
+  const [chatOpen, setChatOpen] = useState(true);
+  const chatId = useId();
+  const hasChat = !row.postBoard || showBrand;
+  useEffect(() => {
+    if (!hasChat) return;
+    const toggle = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'h' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.repeat ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest(
+            'input,textarea,[contenteditable],[role="dialog"]'
+          ))
+      )
+        return;
+      event.preventDefault();
+      setChatOpen((open) => !open);
+    };
+    window.addEventListener('keydown', toggle);
+    return () => window.removeEventListener('keydown', toggle);
+  }, [hasChat]);
   const client = useQueryClient();
   const navigate = useNavigate();
   const running = scanning(row.scan);
@@ -239,6 +264,14 @@ export function CampaignWorkspace({
             <ArrowLeft />
           </PendingIcon>
         </Link>
+        {hasChat && (
+          <ConversationToggle
+            open={chatOpen}
+            controls={chatId}
+            shortcut="H"
+            onClick={() => setChatOpen(!chatOpen)}
+          />
+        )}
         <h1 className="truncate text-sm font-medium">{row.kit.name}</h1>
       </div>
       {row.postBoard ? (
@@ -315,8 +348,18 @@ export function CampaignWorkspace({
   return (
     <main className="flex min-h-dvh min-w-0 flex-col md:h-dvh md:min-h-0">
       {header}
-      <div className="grid min-h-0 flex-1 items-stretch md:grid-cols-[minmax(250px,27%)_minmax(0,1fr)]">
-        <ConversationPanel className="flex flex-col border-b bg-card md:border-r md:border-b-0">
+      <div
+        className={cn('grid min-h-0 flex-1 items-stretch', {
+          'md:grid-cols-[minmax(250px,27%)_minmax(0,1fr)]': chatOpen,
+        })}
+      >
+        <ConversationPanel
+          id={chatId}
+          className={cn(
+            'flex flex-col border-b bg-card md:border-r md:border-b-0',
+            { hidden: !chatOpen }
+          )}
+        >
           <ConversationHeader className="border-b px-4 py-3">
             <h2 className="text-sm font-medium">Conversation</h2>
             <span className="text-xs text-muted-foreground">Brand</span>

@@ -138,6 +138,7 @@ export const websiteCampaigns = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     website: text().notNull(),
     scan: jsonb().$type<import('@/lib/campaign-media').WebsiteScan>().notNull(),
+    ideaBoard: jsonb().$type<import('@/lib/campaign-ideas').IdeaBoard>(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (campaign) => [index().on(campaign.userId, campaign.updatedAt)]
@@ -166,6 +167,76 @@ export const campaignMedia = pgTable(
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (post) => [uniqueIndex().on(post.campaignId, post.card)]
+);
+
+export const campaignIdeas = pgTable(
+  'campaign_ideas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => websiteCampaigns.id, { onDelete: 'cascade' }),
+    idea: jsonb().$type<import('@/lib/campaign-ideas').PostIdea>().notNull(),
+    dismissed: boolean().notNull().default(false),
+    position: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (row) => [uniqueIndex().on(row.campaignId, row.position)]
+);
+
+export const campaignIdeaUsage = pgTable(
+  'campaign_idea_usage',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    day: text().notNull(),
+    count: integer().notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.userId, row.day] })]
+);
+
+export const campaignIdeaMedia = pgTable(
+  'campaign_idea_media',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ideaId: uuid()
+      .notNull()
+      .references(() => campaignIdeas.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    poolId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    month: text().notNull(),
+    cost: integer().notNull(),
+    kind: text().$type<'image' | 'video'>().notNull(),
+    slot: integer().notNull(),
+    prompt: text().notNull(),
+    status: text()
+      .$type<'starting' | 'running' | 'done' | 'failed'>()
+      .notNull(),
+    artwork: jsonb().$type<{
+      format: import('@/lib/campaign-ideas').IdeaFormat;
+      kit: import('@/lib/campaign-ideas').IdeaKit;
+      slides?: string[];
+    }>(),
+    jobId: text(),
+    url: text(),
+    width: integer(),
+    height: integer(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (row) => [
+    index().on(row.ideaId, row.createdAt),
+    uniqueIndex()
+      .on(row.userId, row.kind, row.slot)
+      .where(sql`status in ('starting','running')`),
+    uniqueIndex()
+      .on(row.ideaId)
+      .where(sql`status in ('starting','running')`),
+  ]
 );
 
 const bytes = customType<{ data: string }>({ dataType: () => 'bytea' });

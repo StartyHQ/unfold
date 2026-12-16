@@ -117,6 +117,15 @@ export function CreditGuide() {
               label="AI whole-deck revision"
               value="1 credit per changed slide"
             />
+            <CreditRow label="Campaign ideas and edits" value="Free" />
+            <CreditRow
+              label="Campaign image or cover"
+              value={`${creditCosts.campaignImage} credit`}
+            />
+            <CreditRow
+              label="Campaign video"
+              value={`${creditCosts.campaignVideo} credits`}
+            />
           </dl>
         </section>
         <section className="grid gap-2" aria-label="Monthly allowances">

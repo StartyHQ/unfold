@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_idea_media" ADD COLUMN "artwork" jsonb;

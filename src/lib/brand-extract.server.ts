@@ -61,6 +61,9 @@ const relevant =
 const excluded =
   /logo|wordmark|sprite|avatar|favicon|watermark|placeholder|tracking|pixel|spacer|stockphoto|shutterstock|istockphoto|gettyimages|adobestock/i;
 
+export const webShell =
+  /\b(?:browser (?:is )?not supported|unsupported browser|(?:please |you need to |you must )?enable javascript|javascript (?:is required|is disabled)|just a moment|checking your browser|access denied|verify (?:that )?you are human|verify (?:that )?you(?:'re| are) not a robot|attention required|security check|request blocked|page not found|service unavailable|captcha)\b/i;
+
 export function extractBrandPage(html: string, base?: URL) {
   const root = parse(html);
   const nodes: { node: Element; parents: Element[] }[] = [];
@@ -285,6 +288,17 @@ export function extractBrandPage(html: string, base?: URL) {
       .slice(0, 12)
       .map(({ node }) => space(visible(node)).slice(0, 1000)),
     text,
+    content: nodes
+      .filter(
+        ({ node, parents }) =>
+          /^(h[1-4]|p|li)$/.test(node.tagName) &&
+          !parents.some((parent) =>
+            /^(nav|aside|footer|header|dialog)$/.test(parent.tagName)
+          )
+      )
+      .slice(0, 80)
+      .map(({ node }) => space(visible(node)).slice(0, 1000))
+      .filter(Boolean),
     reviews: reviews.filter(
       (review) => text.includes(review.text) && text.includes(review.author)
     ),

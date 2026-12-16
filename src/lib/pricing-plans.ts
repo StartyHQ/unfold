@@ -7,6 +7,8 @@ export const creditCosts = {
   revision: 1,
   deckSlide: 1,
   deckImages: 1,
+  campaignImage: 1,
+  campaignVideo: 10,
 };
 
 export function planReturnPath(next?: string) {

@@ -2,18 +2,29 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { z } from 'zod';
 import { CampaignWorkspace } from '@/components/studio/campaign-workspace';
+import { CampaignIdeaWorkspace } from '@/components/studio/campaign-idea-workspace';
 import { WebsiteCampaignPanel } from '@/components/studio/website-campaign-panel';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { websiteCampaignQuery } from '@/lib/campaign-media.functions';
+import { ideaCampaignQuery } from '@/lib/campaign-ideas.functions';
 import { campaignQuery } from '@/lib/campaigns.functions';
 
 export const Route = createFileRoute('/studio/campaigns/$campaignId')({
   loader: async ({ context, params }) => {
     if (!context.viewer || !z.uuid().safeParse(params.campaignId).success)
       throw notFound();
+    const ideas = await context.queryClient.query({
+      ...ideaCampaignQuery(context.viewer.id, params.campaignId),
+      staleTime: (query) => (query.state.isInvalidated ? 0 : 'static'),
+    });
+    if (ideas)
+      return {
+        title: ideas.board.kit.name || new URL(ideas.website).hostname,
+        type: 'ideas' as const,
+      };
     const site = await context.queryClient.query({
       ...websiteCampaignQuery(context.viewer.id, params.campaignId),
       staleTime: (query) => (query.state.isInvalidated ? 0 : 'static'),
@@ -36,7 +47,7 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
       {
         name: 'description',
         content:
-          'Edit website-based post prompts and generate images or videos in your private campaign.',
+          'Review source-backed social post ideas and generate images or videos in your private campaign.',
       },
       { name: 'robots', content: 'noindex' },
     ],
@@ -47,6 +58,7 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
       aria-busy="true"
       className="grid content-start gap-4 p-4"
     >
+      <h1 className="sr-only">Opening campaign</h1>
       <Skeleton className="h-10 w-full" />
       <div className="mx-auto grid w-full max-w-6xl items-stretch gap-3 sm:grid-cols-3">
         <Skeleton className="h-56" />
@@ -60,6 +72,17 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
 
 function CampaignRoute() {
   const { type, title } = Route.useLoaderData();
+  const { viewer } = Route.useRouteContext();
+  const { campaignId } = Route.useParams();
+  if (type === 'ideas' && viewer)
+    return (
+      <CampaignIdeaWorkspace
+        key={campaignId}
+        id={campaignId}
+        viewerId={viewer.id}
+        title={title}
+      />
+    );
   return type === 'website' ? (
     <SavedCampaign title={title} />
   ) : (

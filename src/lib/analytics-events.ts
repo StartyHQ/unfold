@@ -1,5 +1,15 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  campaign_site_read: {
+    from: 'server',
+    about: 'A campaign scanned public business pages',
+    props: {} as { pages: number; verified: boolean },
+  },
+  campaign_ideas_written: {
+    from: 'server',
+    about: 'A campaign saved new or revised social post ideas',
+    props: {} as { count: number; revision: boolean },
+  },
   campaign_media_generated: {
     from: 'server',
     about:

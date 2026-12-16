@@ -1,10 +1,10 @@
 import { waitUntil } from 'cloudflare:workers';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import { campaignMedia, websiteCampaigns } from '@/db/schema';
 import { trackServer } from '@/lib/analytics.server';
-import { extractBrandPage } from '@/lib/brand-extract.server';
+import { extractBrandPage, webShell } from '@/lib/brand-extract.server';
 import { brandNetwork, sameSite, scanUrl } from '@/lib/brand-network.server';
 import {
   campaignMediaAttempts,
@@ -19,7 +19,11 @@ import { db } from '@/lib/db.server';
 import { PublicError, errorMessage } from '@/lib/public-error';
 
 const owned = (user: string, id: string) =>
-  and(eq(websiteCampaigns.userId, user), eq(websiteCampaigns.id, id));
+  and(
+    eq(websiteCampaigns.userId, user),
+    eq(websiteCampaigns.id, id),
+    isNull(websiteCampaigns.ideaBoard)
+  );
 const cardKey = (id: string, card: CampaignCardId) =>
   and(eq(campaignMedia.campaignId, id), eq(campaignMedia.card, card));
 const missing = () => new PublicError('Couldn’t find that campaign.');
@@ -30,7 +34,11 @@ const expired = (column: typeof campaignMedia.updatedAt, ms: number) =>
 
 function shortExcerpt(text: string) {
   const trimmed = text.trim().replace(/\s+/g, ' ');
-  if (trimmed.length < 30 || /(?:https?:|www\.|\S+@\S+)/i.test(trimmed))
+  if (
+    trimmed.length < 30 ||
+    webShell.test(trimmed) ||
+    /(?:https?:|www\.|\S+@\S+)/i.test(trimmed)
+  )
     return '';
   if (
     /\b(?:captcha|enable javascript|verify (?:that )?you are human|access denied|under construction|coming soon|accept all cookies)\b/i.test(
@@ -157,6 +165,7 @@ export async function websiteCampaignLibrary(user: string) {
       .select({
         chat: websiteCampaigns.id,
         website: websiteCampaigns.website,
+        name: sql<string | null>`${websiteCampaigns.ideaBoard}->'kit'->>'name'`,
         edited: websiteCampaigns.updatedAt,
       })
       .from(websiteCampaigns)
@@ -164,7 +173,7 @@ export async function websiteCampaignLibrary(user: string) {
       .orderBy(desc(websiteCampaigns.updatedAt))
   ).map((row) => ({
     ...row,
-    title: new URL(row.website).hostname,
+    title: row.name || new URL(row.website).hostname,
     type: 'website' as const,
   }));
 }
