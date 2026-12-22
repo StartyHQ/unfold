@@ -19,6 +19,7 @@ import {
   guideDesignStudio,
 } from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
+import { refuseInReadOnly } from '@/lib/read-only.server';
 
 // Starty's capabilities: ready-made AI agents, pipelines and jobs, run by Starty's capabilities
 // service. Server only: call these from server functions (*.functions.ts) or *.server.ts files.
@@ -470,6 +471,68 @@ export async function runCapability(
     throw new PublicError(connect ? NOT_SET_UP : FAILED);
   }
   return job.outputs ?? (job.url ? { url: job.url } : {});
+}
+
+/** What a connector tool answered; the app reads its `data`, shaped as that tool's pinned version. */
+type ConnectorResult = {
+  successful?: boolean;
+  data?: Json;
+  error?: string | null;
+  run_id?: string;
+};
+
+/** Calls one connector tool from the app's own code, with no AI in between: a tool listed under
+ * "$connectors" in capabilities.json, on the account declared there, with `args` as the tool takes
+ * them. `userId` is the signed-in person: required for an `end_user` tool (their own account, which
+ * they connect in the app), left out for an `app` one doing the app's own work (the organization's
+ * account, connected in Starty). Resolves to the tool's output (`data`): check it before use, as the
+ * tool's own shape. Throws ConnectRequired when the person must connect their account first (catch
+ * it with connectPromptOf), and "This feature isn't set up yet." while the organization's account
+ * isn't connected. */
+export async function runConnector(
+  toolkit: string,
+  tool: string,
+  args: Record<string, unknown>,
+  { userId, connectionId }: { userId?: string; connectionId?: string } = {}
+): Promise<Json> {
+  refuseInReadOnly('A connector call');
+  const { url, key, app } = settings();
+  const response = await fetch(
+    `${url}/connectors/${encodeURIComponent(toolkit)}/tools/${encodeURIComponent(tool)}/execute`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ...(userId ? { user_id: tenant(userId) } : { app_id: app }),
+        arguments: args,
+        ...(connectionId ? { connection_id: connectionId } : {}),
+      }),
+    }
+  );
+  const found = (await response.json().catch(() => ({}))) as ConnectorResult & {
+    code?: string;
+    connector?: ConnectorTrigger;
+  };
+  if (response.ok && found.successful !== false) return found.data ?? null;
+  console.error(
+    `connector ${toolkit} ${tool} failed: ${response.status} ${found.code ?? ''}`
+  );
+  if (found.code === AUTH_REQUIRED) {
+    const connect = promptOf(
+      { connector: toolkit, ...found.connector },
+      userId ? 'end_user' : 'app'
+    );
+    if (connect?.account === 'end_user') throw new ConnectRequired(connect);
+    throw new PublicError(NOT_SET_UP);
+  }
+  if (found.code === 'connector_off')
+    throw new PublicError('This connection is switched off right now.');
+  if (found.code === 'connector_busy')
+    throw new PublicError('The connection is busy. Please try again shortly.');
+  throw new PublicError(FAILED);
 }
 
 type AgentOptions = {

@@ -46,6 +46,7 @@ import {
   type CampaignRun,
 } from '@/lib/campaign-platform-media';
 import { errorMessage } from '@/lib/public-error';
+import { CampaignInstagramPublish } from './campaign-instagram-publish';
 import { CampaignPlatformLogo } from './campaign-platform-logo';
 import { CampaignPlatformPreview } from './campaign-platform-preview';
 
@@ -534,6 +535,17 @@ export function CampaignOneIdea({
           >
             Copy caption
           </Button>
+          {platform === 'instagram' && result && (
+            <CampaignInstagramPublish
+              key={`${row.id}-${result.id}`}
+              campaign={campaign}
+              idea={row.id}
+              viewerId={viewerId}
+              media={result}
+              draft={draft}
+              dirty={dirty}
+            />
+          )}
         </div>
       </section>
       <Dialog

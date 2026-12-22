@@ -210,6 +210,28 @@ export const campaignIdeaUsage = pgTable(
   (row) => [primaryKey({ columns: [row.userId, row.day] })]
 );
 
+export const campaignInstagramPublications = pgTable(
+  'campaign_instagram_publications',
+  {
+    ideaId: uuid()
+      .primaryKey()
+      .references(() => campaignIdeas.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    attemptId: uuid().notNull(),
+    accountId: text().notNull(),
+    username: text().notNull(),
+    status: text()
+      .$type<'preparing' | 'sending' | 'uncertain' | 'failed' | 'published'>()
+      .notNull(),
+    containerId: text(),
+    mediaId: text(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (row) => [index().on(row.userId)]
+);
+
 export const campaignIdeaMedia = pgTable(
   'campaign_idea_media',
   {

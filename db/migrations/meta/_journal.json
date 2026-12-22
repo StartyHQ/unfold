@@ -169,6 +169,13 @@
       "when": 1797950415008,
       "tag": "0023_campaign_platform_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797951148320,
+      "tag": "0024_campaign_instagram_publications",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,10 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  campaign_post_published: {
+    from: 'server',
+    about: 'Instagram confirmed publication of a campaign post',
+    props: {} as { platform: string },
+  },
   campaign_platform_draft_written: {
     from: 'server',
     about: 'A platform-specific campaign draft was written and saved',

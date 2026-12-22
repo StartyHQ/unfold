@@ -1,4 +1,25 @@
 {
+  "$connectors": [
+    {
+      "toolkit": "instagram",
+      "account": "end_user",
+      "tools": [
+        { "tool": "INSTAGRAM_GET_USER_INFO", "version": "20261221_00" },
+        { "tool": "INSTAGRAM_POST_IG_USER_MEDIA", "version": "20261221_00" },
+        {
+          "tool": "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH",
+          "version": "20261221_00"
+        },
+        { "tool": "INSTAGRAM_GET_POST_STATUS", "version": "20261221_00" }
+      ],
+      "uses": [
+        {
+          "where": "src/lib/campaign-instagram.server.ts",
+          "for": "publish approved campaign artwork and caption to the person's Instagram professional account, then confirm delivery"
+        }
+      ]
+    }
+  ],
   "conversational_agent@14": {
     "uses": [
       {

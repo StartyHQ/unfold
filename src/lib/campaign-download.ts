@@ -202,7 +202,7 @@ export async function downloadCampaignMedia(
   }
 }
 
-export async function downloadPlatformImage(
+export async function renderPlatformImage(
   url: string,
   platform: Platform,
   artworkText: string,
@@ -266,8 +266,23 @@ export async function downloadPlatformImage(
         )
       );
     }
-    downloadDesignFile(await jpeg(canvas), `unfold-${platform}.jpg`);
+    return await jpeg(canvas);
   } finally {
     image.close();
   }
+}
+
+export async function downloadPlatformImage(
+  url: string,
+  platform: Platform,
+  artworkText: string,
+  keepWhole: boolean
+) {
+  const image = await renderPlatformImage(
+    url,
+    platform,
+    artworkText,
+    keepWhole
+  );
+  downloadDesignFile(image, `unfold-${platform}.jpg`);
 }
