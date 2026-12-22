@@ -1,0 +1,188 @@
+/* Hallmark — Unfold Studio: supplied drifting designs, existing studio palette and type. */
+/* Critique: decorative motion stays behind the box and becomes a single row on phones. */
+.drift-hero {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(640px, calc(100svh - 40px), 900px);
+  padding: 84px 0 54px;
+  overflow: hidden;
+}
+.drift-header {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+}
+.drift-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+.drift-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+  /* Fade out above the library, and keep a clear spot around the logo and the
+     account button at every window width. */
+  --edge: max(0px, (100% - 96rem) / 2);
+  mask-image:
+    linear-gradient(var(--foreground) 80%, transparent),
+    radial-gradient(
+      circle at calc(var(--edge) + 52px) 34px,
+      transparent 44px,
+      var(--foreground) 130px
+    ),
+    radial-gradient(
+      circle at calc(100% - var(--edge) - 60px) 34px,
+      transparent 44px,
+      var(--foreground) 130px
+    );
+  mask-composite: intersect;
+}
+/* Typing: the designs step back. */
+.drift-hero:has(
+    .drift-content
+      :is(textarea, input:not([type='checkbox']), [contenteditable]):focus
+  )
+  .drift-layer {
+  opacity: 0.32;
+}
+.drift-field {
+  position: absolute;
+  inset: 0;
+  perspective: 1200px;
+}
+.drift-set {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--mx, 0) * 4deg))
+    rotateX(calc(var(--my, 0) * -3deg));
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: drift-arrive 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drift-design {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  height: auto;
+  animation: drift 46s linear infinite both;
+  will-change: transform, opacity;
+}
+.drift-pause.drift-pause {
+  position: absolute;
+  z-index: 2;
+  right: 30px;
+  bottom: 8px;
+  border-radius: var(--button-radius);
+  background: color-mix(in srgb, var(--background) 60%, transparent);
+}
+.drift-row {
+  display: none;
+}
+.drift-hero[data-still] :is(.drift-design, .drift-run) {
+  animation-play-state: paused;
+}
+
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(var(--x), var(--y), var(--far))
+      rotateY(var(--turn)) rotateX(var(--tilt));
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%)
+      translate3d(var(--x), var(--y), var(--near)) rotateY(var(--turn))
+      rotateX(var(--tilt));
+  }
+}
+@keyframes drift-arrive {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes drift-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Big screens: the same picture, larger. */
+@media (min-width: 1680px) {
+  .drift-field {
+    scale: 1.15;
+  }
+}
+@media (min-width: 1900px) {
+  .drift-field {
+    scale: 1.32;
+  }
+}
+@media (min-width: 2160px) {
+  .drift-field {
+    scale: 1.5;
+  }
+}
+
+/* Phones and narrow windows: one slow row under the box. */
+@media (max-width: 899px) {
+  .drift-hero {
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 96px 0 48px;
+  }
+  .drift-layer {
+    display: none;
+  }
+  .drift-row {
+    display: block;
+    align-self: stretch;
+    height: 170px;
+    margin-top: 40px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .drift-run {
+    display: flex;
+    width: max-content;
+    animation: drift-run 70s linear infinite;
+  }
+  .drift-run img {
+    width: auto;
+    max-width: none;
+    height: 170px;
+    margin-right: 12px;
+    border-radius: 12px;
+  }
+  .drift-pause.drift-pause {
+    right: 12px;
+    bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift-design,
+  .drift-run {
+    animation-play-state: paused;
+  }
+  .drift-set {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+  .drift-pause.drift-pause {
+    display: none;
+  }
+}

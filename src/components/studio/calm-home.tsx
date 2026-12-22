@@ -19,6 +19,7 @@ import { AccountButton } from './account-button';
 import { DeckCover } from './deck-preview';
 import { ProjectMenu } from './project-menu';
 import { ProjectCover } from './sightline-projects';
+import { StudioDrift } from './studio-drift';
 
 const tabs = [
   { id: 'designs', label: 'Design', library: 'Your designs' },
@@ -41,46 +42,56 @@ export function CalmHome({
 }) {
   return (
     <div className="sight-studio calm-ui calm-home min-h-svh">
-      <header className="mx-auto flex w-full max-w-[96rem] items-center justify-between px-5 py-3 sm:px-10">
-        <Link
-          to="/studio"
-          aria-label="Unfold studio"
-          className="flex min-h-11 items-center"
+      <main>
+        <StudioDrift
+          product={product}
+          header={
+            <header className="mx-auto flex w-full max-w-[96rem] items-center justify-between px-5 py-3 sm:px-10">
+              <Link
+                to="/studio"
+                aria-label="Unfold studio"
+                className="flex min-h-11 items-center"
+              >
+                <UnfoldMark className="size-6 text-primary" />
+              </Link>
+              <div className="sight-avatar-only">
+                <AccountButton settingsTo="/settings" />
+              </div>
+            </header>
+          }
         >
-          <UnfoldMark className="size-6 text-primary" />
-        </Link>
-        <div className="sight-avatar-only">
-          <AccountButton settingsTo="/settings" />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[77rem] px-5 pb-14 sm:px-8">
-        <nav
-          aria-label="Studio products"
-          className="mx-auto mt-8 mb-5 flex w-fit max-w-full items-center gap-1 sm:mt-12 sm:mb-8"
-        >
-          {tabs.map(({ id, label }) => (
-            <Link
-              key={id}
-              to="/studio"
-              search={{ product: id }}
-              aria-current={id === product ? 'page' : undefined}
-              className={cn(
-                'grid min-h-11 place-items-center border-b-2 px-3 text-sm sm:px-4',
-                {
-                  'border-ring text-foreground': id === product,
-                  'border-transparent text-muted-foreground hover:text-foreground':
-                    id !== product,
-                }
-              )}
+          <div className="mx-auto w-full max-w-[77rem] px-5 sm:px-8">
+            <nav
+              aria-label="Studio products"
+              className="mx-auto mb-5 flex w-fit max-w-full items-center gap-1 sm:mb-8"
             >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div hidden={product !== 'designs'}>{design}</div>
-        <div hidden={product !== 'presentations'}>{slides}</div>
-        <div hidden={product !== 'campaigns'}>{campaign}</div>
-        <HomeLibrary key={product} product={product} viewerId={viewerId} />
+              {tabs.map(({ id, label }) => (
+                <Link
+                  key={id}
+                  to="/studio"
+                  search={{ product: id }}
+                  aria-current={id === product ? 'page' : undefined}
+                  className={cn(
+                    'grid min-h-11 place-items-center border-b-2 px-3 text-sm sm:px-4',
+                    {
+                      'border-ring text-foreground': id === product,
+                      'border-transparent text-muted-foreground hover:text-foreground':
+                        id !== product,
+                    }
+                  )}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <div hidden={product !== 'designs'}>{design}</div>
+            <div hidden={product !== 'presentations'}>{slides}</div>
+            <div hidden={product !== 'campaigns'}>{campaign}</div>
+          </div>
+        </StudioDrift>
+        <div className="mx-auto w-full max-w-[77rem] px-5 pb-14 sm:px-8">
+          <HomeLibrary key={product} product={product} viewerId={viewerId} />
+        </div>
       </main>
     </div>
   );
@@ -236,10 +247,7 @@ function HomeLibrary({
       </div>
     ) : null;
   return (
-    <section
-      aria-labelledby="calm-work-label"
-      className="mx-auto mt-12 sm:mt-18"
-    >
+    <section aria-labelledby="calm-work-label" className="mx-auto">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="calm-work-label" className="text-lg font-medium">
           {tabs.find(({ id }) => id === product)?.library}
