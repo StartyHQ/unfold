@@ -208,21 +208,55 @@ export function BusinessSentence({
 }: {
   profile: NonNullable<IdeaBoard['profile']>;
 }) {
+  const sentence = `${profile.name} offers ${profile.what.text} to ${profile.who.text} who want to ${profile.why.text}.`;
+  const parts = [
+    { text: `${profile.name} offers` },
+    { text: profile.what.text, highlight: true },
+    { text: 'to' },
+    { text: profile.who.text, highlight: true },
+    { text: 'who want to' },
+    { text: profile.why.text, highlight: true },
+    { text: '.', punctuation: true },
+  ];
+  const groups = parts.map((part) => part.text.split(/\s+/));
   return (
     <>
-      {profile.name} offers{' '}
-      <mark className="rounded-lg bg-campaign-highlight px-1 text-campaign-ink">
-        {profile.what.text}
-      </mark>{' '}
-      to{' '}
-      <mark className="rounded-lg bg-campaign-highlight px-1 text-campaign-ink">
-        {profile.who.text}
-      </mark>{' '}
-      who want to{' '}
-      <mark className="rounded-lg bg-campaign-highlight px-1 text-campaign-ink">
-        {profile.why.text}
-      </mark>
-      .
+      <span className="sr-only">{sentence}</span>
+      <span aria-hidden="true">
+        {parts.map(({ text, highlight, punctuation }, group) => {
+          const Tag = highlight ? 'mark' : 'span';
+          const offset = groups
+            .slice(0, group)
+            .reduce((total, words) => total + words.length, 0);
+          return (
+            <span key={group}>
+              {group > 0 && !punctuation ? ' ' : ''}
+              <Tag
+                className={
+                  highlight
+                    ? 'rounded-lg bg-campaign-highlight px-1 text-campaign-ink motion-safe:animate-change'
+                    : undefined
+                }
+                style={
+                  highlight ? { animationDelay: `${offset * 40}ms` } : undefined
+                }
+              >
+                {(groups[group] ?? [text]).map((word, index) => (
+                  <span key={index}>
+                    {index > 0 ? ' ' : ''}
+                    <span
+                      className="motion-safe:animate-change"
+                      style={{ animationDelay: `${(offset + index) * 40}ms` }}
+                    >
+                      {word}
+                    </span>
+                  </span>
+                ))}
+              </Tag>
+            </span>
+          );
+        })}
+      </span>
     </>
   );
 }

@@ -236,7 +236,9 @@ export function CampaignV2Workspace({
               size="sm"
               variant={ideasView ? 'outline' : 'ghost'}
               aria-pressed={ideasView}
-              onClick={() => void show({})}
+              onClick={() =>
+                void show({}, detail ? `idea-${detail.id}` : undefined)
+              }
             >
               Ideas
             </Button>
@@ -252,17 +254,20 @@ export function CampaignV2Workspace({
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!studying && (
-            <ConversationToggle
-              controls={chatId}
-              open={chat ?? true}
-              onClick={() =>
-                setChat((current) =>
-                  current === undefined
-                    ? !window.matchMedia('(min-width: 64rem)').matches
-                    : !current
-                )
-              }
-            />
+            <>
+              <ConversationToggle
+                className="lg:hidden"
+                controls={chatId}
+                open={chat ?? false}
+                onClick={() => setChat((current) => !(current ?? false))}
+              />
+              <ConversationToggle
+                className="hidden items-center lg:inline-flex"
+                controls={chatId}
+                open={chat ?? true}
+                onClick={() => setChat((current) => !(current ?? true))}
+              />
+            </>
           )}
           {!studying && <CreditGuide />}
           {data && (
@@ -382,8 +387,11 @@ export function CampaignV2Workspace({
                 <p>
                   {data.board.profile.name} offers{' '}
                   {data.board.profile.what.text} to{' '}
-                  {data.board.profile.who.text}. These sketches explore what
-                  matters to those customers.
+                  {data.board.profile.who.text}. The sketches are grouped around{' '}
+                  {new Intl.ListFormat('en', { style: 'long' }).format(
+                    data.board.profile.themes.map(({ title }) => title)
+                  )}
+                  .
                 </p>
               )}
               {data.board.messages?.map((message, i) => (
@@ -680,7 +688,7 @@ function CampaignStudy({
                     </span>
                   </div>
                 )}
-                <div className="space-y-2 p-3" aria-hidden="true">
+                <div className="min-h-24 space-y-2 p-3" aria-hidden="true">
                   <div className="h-2 w-4/5 rounded-full bg-muted" />
                   <div className="h-2 w-full rounded-full bg-muted" />
                   <div className="h-2 w-1/2 rounded-full bg-muted" />
