@@ -1,4 +1,4 @@
-import type { IdeaKit } from './campaign-ideas';
+import { platformSize, type IdeaKit, type Platform } from './campaign-ideas';
 import { downloadDesignFile } from './design-export';
 import { snapshotPagesPdf } from './design-export-files';
 
@@ -199,5 +199,75 @@ export async function downloadCampaignMedia(
           ? 'png'
           : 'jpg';
     downloadDesignFile(media, `${filename}.${ext}`);
+  }
+}
+
+export async function downloadPlatformImage(
+  url: string,
+  platform: Platform,
+  artworkText: string,
+  keepWhole: boolean
+) {
+  const image = await imageFrom(await file(url));
+  try {
+    const [width, height] = platformSize[platform];
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const drawing = canvas.getContext('2d');
+    if (!drawing) throw new Error('No image canvas');
+    function draw(context: CanvasRenderingContext2D, scale: number) {
+      const w = image.width * scale;
+      const h = image.height * scale;
+      context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+    }
+    const cover = Math.max(width / image.width, height / image.height);
+    if (keepWhole) drawing.filter = 'blur(24px)';
+    draw(drawing, keepWhole ? cover * 1.12 : cover);
+    if (keepWhole) {
+      drawing.filter = 'none';
+      draw(drawing, Math.min(width / image.width, height / image.height));
+    } else if (artworkText && platform !== 'x') {
+      const font =
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--font-calm')
+          .trim() || 'sans-serif';
+      const size = width * 0.09;
+      await document.fonts.load(`${size}px ${font}`);
+      drawing.font = `${size}px ${font}`;
+      const lines: string[] = [];
+      let line = '';
+      for (const char of artworkText.toUpperCase()) {
+        if (
+          char === '\n' ||
+          drawing.measureText(line + char).width > width * 0.86
+        ) {
+          const breakAt = char === '\n' ? -1 : line.lastIndexOf(' ');
+          lines.push(breakAt > 0 ? line.slice(0, breakAt) : line);
+          line = breakAt > 0 ? line.slice(breakAt + 1) : '';
+        }
+        if (char !== '\n') line += char;
+      }
+      if (line) lines.push(line);
+      const step = size * 1.12;
+      const top = height - lines.length * step - width * 0.1;
+      drawing.fillStyle = 'black';
+      drawing.globalAlpha = 0.55;
+      drawing.fillRect(0, top, width, height - top);
+      drawing.fillStyle = 'white';
+      drawing.globalAlpha = 1;
+      drawing.textBaseline = 'middle';
+      lines.forEach((text, index) =>
+        drawing.fillText(
+          text.trim(),
+          width * 0.07,
+          top + width * 0.05 + step * (index + 0.5),
+          width * 0.86
+        )
+      );
+    }
+    downloadDesignFile(await jpeg(canvas), `unfold-${platform}.jpg`);
+  } finally {
+    image.close();
   }
 }

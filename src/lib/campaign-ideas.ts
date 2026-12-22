@@ -17,6 +17,38 @@ export const platforms = {
   tiktok: 'TikTok',
 } as const;
 export type Platform = (typeof platformIds)[number];
+export const platformOrder = [
+  'instagram',
+  'facebook',
+  'linkedin',
+  'x',
+  'tiktok',
+] as const;
+export const platformSize = {
+  instagram: [1080, 1350],
+  facebook: [1080, 1080],
+  linkedin: [1200, 628],
+  x: [1280, 720],
+  tiktok: [1080, 1920],
+} as const;
+export const platformDraftInput = z.object({
+  caption: z.string().trim().min(1).max(2200),
+  artworkText: z.string().trim().max(80),
+});
+export type PlatformDraft = z.infer<typeof platformDraftInput>;
+export function originalDraft(
+  idea: PostIdea,
+  platform: Platform
+): PlatformDraft | undefined {
+  return idea.platform === platform
+    ? {
+        caption: [idea.caption, idea.hashtags.join(' ')]
+          .filter(Boolean)
+          .join('\n\n'),
+        artworkText: platform === 'x' ? '' : idea.hook.slice(0, 80),
+      }
+    : undefined;
+}
 export const defaultPlatforms: Platform[] = ['instagram', 'x', 'linkedin'];
 export const platformSelection = z
   .array(z.enum(platformIds))
@@ -108,6 +140,12 @@ export type IdeaBoard = {
 };
 export const formats = {
   square: { label: 'Post', kind: 'image', aspect: '1:1', size: 'square_hd' },
+  portraitPost: {
+    label: 'Post',
+    kind: 'image',
+    aspect: '4:5',
+    size: 'portrait_4_3',
+  },
   wide: {
     label: 'Image post',
     kind: 'image',
@@ -137,6 +175,18 @@ export const formats = {
   },
 } as const;
 export type IdeaFormat = keyof typeof formats;
+export function platformMediaFormat(
+  idea: PostIdea,
+  platform: Platform
+): IdeaFormat {
+  if (platform === 'tiktok') return 'tiktok';
+  if (idea.platform === platform) return idea.format;
+  return platform === 'instagram'
+    ? 'portraitPost'
+    : platform === 'facebook'
+      ? 'square'
+      : 'wide';
+}
 export const aspectOf = (format: IdeaFormat) =>
   formats[format].aspect.replace(':', ' / ');
 export const making = (item: { status: string }) =>
@@ -186,6 +236,7 @@ export const ideaActionInput = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('more'),
     platform: z.enum(platformIds).nullable(),
+    addPlatforms: platformSelection.optional(),
     request: z.string().trim().max(350).optional(),
   }),
   z.object({

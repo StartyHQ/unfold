@@ -2,6 +2,12 @@
   "conversational_agent@14": {
     "uses": [
       {
+        "where": "src/lib/campaign-ideas.server.ts#campaignPlatformDraft",
+        "for": "write a private caption and artwork headline for one campaign platform from verified business details",
+        "call": "agent",
+        "session": "campaign_platform_draft"
+      },
+      {
         "where": "src/lib/campaign-profile.server.ts#studyBusiness",
         "for": "build a private sourced business profile before writing campaign sketches",
         "call": "agent",

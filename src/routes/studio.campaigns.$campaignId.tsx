@@ -12,12 +12,22 @@ import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { websiteCampaignQuery } from '@/lib/campaign-media.functions';
 import { ideaCampaignQuery } from '@/lib/campaign-ideas.functions';
+import { platformIds, type Platform } from '@/lib/campaign-ideas';
 import { campaignQuery } from '@/lib/campaigns.functions';
 
 export const Route = createFileRoute('/studio/campaigns/$campaignId')({
-  validateSearch: (search): { view?: 'business'; idea?: string } => ({
+  validateSearch: (
+    search
+  ): {
+    view?: 'business';
+    idea?: string;
+    platform?: Platform;
+    filter?: Platform;
+  } => ({
     view: search.view === 'business' ? 'business' : undefined,
     idea: z.uuid().safeParse(search.idea).data,
+    platform: z.enum(platformIds).safeParse(search.platform).data,
+    filter: z.enum(platformIds).safeParse(search.filter).data,
   }),
   loader: async ({ context, params }) => {
     if (!context.viewer || !z.uuid().safeParse(params.campaignId).success)
@@ -86,7 +96,7 @@ function CampaignRoute() {
   const { type, title } = Route.useLoaderData();
   const { viewer } = Route.useRouteContext();
   const { campaignId } = Route.useParams();
-  const { view, idea } = Route.useSearch();
+  const { view, idea, platform, filter } = Route.useSearch();
   if (type === 'ideas-v2' && viewer)
     return (
       <CampaignV2Workspace
@@ -96,6 +106,8 @@ function CampaignRoute() {
         title={title}
         view={view}
         focused={idea}
+        platform={platform}
+        filter={filter}
       />
     );
   if (type === 'ideas' && viewer)

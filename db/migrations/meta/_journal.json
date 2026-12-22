@@ -162,6 +162,13 @@
       "when": 1797946805158,
       "tag": "0022_campaign_post_undo",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797950415008,
+      "tag": "0023_campaign_platform_drafts",
+      "breakpoints": true
     }
   ]
 }

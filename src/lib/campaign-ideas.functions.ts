@@ -13,9 +13,12 @@ import {
   ideaActionInput,
   ideaStartInput,
   kitInput,
+  platformDraftInput,
+  platformIds,
 } from './campaign-ideas';
 import {
   actOnCampaignIdeas,
+  campaignPlatformDraft,
   changeIdea,
   createIdeaCampaign,
   readIdeaBoard,
@@ -48,6 +51,25 @@ export const updateIdeaKit = createServerFn({ method: 'POST' })
     saveIdeaKit((await requireUser()).id, data.id, data.kit)
   );
 
+export const saveCampaignPlatformDraft = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      id: z.uuid(),
+      ideaId: z.uuid(),
+      platform: z.enum(platformIds),
+      edit: platformDraftInput.optional(),
+    })
+  )
+  .handler(async ({ data }) =>
+    campaignPlatformDraft(
+      (await requireUser()).id,
+      data.id,
+      data.ideaId,
+      data.platform,
+      data.edit
+    )
+  );
+
 export const updateCampaignIdea = createServerFn({ method: 'POST' })
   .validator(
     z
@@ -72,6 +94,7 @@ export const generateIdeaMedia = createServerFn({ method: 'POST' })
     z.object({
       id: z.uuid(),
       ideaId: z.uuid(),
+      platform: z.enum(platformIds).optional(),
       format: z.enum(
         Object.keys(formats) as [
           keyof typeof formats,
@@ -81,7 +104,13 @@ export const generateIdeaMedia = createServerFn({ method: 'POST' })
     })
   )
   .handler(async ({ data }) =>
-    startIdeaMedia((await requireUser()).id, data.id, data.ideaId, data.format)
+    startIdeaMedia(
+      (await requireUser()).id,
+      data.id,
+      data.ideaId,
+      data.format,
+      data.platform
+    )
   );
 
 export const finishIdeaMedia = createServerFn({ method: 'POST' })

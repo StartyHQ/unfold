@@ -11,8 +11,10 @@ import { ideaCampaign, ownerCampaign } from './campaign-ideas.server';
 import {
   campaignIdeaCosts,
   formats,
+  platformMediaFormat,
   styledPrompt,
   type IdeaFormat,
+  type Platform,
 } from './campaign-ideas';
 import { campaignMediaAttempts } from './campaign-media';
 import { capabilityJob, startCapability } from './capabilities.server';
@@ -75,7 +77,8 @@ export async function startIdeaMedia(
   user: string,
   id: string,
   ideaId: string,
-  quotedFormat: IdeaFormat
+  quotedFormat: IdeaFormat,
+  platform?: Platform
 ) {
   const site = await ideaCampaign(user, id);
   if (!site?.ideaBoard?.evidence)
@@ -93,12 +96,21 @@ export async function startIdeaMedia(
       )
     );
   if (!row) throw new PublicError('Couldn’t find that idea.');
-  if (row.idea.format !== quotedFormat)
+  if (
+    platform &&
+    (site.ideaBoard.version !== 2 ||
+      !site.ideaBoard.platforms.includes(platform))
+  )
+    throw new PublicError('Choose a platform in this campaign.');
+  const format = platform
+    ? platformMediaFormat(row.idea, platform)
+    : row.idea.format;
+  if (format !== quotedFormat)
     throw new PublicError(
       'This idea’s format changed. Refresh the card and check the new credit cost.'
     );
   const { kit } = site.ideaBoard;
-  const { kind } = formats[row.idea.format];
+  const { kind } = formats[format];
   const cost = campaignIdeaCosts[kind];
   const { poolId, plan, seats } = await designPlanFor(user);
   const limit = pricingPlans[plan].credits * seats - cost;
@@ -110,7 +122,12 @@ export async function startIdeaMedia(
   const month = new Date().toISOString().slice(0, 7);
   const runId = crypto.randomUUID();
   const prompt = styledPrompt(row.idea.basePrompt, kit);
-  const artwork = { format: row.idea.format, kit, slides: row.idea.slides };
+  const artwork = {
+    format,
+    kit,
+    slides: format === row.idea.format ? row.idea.slides : undefined,
+    cleanImage: Boolean(platform) && kind === 'image',
+  };
   await reconcileIdeaMedia(user);
   let started = false;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -123,7 +140,7 @@ export async function startIdeaMedia(
         with eligible as (
           select 1 from ${campaignIdeas} where ${campaignIdeas.id} = ${ideaId} and ${campaignIdeas.campaignId} = ${id}
             and not ${campaignIdeas.dismissed} and ${campaignIdeas.idea} = ${JSON.stringify(row.idea)}::jsonb
-            and (select count(*) from ${media} where ${media.ideaId} = ${ideaId}) < ${campaignMediaAttempts}
+            and (select count(*) from ${media} where ${media.ideaId} = ${ideaId} and (${!platform} or ${media.kind} = ${kind})) < ${campaignMediaAttempts}
             and not exists (select 1 from ${media} where ${media.ideaId} = ${ideaId} and ${active})
           for update
         ), free_slot as (
@@ -181,7 +198,7 @@ export async function startIdeaMedia(
     throw new PublicError(
       'Another generation just started. Try again in a moment.'
     );
-  waitUntil(submitIdeaMedia(user, runId, row.idea.format, prompt));
+  waitUntil(submitIdeaMedia(user, runId, format, prompt));
 }
 
 async function submitIdeaMedia(

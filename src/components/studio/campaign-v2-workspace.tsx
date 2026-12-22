@@ -6,6 +6,13 @@ import { cn } from 'cn';
 import { PendingIcon } from '@/components/page-pending';
 import { Reveal } from '@/components/reveal';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
@@ -13,7 +20,11 @@ import {
   campaignIdeaCosts,
   formats,
   making,
+  originalDraft,
+  platformMediaFormat,
+  platformOrder,
   platforms,
+  type Platform,
 } from '@/lib/campaign-ideas';
 import {
   generateIdeaMedia,
@@ -26,11 +37,13 @@ import { designAccessQuery } from '@/lib/design-plans.functions';
 import { errorMessage } from '@/lib/public-error';
 import { BusinessSentence, CampaignBusiness } from './campaign-business';
 import { CampaignMediaWatcher } from './campaign-idea-card';
+import { CampaignOneIdea } from './campaign-one-idea';
+import { CampaignPlatformLogo } from './campaign-platform-logo';
 import {
-  CampaignIdeaVisual,
-  CampaignOneIdea,
+  readyPlatformMedia,
   type CampaignIdeaRow,
-} from './campaign-one-idea';
+} from '@/lib/campaign-platform-media';
+import { CampaignPlatformPreview } from './campaign-platform-preview';
 import {
   ConversationComposer,
   ConversationDisclaimer,
@@ -50,12 +63,16 @@ export function CampaignV2Workspace({
   title,
   view,
   focused,
+  platform,
+  filter,
 }: {
   id: string;
   viewerId: string;
   title: string;
   view?: 'business';
   focused?: string;
+  platform?: Platform;
+  filter?: Platform;
 }) {
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -65,6 +82,8 @@ export function CampaignV2Workspace({
   const [draft, setDraft] = useState('');
   const chatId = useId();
   const [pastChats, setPastChats] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [added, setAdded] = useState<Platform[]>([]);
   useEffect(() => {
     const toggle = (event: KeyboardEvent) => {
       if (
@@ -111,13 +130,20 @@ export function CampaignV2Workspace({
     },
   });
   const batch = useMutation({
-    mutationFn: async (rows: CampaignIdeaRow[]) => {
+    mutationFn: async (
+      rows: { row: CampaignIdeaRow; platform: Platform }[]
+    ) => {
       const started: string[] = [];
       const errors: string[] = [];
-      for (const row of rows) {
+      for (const { row, platform } of rows) {
         try {
           await generateIdeaMedia({
-            data: { id, ideaId: row.id, format: row.idea.format },
+            data: {
+              id,
+              ideaId: row.id,
+              format: platformMediaFormat(row.idea, platform),
+              platform,
+            },
           });
           started.push(row.id);
         } catch (error) {
@@ -152,11 +178,24 @@ export function CampaignV2Workspace({
   const detail = ideasView
     ? data?.ideas.find((row) => row.id === focused)
     : undefined;
+  const choices = platformOrder.filter((item) =>
+    board?.platforms.includes(item)
+  );
+  const currentFilter = filter && choices.includes(filter) ? filter : undefined;
+  const selected =
+    platform && choices.includes(platform)
+      ? platform
+      : (currentFilter ?? detail?.idea.platform);
   const studying =
     data &&
     (!board?.profile || (data.ideas.length === 0 && board.step !== 'ready'));
   async function show(
-    next: { view?: 'business'; idea?: string },
+    next: {
+      view?: 'business';
+      idea?: string;
+      platform?: Platform;
+      filter?: Platform;
+    },
     focus?: string
   ) {
     await navigate({
@@ -182,6 +221,38 @@ export function CampaignV2Workspace({
         : { action: 'more', platform: null, request }
     );
   }
+  if (data && detail && selected && !studying)
+    return (
+      <>
+        {active
+          .filter(({ jobId }) => jobId)
+          .map((run) => (
+            <CampaignMediaWatcher key={run.id} run={run} refresh={refresh} />
+          ))}
+        <CampaignOneIdea
+          key={detail.id}
+          campaign={id}
+          viewerId={viewerId}
+          row={detail}
+          brand={data.board.kit.name || data.board.profile?.name || title}
+          history={data.media.filter(({ ideaId }) => ideaId === detail.id)}
+          choices={choices}
+          platform={selected}
+          select={(next) =>
+            void show({
+              idea: detail.id,
+              filter: currentFilter,
+              platform: next,
+            })
+          }
+          busy={busy || batch.isPending}
+          refresh={refresh}
+          close={() =>
+            void show({ filter: currentFilter }, `idea-${detail.id}`)
+          }
+        />
+      </>
+    );
   return (
     <main
       className={cn(
@@ -236,9 +307,7 @@ export function CampaignV2Workspace({
               size="sm"
               variant={ideasView ? 'outline' : 'ghost'}
               aria-pressed={ideasView}
-              onClick={() =>
-                void show({}, detail ? `idea-${detail.id}` : undefined)
-              }
+              onClick={() => void show({ filter: currentFilter })}
             >
               Posts
             </Button>
@@ -246,7 +315,9 @@ export function CampaignV2Workspace({
               size="sm"
               variant={!ideasView ? 'outline' : 'ghost'}
               aria-pressed={!ideasView}
-              onClick={() => void show({ view: 'business' })}
+              onClick={() =>
+                void show({ view: 'business', filter: currentFilter })
+              }
             >
               Business
             </Button>
@@ -255,6 +326,18 @@ export function CampaignV2Workspace({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!studying && (
             <>
+              {board?.profile && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setAdded([]);
+                    setMoreOpen(true);
+                  }}
+                >
+                  More ideas
+                </Button>
+              )}
               <ConversationToggle
                 className={cn(
                   'lg:hidden',
@@ -441,103 +524,210 @@ export function CampaignV2Workspace({
                   }
                   refresh={refresh}
                 />
-              ) : detail ? (
-                <CampaignOneIdea
-                  key={detail.id}
-                  campaign={id}
-                  row={detail}
-                  kit={data.board.kit}
-                  history={data.media.filter(
-                    ({ ideaId }) => ideaId === detail.id
-                  )}
-                  busy={busy || batch.isPending}
-                  refresh={refresh}
-                  close={() => void show({}, `idea-${detail.id}`)}
-                />
               ) : (
                 <section
                   id="campaign-posts"
                   tabIndex={-1}
                   aria-label="Campaign posts"
-                  className="mx-auto grid w-full max-w-[84rem] grid-cols-1 items-start gap-x-4 gap-y-7 p-4 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
+                  className="mx-auto w-full max-w-[55rem] px-1 py-3 sm:px-3"
                 >
-                  {data.ideas.length === 0 && (
-                    <p className="col-span-full text-sm text-muted-foreground">
-                      No posts yet. Ask in chat for more ideas.
-                    </p>
-                  )}
-                  {data.ideas.map((row) => {
-                    const runs = data.media.filter(
-                      ({ ideaId }) => ideaId === row.id
-                    );
-                    const pending = runs.some(making);
-                    const result = runs.findLast(
-                      ({ status, url }) => status === 'done' && url
-                    );
-                    const format = formats[row.idea.format];
-                    const cost = campaignIdeaCosts[format.kind];
-                    const atCapacity =
-                      active.filter((run) => run.kind === format.kind).length >=
-                      (format.kind === 'image' ? 3 : 1);
-                    return (
-                      <article className="min-w-0" key={row.id}>
-                        <div className="relative aspect-square overflow-hidden rounded-xl bg-card">
+                  <h1 className="sr-only">Campaign posts</h1>
+                  <div
+                    aria-label="Filter posts by platform"
+                    className="mb-4 flex items-center gap-2 overflow-x-auto px-1 py-1 sm:justify-center"
+                  >
+                    <Button
+                      size="xl"
+                      variant={currentFilter ? 'ghost' : 'secondary'}
+                      aria-pressed={!currentFilter}
+                      onClick={() => void show({})}
+                    >
+                      All
+                    </Button>
+                    {choices.map((choice) => (
+                      <Button
+                        key={choice}
+                        size={currentFilter === choice ? 'xl' : 'icon-xl'}
+                        variant={
+                          currentFilter === choice ? 'secondary' : 'ghost'
+                        }
+                        aria-label={platforms[choice]}
+                        aria-pressed={currentFilter === choice}
+                        onClick={() => void show({ filter: choice })}
+                      >
+                        <CampaignPlatformLogo
+                          platform={choice}
+                          decorative
+                          className={cn(
+                            'size-7',
+                            currentFilter &&
+                              currentFilter !== choice &&
+                              'opacity-40'
+                          )}
+                        />
+                        {currentFilter === choice && platforms[choice]}
+                      </Button>
+                    ))}
+                  </div>
+                  <div
+                    className={cn(
+                      'grid min-w-0 grid-cols-1 items-start gap-x-5 gap-y-6 sm:grid-cols-2',
+                      (!currentFilter ||
+                        currentFilter === 'instagram' ||
+                        currentFilter === 'tiktok') &&
+                        'lg:grid-cols-3'
+                    )}
+                  >
+                    {data.ideas.length === 0 && (
+                      <p className="col-span-full text-sm text-muted-foreground">
+                        No posts yet. Ask in chat for more ideas.
+                      </p>
+                    )}
+                    {data.ideas.map((row) => {
+                      const target = currentFilter ?? row.idea.platform;
+                      const runs = data.media.filter(
+                        ({ ideaId }) => ideaId === row.id
+                      );
+                      const pending = runs.some(making);
+                      const result = readyPlatformMedia(runs, target).at(-1);
+                      const format =
+                        formats[platformMediaFormat(row.idea, target)];
+                      const cost = campaignIdeaCosts[format.kind];
+                      const atCapacity =
+                        active.filter((run) => run.kind === format.kind)
+                          .length >= (format.kind === 'image' ? 3 : 1);
+                      return (
+                        <article className="min-w-0" key={row.id}>
                           <button
                             type="button"
                             id={`idea-${row.id}`}
-                            className="block size-full overflow-hidden rounded-xl text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                            className="block w-full overflow-hidden rounded-xl text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                             aria-label={`Open post: ${row.idea.hook}`}
                             onClick={() =>
                               void show(
-                                { idea: row.id },
+                                {
+                                  idea: row.id,
+                                  filter: currentFilter,
+                                  platform: target,
+                                },
                                 'campaign-detail-back'
                               )
                             }
                           >
-                            {result || pending ? (
-                              <CampaignIdeaVisual
-                                row={row}
-                                kit={data.board.kit}
-                                result={pending ? undefined : result}
-                                pending={pending}
-                              />
-                            ) : (
-                              <span className="grid size-full place-items-center bg-muted p-5 text-center font-heading text-2xl wrap-anywhere">
-                                {row.idea.hook}
-                              </span>
-                            )}
+                            <CampaignPlatformPreview
+                              platform={target}
+                              result={result}
+                              draft={
+                                row.platformDrafts[target] ??
+                                originalDraft(row.idea, target)
+                              }
+                              title={row.idea.hook}
+                              brand={data.board.kit.name || title}
+                              pending={pending}
+                              videoIdea={format.kind === 'video'}
+                            />
                           </button>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-                          <span>{platforms[row.idea.platform]}</span>
-                          <span className="font-medium text-foreground">
-                            {pending ? 'Making' : result ? 'Ready' : 'Idea'}
-                          </span>
-                        </div>
-                        {!pending && !result && runs.length < 3 && (
-                          <Button
-                            className="mt-2"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy || atCapacity || batch.isPending}
-                            loading={
-                              batch.isPending &&
-                              batch.variables?.[0]?.id === row.id
-                            }
-                            onClick={() => batch.mutate([row])}
-                          >
-                            Make it, {cost} {cost === 1 ? 'credit' : 'credits'}
-                          </Button>
-                        )}
-                      </article>
-                    );
-                  })}
+                          <div className="mt-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                            <CampaignPlatformLogo
+                              platform={target}
+                              className="size-5"
+                            />
+                            <span className="font-medium text-foreground">
+                              {pending ? 'Making' : result ? 'Ready' : 'Idea'}
+                            </span>
+                          </div>
+                          {!pending &&
+                            !result &&
+                            runs.filter((run) => run.kind === format.kind)
+                              .length < 3 && (
+                              <Button
+                                className="mt-2"
+                                variant="outline"
+                                size="sm"
+                                disabled={busy || atCapacity || batch.isPending}
+                                loading={
+                                  batch.isPending &&
+                                  batch.variables?.[0]?.row.id === row.id
+                                }
+                                onClick={() =>
+                                  batch.mutate([{ row, platform: target }])
+                                }
+                              >
+                                Make it, {cost}{' '}
+                                {cost === 1 ? 'credit' : 'credits'}
+                              </Button>
+                            )}
+                        </article>
+                      );
+                    })}
+                  </div>
                 </section>
               )}
             </div>
           </div>
         </div>
       )}
+      <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>More ideas</DialogTitle>
+            <DialogDescription>
+              Write more posts from this campaign’s Business details. You can
+              also add another platform.
+            </DialogDescription>
+          </DialogHeader>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            aria-label="Add platforms"
+          >
+            {platformOrder
+              .filter((choice) => !choices.includes(choice))
+              .map((choice) => (
+                <Button
+                  key={choice}
+                  size="xl"
+                  variant={added.includes(choice) ? 'secondary' : 'outline'}
+                  aria-pressed={added.includes(choice)}
+                  onClick={() =>
+                    setAdded((old) =>
+                      old.includes(choice)
+                        ? old.filter((item) => item !== choice)
+                        : [...old, choice]
+                    )
+                  }
+                >
+                  <CampaignPlatformLogo
+                    platform={choice}
+                    decorative
+                    className={cn({ 'opacity-40': !added.includes(choice) })}
+                  />{' '}
+                  {platforms[choice]}
+                </Button>
+              ))}
+          </div>
+          {action.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {errorMessage(action.error)}
+            </p>
+          )}
+          <Button
+            loading={action.isPending}
+            disabled={busy}
+            onClick={() =>
+              action.mutate(
+                {
+                  action: 'more',
+                  platform: added[0] ?? currentFilter ?? null,
+                  addPlatforms: added.length ? added : undefined,
+                },
+                { onSuccess: () => setMoreOpen(false) }
+              )
+            }
+          >
+            Write more ideas
+          </Button>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

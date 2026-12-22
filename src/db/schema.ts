@@ -179,6 +179,17 @@ export const campaignIdeas = pgTable(
       .notNull()
       .references(() => websiteCampaigns.id, { onDelete: 'cascade' }),
     idea: jsonb().$type<import('@/lib/campaign-ideas').PostIdea>().notNull(),
+    platformDrafts: jsonb()
+      .$type<
+        Partial<
+          Record<
+            import('@/lib/campaign-ideas').Platform,
+            import('@/lib/campaign-ideas').PlatformDraft
+          >
+        >
+      >()
+      .notNull()
+      .default({}),
     dismissed: boolean().notNull().default(false),
     dismissedAt: timestamp({ withTimezone: true }),
     position: integer().notNull(),
@@ -224,6 +235,7 @@ export const campaignIdeaMedia = pgTable(
       format: import('@/lib/campaign-ideas').IdeaFormat;
       kit: import('@/lib/campaign-ideas').IdeaKit;
       slides?: string[];
+      cleanImage?: boolean;
     }>(),
     jobId: text(),
     url: text(),

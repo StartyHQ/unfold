@@ -1,5 +1,10 @@
 // This app's own events; AGENTS.md ("Analytics") shows how to add one.
 export const appEvents = {
+  campaign_platform_draft_written: {
+    from: 'server',
+    about: 'A platform-specific campaign draft was written and saved',
+    props: {} as { platform: string },
+  },
   campaign_site_read: {
     from: 'server',
     about: 'A campaign scanned public business pages',

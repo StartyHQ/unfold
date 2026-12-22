@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUp, Camera, Megaphone, Music2 } from 'lucide-react';
+import { ArrowUp, Megaphone } from 'lucide-react';
 import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -22,6 +22,7 @@ import { campaignsQuery } from '@/lib/campaigns.functions';
 import { campaignsProduct } from '@/lib/products';
 import { PublicError, errorMessage } from '@/lib/public-error';
 import { CampaignSketch } from './campaign-sketch';
+import { CampaignPlatformLogo } from './campaign-platform-logo';
 
 export function CampaignsPage({
   viewerId,
@@ -153,19 +154,13 @@ export function CampaignsPage({
                         )
                       }
                     >
-                      {platform === 'instagram' ? (
-                        <Camera aria-hidden />
-                      ) : platform === 'tiktok' ? (
-                        <Music2 aria-hidden />
-                      ) : (
-                        <span aria-hidden>
-                          {platform === 'linkedin'
-                            ? 'in'
-                            : platform === 'facebook'
-                              ? 'f'
-                              : 'X'}
-                        </span>
-                      )}
+                      <CampaignPlatformLogo
+                        platform={platform}
+                        decorative
+                        className={cn({
+                          'opacity-40': !selected.includes(platform),
+                        })}
+                      />
                     </Button>
                   ))}
                 </div>

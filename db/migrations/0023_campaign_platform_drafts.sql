@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_ideas" ADD COLUMN "platform_drafts" jsonb DEFAULT '{}'::jsonb NOT NULL;
