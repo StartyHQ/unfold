@@ -1,3 +1,5 @@
+/* Hallmark — Unfold Campaigns: supplied five-screen reference, existing Ink + Lime, producer workbench. */
+/* Critique: true-shape cards wrap at phone width; detail and chat stack without covering actions. */
 @import 'tailwindcss' source('.');
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -60,6 +62,14 @@
  * what it styles (AGENTS.md, "Design system").
  */
 @theme inline {
+  --color-campaign-ink: var(--campaign-ink); /* Fixed campaign ink */
+  --color-campaign-on-ink: var(
+    --campaign-on-ink
+  ); /* Text on the campaign action bar */
+  --color-campaign-lime: var(--campaign-lime); /* Campaign actions */
+  --color-campaign-highlight: var(
+    --campaign-highlight
+  ); /* Campaign sentence highlights */
   --font-heading: var(--font-sans);
   --font-display: var(--font-heading);
   --font-unfold-heading: var(
@@ -153,6 +163,16 @@
 :root {
   /* Let the CSS minifier see both schemes, not just the pre-paint script. */
   color-scheme: light;
+  --campaign-workbench: light-dark(
+    #f5f6f3,
+    #151715
+  ); /* Canvas behind the campaign sketches */
+  --campaign-ink: #15171c; /* Ink for the selection bar and text on lime */
+  --campaign-on-ink: #f7f8f4; /* Text on the selection bar */
+  --campaign-lime: var(--unfold-lime); /* Get ideas and make selected posts */
+  --campaign-highlight: #e4f39e; /* Business phrases and campaign action hover */
+  --campaign-sketch-paper: #f3efe3; /* Artwork fallback when no site palette is found */
+  --campaign-sketch-black: #000; /* Contrast ink for light artwork */
 
   --unfold-action-light: #14161a; /* Ink buttons and the light logo mark */
   --unfold-sample-paper: #fff; /* Neutral paper and light specimen text in Themes cards */
@@ -4679,5 +4699,117 @@
     .ul-home .sl-billing::before {
       transition: none;
     }
+  }
+}
+
+@layer base {
+  .campaign-workbench {
+    background: var(--campaign-workbench);
+  }
+
+  .campaign-business-phrase {
+    display: inline;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .campaign-brand-swatch {
+    background: var(--campaign-brand-color, var(--muted));
+  }
+
+  .campaign-brand-type {
+    font-family: var(--campaign-brand-font, var(--font-heading));
+  }
+
+  .campaign-sketch {
+    container-type: size;
+    background: var(--sketch-bg);
+    color: var(--sketch-ink);
+    font-family: var(--sketch-font);
+  }
+
+  .campaign-sketch-copy {
+    position: relative;
+    z-index: 1;
+    gap: clamp(4px, 2.3cqw, 16px);
+    padding: clamp(8px, 7cqh, 40px) clamp(8px, 6cqw, 32px);
+  }
+
+  .campaign-sketch-head {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow-wrap: anywhere;
+    font-size: clamp(11px, min(12cqw, 13cqh), 3.25rem);
+    line-height: 1;
+    font-weight: 760;
+    letter-spacing: -0.04em;
+  }
+
+  .campaign-sketch-rule {
+    display: block;
+    flex: none;
+    width: 20%;
+    height: clamp(2px, 2cqh, 8px);
+    background: var(--sketch-accent);
+  }
+
+  .campaign-sketch-lines,
+  .campaign-sketch-scene {
+    display: grid;
+    gap: 0.3em;
+    overflow: hidden;
+    font-size: clamp(8px, min(5.2cqw, 6.2cqh), 1.4rem);
+    line-height: 1.12;
+    font-weight: 590;
+  }
+
+  .campaign-sketch-lines li {
+    border-block-start: 1px solid currentColor;
+    padding-block-start: 0.24em;
+  }
+
+  .campaign-sketch-lines li span {
+    margin-inline-end: 0.35em;
+  }
+
+  .campaign-sketch-signature {
+    flex: none;
+    max-width: 100%;
+    font-size: clamp(7px, min(4.5cqw, 5cqh), 0.95rem);
+    font-weight: 700;
+  }
+
+  .campaign-sketch-signature img {
+    width: auto;
+    max-width: min(16cqw, 54px);
+    height: clamp(9px, 7cqh, 24px);
+    object-fit: contain;
+  }
+
+  .campaign-sketch-photo {
+    flex: none;
+    width: 100%;
+    height: 48%;
+    object-fit: cover;
+  }
+
+  .campaign-sketch[data-layout='split'] {
+    flex-direction: row;
+  }
+
+  .campaign-sketch[data-layout='split'] .campaign-sketch-photo {
+    width: 43%;
+    height: 100%;
+  }
+
+  .campaign-sketch[data-layout='quote'] .campaign-sketch-copy {
+    border-inline-start: clamp(4px, 4cqw, 18px) solid var(--sketch-accent);
+  }
+
+  .campaign-sketch[data-layout='question'] .campaign-sketch-head {
+    border-block-end: 2px solid currentColor;
+    padding-block-end: 0.2em;
   }
 }

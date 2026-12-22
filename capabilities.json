@@ -2,6 +2,24 @@
   "conversational_agent@14": {
     "uses": [
       {
+        "where": "src/lib/campaign-profile.server.ts#studyBusiness",
+        "for": "build a private sourced business profile before writing campaign sketches",
+        "call": "agent",
+        "session": "campaign_profile"
+      },
+      {
+        "where": "src/lib/campaign-v2-writer.server.ts#write",
+        "for": "draft distinct social sketches grouped around verified customer themes",
+        "call": "agent",
+        "session": "campaign_v2_ideas"
+      },
+      {
+        "where": "src/lib/campaign-v2-writer.server.ts#swapTest",
+        "for": "reject generic, duplicate or unsupported campaign sketches before saving",
+        "call": "agent",
+        "session": "campaign_swap_test"
+      },
+      {
         "where": "src/lib/campaign-evidence.server.ts#verifyEvidence",
         "for": "find verbatim business names, descriptions and offerings in public website text already read by Unfold",
         "call": "agent",

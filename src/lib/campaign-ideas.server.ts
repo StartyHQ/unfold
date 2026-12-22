@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   campaignIdeas,
+  campaignIdeaMedia,
   campaignIdeaUsage,
   websiteCampaigns,
 } from '@/db/schema';
@@ -16,7 +17,7 @@ import {
 import {
   blankIdeaKit,
   formats,
-  platformFormats,
+  legacyPlatformFormats as platformFormats,
   styledPrompt,
   type IdeaBoard,
   type IdeaFormat,
@@ -26,6 +27,12 @@ import {
   type ideaActionInput,
   type ideaStartInput,
 } from './campaign-ideas';
+import { studyBusiness } from './campaign-profile.server';
+import {
+  initialV2Slots,
+  writeV2Ideas,
+  type IdeaSlot,
+} from './campaign-v2-writer.server';
 import { reserveScan } from './campaigns.server';
 import { askConnectedAgent, finishUpload } from './capabilities.server';
 import { db } from './db.server';
@@ -35,7 +42,7 @@ export const ownerCampaign = (user: string, id: string) =>
   and(eq(websiteCampaigns.userId, user), eq(websiteCampaigns.id, id));
 const missing = () => new PublicError('Couldn’t find that campaign.');
 const busy = (board: IdeaBoard) =>
-  ['reading', 'searching', 'writing'].includes(board.step);
+  ['reading', 'searching', 'profiling', 'writing'].includes(board.step);
 const stale = (row: { updatedAt: Date }) =>
   Date.now() - +row.updatedAt > 180_000;
 
@@ -415,17 +422,205 @@ async function writeAndSave(
   }
 }
 
+async function writeV2Board(
+  user: string,
+  id: string,
+  initial: IdeaBoard,
+  action?: z.infer<typeof ideaActionInput>,
+  beforeCorrection?: IdeaBoard
+) {
+  let board = initial;
+  try {
+    if (!board.profile) {
+      const profile = await studyBusiness(user, board).catch(() =>
+        studyBusiness(user, board)
+      );
+      board = {
+        ...board,
+        profile,
+        step: 'writing',
+        kit: { ...board.kit, name: board.kit.name || profile.name },
+      };
+      await saveBoard(user, id, board);
+    }
+    const old = await ideasFor(id);
+    const protectedPosts = await db()
+      .select({ id: campaignIdeaMedia.ideaId })
+      .from(campaignIdeaMedia)
+      .innerJoin(campaignIdeas, eq(campaignIdeaMedia.ideaId, campaignIdeas.id))
+      .where(
+        and(
+          eq(campaignIdeas.campaignId, id),
+          sql`${campaignIdeaMedia.status} in ('starting','running','done')`
+        )
+      );
+    const keep = new Set(protectedPosts.map(({ id }) => id));
+    const active = old.filter((item) => !item.dismissed);
+    const target =
+      action?.action === 'revise'
+        ? active.find((item) => item.position === action.position)
+        : undefined;
+    if (action?.action === 'revise' && !target) throw missing();
+    const replace = target
+      ? [target]
+      : action?.action === 'profile' || action?.action === 'retry'
+        ? active.filter((item) => !keep.has(item.id))
+        : [];
+    if (replace.some(({ id }) => keep.has(id)))
+      throw new PublicError(
+        'This post already has finished or running media. Ask for a new idea instead.'
+      );
+    const request = action && 'request' in action ? action.request : undefined;
+    const replacedIds = new Set(replace.map(({ id }) => id));
+    const retainedVideos = active.filter(
+      (row) =>
+        !replacedIds.has(row.id) && formats[row.idea.format].kind === 'video'
+    ).length;
+    const slots: IdeaSlot[] = replace.length
+      ? replace.map(({ idea }) => ({
+          platform: idea.platform,
+          theme: idea.theme ?? 0,
+          imageOnly: !target && formats[idea.format].kind === 'image',
+        }))
+      : action?.action === 'profile' ||
+          (active.length && action?.action === 'retry')
+        ? []
+        : action?.action === 'more'
+          ? ([0, 1, 2] as const).map((theme) => ({
+              theme,
+              platform:
+                action.platform ??
+                board.platforms[
+                  (active.length + theme) % board.platforms.length
+                ]!,
+            }))
+          : initialV2Slots(board.platforms);
+    if (slots.length) await reserveIdeas(user, slots.length);
+    // A profile change can reuse a sourced angle, but must not duplicate a
+    // retained post. A single-idea revision still checks against its old copy.
+    const ideas = slots.length
+      ? await writeV2Ideas(
+          user,
+          board,
+          slots,
+          old
+            .filter(({ id }) => target || !replacedIds.has(id))
+            .map(({ idea }) => idea),
+          retainedVideos,
+          request
+        )
+      : [];
+    const offset = old.at(-1)?.position ?? 0;
+    const next: IdeaBoard = {
+      ...board,
+      step: 'ready',
+      note: undefined,
+      request: undefined,
+      messages: [
+        ...(board.messages ?? []),
+        ...(action?.action === 'profile' || action?.action === 'more' || target
+          ? [
+              {
+                request:
+                  request ||
+                  (action?.action === 'profile'
+                    ? 'Corrected business profile'
+                    : 'More ideas'),
+                reply:
+                  action?.action === 'profile'
+                    ? `Rewrote ${ideas.length} unmade ideas. Finished and running posts stayed as they were.`
+                    : target
+                      ? 'Revised the sketch.'
+                      : `Added ${ideas.length} new sketches.`,
+              },
+            ]
+          : []),
+      ].slice(-18),
+    };
+    const d = db();
+    const finish = d
+      .update(websiteCampaigns)
+      .set({ ideaBoard: next, updatedAt: sql`now()` })
+      .where(ownerCampaign(user, id));
+    if (replace.length) {
+      await d.batch([
+        finish,
+        ...replace.map((item, i) =>
+          d
+            .update(campaignIdeas)
+            .set({ idea: ideas[i]! })
+            .where(
+              and(
+                eq(campaignIdeas.id, item.id),
+                eq(campaignIdeas.campaignId, id)
+              )
+            )
+        ),
+      ]);
+    } else if (ideas.length) {
+      await d.batch([
+        finish,
+        d.insert(campaignIdeas).values(
+          ideas.map((idea, i) => ({
+            campaignId: id,
+            idea,
+            position: offset + i + 1,
+          }))
+        ),
+      ]);
+    } else {
+      await finish;
+    }
+    if (ideas.length)
+      await trackServer(user, 'campaign_ideas_written', {
+        count: ideas.length,
+        revision: Boolean(replace.length),
+      });
+  } catch (error) {
+    const hasSketches = Boolean(
+      (await ideasFor(id)).some((item) => !item.dismissed)
+    );
+    await saveBoard(user, id, {
+      ...(beforeCorrection ?? board),
+      step: hasSketches ? 'ready' : 'failed',
+      request: undefined,
+      note: errorMessage(error),
+    });
+  }
+}
+
 function scanAndWrite(user: string, id: string, url: URL, board: IdeaBoard) {
   waitUntil(
     (async () => {
       try {
-        const result = await collectCampaignEvidence(user, url, async () => {
-          await saveBoard(user, id, { ...board, step: 'searching' });
-        });
-        const next = {
+        let reading = {
           ...board,
+          studyPages: [] as NonNullable<IdeaBoard['studyPages']>,
+        };
+        const result = await collectCampaignEvidence(
+          user,
+          url,
+          async () => {
+            reading = { ...reading, step: 'searching' };
+            await saveBoard(user, id, reading);
+          },
+          board.version === 2
+            ? async (page) => {
+                reading = {
+                  ...reading,
+                  studyPages: [...reading.studyPages, page].slice(0, 6),
+                };
+                await saveBoard(user, id, reading);
+              }
+            : undefined
+        );
+        const next: IdeaBoard = {
+          ...reading,
           pages: result.pages,
           kit: result.kit ?? board.kit,
+          studyPages: result.studyPages ?? reading.studyPages,
+          studyFacts: result.facts,
+          studyPhotos: result.photos,
         };
         await trackServer(user, 'campaign_site_read', {
           pages: result.pages,
@@ -442,11 +637,12 @@ function scanAndWrite(user: string, id: string, url: URL, board: IdeaBoard) {
         }
         const writing: IdeaBoard = {
           ...next,
-          step: 'writing',
+          step: board.version === 2 ? 'profiling' : 'writing',
           evidence: result.evidence,
         };
         await saveBoard(user, id, writing);
-        await writeAndSave(user, id, writing, initialSlots(writing));
+        if (board.version === 2) await writeV2Board(user, id, writing);
+        else await writeAndSave(user, id, writing, initialSlots(writing));
       } catch (error) {
         await saveBoard(user, id, {
           ...board,
@@ -472,6 +668,7 @@ export async function createIdeaCampaign(
   await reserveScan(user);
   const id = crypto.randomUUID();
   const board: IdeaBoard = {
+    version: 2,
     platforms: input.platforms,
     kit: blankIdeaKit,
     step: 'reading',
@@ -525,6 +722,64 @@ export async function actOnCampaignIdeas(
       'Unfold needs verified business details before it can write ideas.'
     );
   const request = 'request' in action ? action.request : undefined;
+  if (board.version === 2) {
+    if (
+      action.action === 'more' &&
+      action.platform &&
+      !board.platforms.includes(action.platform)
+    )
+      throw missing();
+    if (
+      !board.profile &&
+      (action.action === 'profile' ||
+        action.action === 'revise' ||
+        action.action === 'more')
+    )
+      throw missing();
+    if (action.action === 'revise' && !target) throw missing();
+    const alternative =
+      action.action === 'profile'
+        ? board.profile?.alternatives[action.part][action.option]
+        : undefined;
+    if (action.action === 'profile' && !alternative) throw missing();
+    const next: IdeaBoard = {
+      ...board,
+      evidence,
+      clarification: undefined,
+      step: board.profile ? 'writing' : 'profiling',
+      note: undefined,
+      request,
+    };
+    const updated =
+      action.action === 'profile' && alternative && board.profile
+        ? {
+            ...next,
+            profile: {
+              ...board.profile,
+              [action.part]: alternative,
+              alternatives: {
+                ...board.profile.alternatives,
+                [action.part]: board.profile.alternatives[action.part].map(
+                  (item, i) =>
+                    i === action.option ? board.profile![action.part] : item
+                ),
+              },
+            },
+          }
+        : next;
+    await claim(user, id, board, updated);
+    waitUntil(
+      writeV2Board(
+        user,
+        id,
+        updated,
+        action,
+        action.action === 'profile' ? board : undefined
+      )
+    );
+    return;
+  }
+  if (action.action === 'profile') throw missing();
   const video = Boolean(
     request &&
     /\b(?:more videos?|video ideas?|into (?:a )?(?:reel|video))\b/i.test(
@@ -588,7 +843,8 @@ export async function saveIdeaKit(user: string, id: string, kit: IdeaKit) {
         throw new PublicError('Choose a PNG, JPEG, or WebP logo.');
       kit = { ...kit, logoUrl: uploaded.url };
     }
-  }
+  } else if (!board.kit.logo && board.kit.logoUrl)
+    kit = { ...kit, logoUrl: board.kit.logoUrl };
   // Build derived prompts when reading or generating. Saved media versions keep their own art direction.
   await claim(user, id, board, { ...board, kit });
 }

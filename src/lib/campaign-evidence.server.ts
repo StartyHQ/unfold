@@ -7,8 +7,10 @@ import {
 } from './brand-extract.server';
 import { brandNetwork, sameSite, scanUrl } from './brand-network.server';
 import type {
+  BusinessPhoto,
   CampaignEvidence,
   IdeaKit,
+  StudyPage,
   VerifiedBrand,
 } from './campaign-ideas';
 import { askConnectedAgent, runCapability } from './capabilities.server';
@@ -183,13 +185,17 @@ async function searchLeads(user: string, domain: string, title: string) {
 export async function collectCampaignEvidence(
   user: string,
   root: URL,
-  onSearch: () => Promise<void>
+  onSearch: () => Promise<void>,
+  onPage?: (page: StudyPage) => Promise<void>
 ): Promise<{
   evidence?: VerifiedBrand;
   clarification?: VerifiedBrand;
   kit?: IdeaKit;
   pages: number;
   note?: string;
+  facts?: CampaignEvidence[];
+  photos?: BusinessPhoto[];
+  studyPages?: StudyPage[];
 }> {
   const network = brandNetwork(root, AbortSignal.timeout(20_000));
   let problem = '';
@@ -198,6 +204,95 @@ export async function collectCampaignEvidence(
     return null;
   });
   const pages: Page[] = first ? [first] : [];
+  const summary = (page: Page): StudyPage => ({
+    url: page.url.href,
+    title:
+      (cleanEvidence(page.data.heading) ? page.data.heading : '') ||
+      (page.url.pathname === '/'
+        ? 'Home'
+        : page.url.pathname.split('/').filter(Boolean).at(-1) ||
+          page.url.hostname),
+  });
+  if (first) await onPage?.(summary(first));
+  async function study(evidence: VerifiedBrand) {
+    if (!onPage) return {};
+    const official = pages.filter((p) => !p.fromWeb).slice(0, 6);
+    const assets = brandNetwork(root, AbortSignal.timeout(7500));
+    async function raster(url: URL) {
+      const reply = await assets.read(url, 'asset').catch(() => null);
+      return reply &&
+        /^image\/(?:jpeg|png|webp|avif)(?:;|$)/i.test(
+          reply.headers.get('content-type') ?? ''
+        )
+        ? reply.url.href
+        : undefined;
+    }
+    const candidates = [
+      ...new Map(
+        official.flatMap((page) =>
+          page.data.photos.flatMap(({ url, alt }) =>
+            url && alt && cleanEvidence(alt)
+              ? [[url.href, { url, alt, page }] as const]
+              : []
+          )
+        )
+      ).values(),
+    ].slice(0, 10);
+    const [images, logoUrl] = await Promise.all([
+      Promise.all(
+        candidates.map(async ({ url, alt, page }, index) => {
+          const src = await raster(url);
+          return src
+            ? {
+                page,
+                photo: {
+                  url: src,
+                  shows: alt.slice(0, 120),
+                  quality: index === 0 ? ('hero' as const) : ('ok' as const),
+                },
+              }
+            : null;
+        })
+      ),
+      (async () => {
+        for (const { url } of official
+          .flatMap((page) => page.data.logos)
+          .slice(0, 2)) {
+          if (url) {
+            const logo = await raster(url);
+            if (logo) return logo;
+          }
+        }
+      })(),
+    ]);
+    const usable = images.filter((item) => item !== null);
+    return {
+      kit: { ...appearance(pages, evidence), logoUrl },
+      photos: usable.map(({ photo }) => photo).slice(0, 6),
+      studyPages: pages.slice(0, 6).map((page) => ({
+        ...summary(page),
+        photo: usable.find((item) => item.page === page)?.photo,
+      })),
+      facts: pages
+        .slice(0, 6)
+        .flatMap((page) =>
+          [...new Set([page.data.description, ...page.data.content])]
+            .filter(
+              (line) =>
+                line.length >= 18 &&
+                cleanEvidence(line) &&
+                !/https?:|@/.test(line)
+            )
+            .slice(0, 18)
+            .map((line): CampaignEvidence => ({
+              url: page.url.href,
+              excerpt: tidy(line).slice(0, 250),
+              fromWeb: page.fromWeb,
+            }))
+        )
+        .slice(0, 72),
+    };
+  }
   const full =
     first &&
     first.data.content.filter(cleanEvidence).join(' ').split(/\s+/).length >=
@@ -209,6 +304,7 @@ export async function collectCampaignEvidence(
         evidence,
         kit: appearance(pages, evidence),
         pages: pages.length,
+        ...(await study(evidence)),
       };
   }
 
@@ -261,6 +357,7 @@ export async function collectCampaignEvidence(
       )
     ).filter((value) => value !== null)
   );
+  for (const page of pages.slice(first ? 1 : 0)) await onPage?.(summary(page));
   const local = await verifyEvidence(user, pages);
   if (local) {
     // A short shell with good metadata is only a lead. Ask for confirmation
@@ -275,6 +372,7 @@ export async function collectCampaignEvidence(
         evidence: local,
         kit: appearance(pages, local),
         pages: pages.length,
+        ...(await study(local)),
       };
   }
 
@@ -304,12 +402,14 @@ export async function collectCampaignEvidence(
     })
   );
   pages.push(...verified.filter((value) => value !== null));
+  for (const page of verified) if (page) await onPage?.(summary(page));
   const web = verified.some(Boolean) ? await verifyEvidence(user, pages) : null;
   return {
     ...(web ? { evidence: web, kit: appearance(pages, web) } : {}),
     ...(!web && local
       ? { clarification: local, kit: appearance(pages, local) }
       : {}),
+    ...(web || local ? await study((web ?? local)!) : {}),
     pages: pages.length,
     note: [
       'Unfold couldn’t verify a business name, what it does, and a real product, service or feature from public sources.',

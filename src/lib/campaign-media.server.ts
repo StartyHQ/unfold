@@ -2,7 +2,13 @@ import { waitUntil } from 'cloudflare:workers';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
-import { campaignMedia, websiteCampaigns } from '@/db/schema';
+import {
+  campaignIdeaMedia,
+  campaignIdeas,
+  campaignMedia,
+  websiteCampaigns,
+} from '@/db/schema';
+import type { IdeaKit, PostIdea } from './campaign-ideas';
 import { trackServer } from '@/lib/analytics.server';
 import { extractBrandPage, webShell } from '@/lib/brand-extract.server';
 import { brandNetwork, sameSite, scanUrl } from '@/lib/brand-network.server';
@@ -166,6 +172,19 @@ export async function websiteCampaignLibrary(user: string) {
         chat: websiteCampaigns.id,
         website: websiteCampaigns.website,
         name: sql<string | null>`${websiteCampaigns.ideaBoard}->'kit'->>'name'`,
+        kit: sql<IdeaKit | null>`${websiteCampaigns.ideaBoard}->'kit'`,
+        cover: sql<
+          { idea: PostIdea; position: number; image: string | null }[]
+        >`
+          coalesce((select jsonb_agg(jsonb_build_object('idea', idea, 'position', position, 'image', image) order by position)
+            from (select post.idea, post.position,
+              (select media.url from ${campaignIdeaMedia} as media
+                where media.idea_id = post.id and media.user_id = ${user}
+                and media.status = 'done' and media.kind = 'image'
+                order by media.created_at desc limit 1) as image
+              from ${campaignIdeas} as post where post.campaign_id = website_campaigns.id
+              and not post.dismissed and post.idea->'sketch' is not null
+              order by post.position limit 3) as thumbnails), '[]'::jsonb)`,
         edited: websiteCampaigns.updatedAt,
       })
       .from(websiteCampaigns)

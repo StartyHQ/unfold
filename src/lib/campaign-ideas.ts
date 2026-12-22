@@ -45,12 +45,61 @@ export type VerifiedBrand = {
   description: CampaignEvidence;
   offerings: CampaignEvidence[];
 };
+export type Sourced = CampaignEvidence & { text: string };
+export const profileParts = ['what', 'who', 'why'] as const;
+export type ProfilePart = (typeof profileParts)[number];
+export type ThemeIndex = 0 | 1 | 2;
+export type BusinessPhoto = {
+  url: string;
+  shows: string;
+  quality: 'hero' | 'ok';
+};
+export type StudyPage = { url: string; title: string; photo?: BusinessPhoto };
+export type BusinessProfile = Record<ProfilePart, Sourced> & {
+  name: string;
+  alternatives: Record<ProfilePart, Sourced[]>;
+  themes: { title: string; care: Sourced; audience: string }[];
+  facts: Sourced[];
+  proof: Sourced[];
+  places: string[];
+  photos: BusinessPhoto[];
+  voice: string;
+};
+export const sketchLayouts = [
+  'photo',
+  'split',
+  'statement',
+  'list',
+  'steps',
+  'quote',
+  'question',
+] as const;
+export type Sketch = {
+  layout: (typeof sketchLayouts)[number];
+  photo?: BusinessPhoto;
+  background?: string;
+  ink?: string;
+  accent?: string;
+  lines: string[];
+};
 export type IdeaBoard = {
+  version?: 2;
+  profile?: BusinessProfile;
+  studyPages?: StudyPage[];
+  studyFacts?: CampaignEvidence[];
+  studyPhotos?: BusinessPhoto[];
   platforms: Platform[];
   kit: IdeaKit;
   evidence?: VerifiedBrand;
   pages?: number;
-  step: 'reading' | 'searching' | 'writing' | 'ready' | 'limited' | 'failed';
+  step:
+    | 'reading'
+    | 'searching'
+    | 'profiling'
+    | 'writing'
+    | 'ready'
+    | 'limited'
+    | 'failed';
   note?: string;
   scanNote?: string;
   clarification?: VerifiedBrand;
@@ -88,7 +137,11 @@ export const formats = {
   },
 } as const;
 export type IdeaFormat = keyof typeof formats;
-export const platformFormats: Record<
+export const aspectOf = (format: IdeaFormat) =>
+  formats[format].aspect.replace(':', ' / ');
+export const making = (item: { status: string }) =>
+  item.status === 'starting' || item.status === 'running';
+export const legacyPlatformFormats: Record<
   Platform,
   readonly [IdeaFormat, IdeaFormat, IdeaFormat]
 > = {
@@ -98,7 +151,19 @@ export const platformFormats: Record<
   facebook: ['square', 'video', 'wide'],
   tiktok: ['tiktok', 'tiktok', 'tiktok'],
 };
+export const allowedFormats: Record<Platform, readonly IdeaFormat[]> = {
+  instagram: ['reel', 'carousel', 'square', 'story'],
+  x: ['wide', 'video'],
+  linkedin: ['square', 'document', 'video'],
+  facebook: ['square', 'video', 'wide', 'story'],
+  tiktok: ['tiktok', 'carousel'],
+};
 export type PostIdea = {
+  theme?: ThemeIndex;
+  because?: string;
+  sketch?: Sketch;
+  scene?: string;
+  shots?: { from: number; to: number; text: string }[];
   platform: Platform;
   format: IdeaFormat;
   hook: string;
@@ -130,6 +195,11 @@ export const ideaActionInput = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('confirm') }),
   z.object({ action: z.literal('retry') }),
+  z.object({
+    action: z.literal('profile'),
+    part: z.enum(profileParts),
+    option: z.number().int().min(0).max(1),
+  }),
 ]);
 
 export function styledPrompt(base: string, kit: IdeaKit) {

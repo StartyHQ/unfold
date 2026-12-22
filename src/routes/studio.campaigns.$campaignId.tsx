@@ -3,6 +3,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { z } from 'zod';
 import { CampaignWorkspace } from '@/components/studio/campaign-workspace';
 import { CampaignIdeaWorkspace } from '@/components/studio/campaign-idea-workspace';
+import { CampaignV2Workspace } from '@/components/studio/campaign-v2-workspace';
 import { WebsiteCampaignPanel } from '@/components/studio/website-campaign-panel';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -13,6 +14,10 @@ import { ideaCampaignQuery } from '@/lib/campaign-ideas.functions';
 import { campaignQuery } from '@/lib/campaigns.functions';
 
 export const Route = createFileRoute('/studio/campaigns/$campaignId')({
+  validateSearch: (search): { view?: 'business'; idea?: string } => ({
+    view: search.view === 'business' ? 'business' : undefined,
+    idea: z.uuid().safeParse(search.idea).data,
+  }),
   loader: async ({ context, params }) => {
     if (!context.viewer || !z.uuid().safeParse(params.campaignId).success)
       throw notFound();
@@ -23,7 +28,10 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
     if (ideas)
       return {
         title: ideas.board.kit.name || new URL(ideas.website).hostname,
-        type: 'ideas' as const,
+        type:
+          ideas.board.version === 2
+            ? ('ideas-v2' as const)
+            : ('ideas' as const),
       };
     const site = await context.queryClient.query({
       ...websiteCampaignQuery(context.viewer.id, params.campaignId),
@@ -74,6 +82,18 @@ function CampaignRoute() {
   const { type, title } = Route.useLoaderData();
   const { viewer } = Route.useRouteContext();
   const { campaignId } = Route.useParams();
+  const { view, idea } = Route.useSearch();
+  if (type === 'ideas-v2' && viewer)
+    return (
+      <CampaignV2Workspace
+        key={campaignId}
+        id={campaignId}
+        viewerId={viewer.id}
+        title={title}
+        view={view}
+        focused={idea}
+      />
+    );
   if (type === 'ideas' && viewer)
     return (
       <CampaignIdeaWorkspace

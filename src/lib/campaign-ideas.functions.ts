@@ -97,7 +97,9 @@ export const ideaCampaignQuery = (user: string, id: string) =>
     refetchInterval: ({ state }) => {
       const row = state.data;
       return row &&
-        (['reading', 'searching', 'writing'].includes(row.board.step) ||
+        (['reading', 'searching', 'profiling', 'writing'].includes(
+          row.board.step
+        ) ||
           row.media.some((item) => item.status === 'starting'))
         ? 1500
         : false;
