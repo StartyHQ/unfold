@@ -19,7 +19,8 @@ function path([, width, , corner, x, y, far, near, turn, tilt, start]: Design) {
   return {
     width,
     borderRadius: corner,
-    animationDelay: `${start}s`,
+    '--drift-start': `${start}s`,
+    '--drift-sway': x < 0 ? '-48px' : '48px',
     '--x': `${x}px`,
     '--y': `${y}px`,
     '--far': `${far}px`,
@@ -85,7 +86,7 @@ export function StudioDrift({
   }, []);
 
   function lean(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== 'mouse') return;
+    if (event.pointerType !== 'mouse' || paused || away) return;
     const node = event.currentTarget;
     const box = node.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width - 0.5;
