@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_ideas" ADD COLUMN "dismissed_at" timestamp with time zone;

@@ -5,7 +5,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUp, Layers2, Plus } from 'lucide-react';
+import { ArrowUp, Layers2, Paperclip, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { ModeToggle } from '@/components/mode-toggle';
@@ -230,13 +230,22 @@ function PresentationLauncher({
               }
             }}
           >
-            <div hidden={embedded && !options}>
+            <div hidden={embedded && !options && source === 'Prompt'}>
               <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
                 <span className="text-xs text-muted-foreground">From</span>
                 <DeckSelect
                   label="Presentation source"
                   value={source}
-                  choices={namedChoices(deckStart.shape.source.options)}
+                  choices={
+                    embedded
+                      ? [
+                          { value: 'Prompt', label: 'Write a prompt' },
+                          { value: 'Pasted text', label: 'Paste text' },
+                          { value: 'File', label: 'Upload a file' },
+                          { value: 'A design', label: 'Use one of my designs' },
+                        ]
+                      : namedChoices(deckStart.shape.source.options)
+                  }
                   onChange={(value) => {
                     setSource(value);
                     setProblem('');
@@ -311,7 +320,7 @@ function PresentationLauncher({
               rows={1}
               className="field-sizing-content max-h-[10rem] min-h-14 resize-none rounded-none border-0 bg-transparent px-4 py-3 shadow-none focus-visible:ring-0"
             />
-            <div hidden={embedded && !options}>
+            <div hidden={embedded}>
               <div
                 className="flex flex-wrap items-center gap-2 border-t px-3 py-2"
                 role="group"
@@ -354,28 +363,57 @@ function PresentationLauncher({
                 </Button>
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 px-3 pb-3">
+            <div className="flex flex-wrap items-center gap-1 px-3 pb-3">
               <Button
                 size="icon-xl"
                 variant="ghost"
-                aria-label="Presentation options"
+                aria-label="Add presentation source"
                 aria-expanded={options}
                 onClick={() => setOptions(!options)}
               >
-                <Plus />
+                <Paperclip />
               </Button>
+              {embedded && (
+                <>
+                  <DeckSelect
+                    label="Presentation length"
+                    value={slides}
+                    choices={slideChoices.map((value) => ({
+                      value,
+                      label:
+                        value === 'Auto' ? 'Any length' : `${value} slides`,
+                    }))}
+                    disabled={waiting}
+                    onChange={(value) =>
+                      setSlides(
+                        slideChoices.find((choice) => choice === value) ??
+                          'Auto'
+                      )
+                    }
+                  />
+                  <DeckLookPicker
+                    viewerId={viewerId}
+                    value={look}
+                    autoLabel="Any look"
+                    onChange={setLook}
+                    disabled={waiting}
+                  />
+                </>
+              )}
               <Button
                 type="submit"
                 size="icon-xl"
                 aria-label="Write outline"
                 loading={create.isPending}
                 disabled={waiting || !canStart}
+                className="ml-auto"
               >
                 <ArrowUp />
               </Button>
             </div>
           </form>
-          {!options &&
+          {!embedded &&
+            !options &&
             (slides !== 'Auto' || source !== 'Prompt' || look !== 'auto') && (
               <p className="mt-2 text-sm text-muted-foreground">
                 {[
@@ -392,29 +430,31 @@ function PresentationLauncher({
               {problem || 'Your designs couldn’t be loaded.'}
             </p>
           )}
-          <div
-            className="mt-4 flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Start from a type"
-          >
-            {starters.map((starter) => (
-              <Button
-                key={starter.label}
-                size="xl"
-                variant="ghost"
-                onClick={() => {
-                  if (
-                    prompt.trim() &&
-                    !starters.some((starter) => starter.prompt === prompt)
-                  )
-                    setStarterToUse(starter);
-                  else applyStarter(starter);
-                }}
-              >
-                {starter.label}
-              </Button>
-            ))}
-          </div>
+          {!embedded && (
+            <div
+              className="mt-4 flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Start from a type"
+            >
+              {starters.map((starter) => (
+                <Button
+                  key={starter.label}
+                  size="xl"
+                  variant="ghost"
+                  onClick={() => {
+                    if (
+                      prompt.trim() &&
+                      !starters.some((starter) => starter.prompt === prompt)
+                    )
+                      setStarterToUse(starter);
+                    else applyStarter(starter);
+                  }}
+                >
+                  {starter.label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       </Reveal>
       {!embedded && (

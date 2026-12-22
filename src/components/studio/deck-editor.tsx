@@ -22,13 +22,6 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -53,7 +46,6 @@ import { compositionInfo } from '@/lib/deck-compositions';
 import {
   getDeckVersion,
   deckWorkspaceQuery,
-  renameDeck,
   restoreDeck,
   reviseDeck,
   saveDeckEdit,
@@ -72,6 +64,7 @@ import { errorMessage, PublicError } from '@/lib/public-error';
 import { presentations } from '@/lib/products';
 import { presentationProjectsQuery } from '@/lib/studio-products.functions';
 import { EditorShell, EditorTools } from './editor-shell';
+import { ProjectMenu } from './project-menu';
 import { DeckSelect } from './deck-controls';
 import { SlidePreview } from './deck-preview';
 import { DeckPresenter } from './deck-presenter';
@@ -104,6 +97,8 @@ export function DeckEditor({
   outline,
   chatOpen,
   chatToggle,
+  openChat,
+  closeChat,
 }: {
   chat: string;
   viewerId: string;
@@ -113,12 +108,13 @@ export function DeckEditor({
   outline: Outline;
   chatOpen: boolean;
   chatToggle: ReactNode;
+  openChat: () => void;
+  closeChat: () => void;
 }) {
   const [history, setHistory] = useState<{ id: number; html: string } | null>(
     null
   );
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [name, setName] = useState(title);
+  const [pastChats, setPastChats] = useState(false);
   const deck = readDeck(history?.html ?? latest);
   const base = versions.at(-1)?.id ?? 0;
   const [selected, setSelected] = useState('');
@@ -285,14 +281,6 @@ export function DeckEditor({
     onSuccess: async () => {
       await refresh();
       setHistory(null);
-    },
-    onError: showError,
-  });
-  const rename = useMutation({
-    mutationFn: renameDeck,
-    onSuccess: async () => {
-      await refresh();
-      setRenameOpen(false);
     },
     onError: showError,
   });
@@ -515,54 +503,16 @@ export function DeckEditor({
         </Link>
         {chatToggle}
         <div className="mr-auto flex min-w-0 items-center gap-1">
-          <Dialog
-            open={renameOpen}
-            onOpenChange={(open) => {
-              setRenameOpen(open);
-              if (open) {
-                setName(title);
-                setProblem('');
-              }
+          <ProjectMenu
+            project={{ id: chat, kind: 'presentations' }}
+            title={title}
+            viewerId={viewerId}
+            header
+            onHistory={() => {
+              openChat();
+              setPastChats(true);
             }}
-          >
-            <DialogTrigger render={<Button variant="ghost" size="sm" />}>
-              <h1 className="min-w-0 truncate text-sm font-semibold">
-                {title}
-              </h1>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Rename presentation</DialogTitle>
-              </DialogHeader>
-              <form
-                className="space-y-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (name.trim())
-                    rename.mutate({ data: { chat, title: name } });
-                }}
-              >
-                <Input
-                  aria-label="Presentation title"
-                  value={name}
-                  maxLength={80}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                {problem && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {problem}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  loading={rename.isPending}
-                  disabled={!name.trim()}
-                >
-                  Save title
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+          />
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -572,10 +522,7 @@ export function DeckEditor({
     </>
   );
   const strip = (
-    <aside
-      aria-label="Slides"
-      className="min-w-0 rounded-lg border bg-card p-2"
-    >
+    <aside aria-label="Slides" className="min-w-0">
       <ol className="flex items-start gap-2 overflow-x-auto px-1 py-1">
         {deck.slides.map((slide, index) => (
           <li
@@ -596,9 +543,9 @@ export function DeckEditor({
                 aria-label={`Slide ${index + 1}: ${slide.title}`}
                 aria-current={slide.id === current.id ? 'true' : undefined}
                 className={cn(
-                  'block w-full rounded-lg border p-1 text-left focus-visible:outline-2 focus-visible:outline-ring',
+                  'block w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-ring',
                   slide.id === current.id
-                    ? 'border-primary bg-accent'
+                    ? 'ring-2 ring-ring ring-offset-2 ring-offset-background'
                     : 'hover:bg-accent'
                 )}
                 draggable={!locked}
@@ -642,9 +589,6 @@ export function DeckEditor({
                   look={deck.look}
                   className="rounded-sm"
                 />
-                <span className="block truncate px-1 pt-1 text-xs">
-                  {index + 1}. {slide.title}
-                </span>
               </ContextMenuTrigger>
               <ContextMenuContent>
                 <ContextMenuItem
@@ -749,7 +693,49 @@ export function DeckEditor({
           viewerId={viewerId}
           chat={chat}
           open={chatOpen}
+          onCloseEdge={closeChat}
+          pastChats={{ open: pastChats, onOpenChange: setPastChats }}
           messages={outline?.conversation ?? []}
+          savedVersions={
+            versions.length > 1 && (
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">
+                  Saved slide versions
+                </summary>
+                <DeckSelect
+                  label="Versions"
+                  value={String(history?.id ?? base)}
+                  choices={versions
+                    .map(({ id, summary }, index) => ({
+                      value: String(id),
+                      label: `Version ${index + 1}${summary ? ` · ${summary}` : ''}`,
+                    }))
+                    .reverse()}
+                  disabled={busy || edit || Boolean(notesDraft)}
+                  onChange={(value) => {
+                    setProblem('');
+                    if (Number(value) === base) setHistory(null);
+                    else read.mutate({ data: { chat, base: Number(value) } });
+                  }}
+                />
+                {history && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    loading={restore.isPending}
+                    disabled={busy}
+                    onClick={() =>
+                      restore.mutate({
+                        data: { chat, base, version: history.id },
+                      })
+                    }
+                  >
+                    Use this version
+                  </Button>
+                )}
+              </details>
+            )
+          }
           status={
             fitResult.html === versionHtml && fitResult.ids.length > 0 ? (
               <div className="max-h-32 space-y-1 overflow-y-auto py-1">
@@ -835,22 +821,6 @@ export function DeckEditor({
               }}
             />
           }
-          suggestions={
-            scope === 'slide'
-              ? ['Add an image', 'Make it a chart', 'Fewer words']
-              : scope === 'whole'
-                ? [
-                    'More visual, fewer words',
-                    'Add photos',
-                    'Shorten to 6 slides',
-                  ]
-                : []
-          }
-          onSuggestion={(suggestion) => {
-            if (suggestion !== 'Add an image') return false;
-            beginDirect(true);
-            return true;
-          }}
           pending={revise.isPending}
           pendingLabel={
             scope === 'add' ? 'Writing the new slide…' : 'Revising your deck…'
@@ -947,7 +917,11 @@ export function DeckEditor({
           <EditorTools
             mode={toolMode}
             onMode={(mode) => {
-              if (toolMode === 'edit' && !mode && (edit || notesDraft)) {
+              if (
+                toolMode === 'edit' &&
+                mode !== 'edit' &&
+                (edit || notesDraft)
+              ) {
                 if (edit) setConfirmLeave(true);
                 return;
               }
@@ -972,7 +946,7 @@ export function DeckEditor({
                   disabled={locked}
                   onClick={() => beginDirect(true)}
                 >
-                  {current.image ? 'Swap image' : 'Add image'}
+                  Picture
                 </Button>
                 <Button
                   variant="ghost"
@@ -980,7 +954,7 @@ export function DeckEditor({
                   disabled={locked || deck.slides.length >= 20}
                   onClick={() => duplicate(current.id)}
                 >
-                  Duplicate
+                  Copy
                 </Button>
                 <Button
                   variant="ghost"
@@ -1022,7 +996,7 @@ export function DeckEditor({
             }
             style={
               !history && (
-                <div className="flex flex-wrap items-center gap-1 px-2">
+                <div className="round-deck-looks grid grid-cols-2 items-stretch gap-2 p-3">
                   {deckThemes
                     .filter(({ id }) =>
                       ['cobalt', 'porcelain', 'midnight', 'almond'].includes(id)
@@ -1070,7 +1044,7 @@ export function DeckEditor({
                           );
                         }}
                       >
-                        Save look
+                        Keep this look
                       </Button>
                       <Button
                         size="xl"
@@ -1078,7 +1052,7 @@ export function DeckEditor({
                         disabled={theme.isPending}
                         onClick={() => setTrying(undefined)}
                       >
-                        Cancel
+                        Undo
                       </Button>
                     </>
                   )}
@@ -1086,38 +1060,6 @@ export function DeckEditor({
               )
             }
           />
-          <details className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">Version history</summary>
-            <DeckSelect
-              label="Versions"
-              value={String(history?.id ?? base)}
-              choices={versions
-                .map(({ id, summary }, index) => ({
-                  value: String(id),
-                  label: `Version ${index + 1}${summary ? ` · ${summary}` : ''}`,
-                }))
-                .reverse()}
-              disabled={busy || edit || Boolean(notesDraft)}
-              onChange={(value) => {
-                setProblem('');
-                if (Number(value) === base) setHistory(null);
-                else read.mutate({ data: { chat, base: Number(value) } });
-              }}
-            />
-            {history ? (
-              <Button
-                variant="outline"
-                size="sm"
-                loading={restore.isPending}
-                disabled={busy}
-                onClick={() =>
-                  restore.mutate({ data: { chat, base, version: history.id } })
-                }
-              >
-                Restore version
-              </Button>
-            ) : null}
-          </details>
           {edit && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2">
               <p className="mr-auto text-xs text-muted-foreground">

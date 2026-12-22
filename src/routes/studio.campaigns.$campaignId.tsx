@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CampaignWorkspace } from '@/components/studio/campaign-workspace';
 import { CampaignIdeaWorkspace } from '@/components/studio/campaign-idea-workspace';
 import { CampaignV2Workspace } from '@/components/studio/campaign-v2-workspace';
+import { ProjectMenu } from '@/components/studio/project-menu';
 import { WebsiteCampaignPanel } from '@/components/studio/website-campaign-panel';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivacyChoices } from '@/components/privacy-choices';
@@ -27,7 +28,10 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
     });
     if (ideas)
       return {
-        title: ideas.board.kit.name || new URL(ideas.website).hostname,
+        title:
+          ideas.title ||
+          ideas.board.kit.name ||
+          new URL(ideas.website).hostname,
         type:
           ideas.board.version === 2
             ? ('ideas-v2' as const)
@@ -39,7 +43,7 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
     });
     if (site)
       return {
-        title: new URL(site.website).hostname,
+        title: site.title || new URL(site.website).hostname,
         type: 'website' as const,
       };
     const row = await context.queryClient.query({
@@ -47,7 +51,7 @@ export const Route = createFileRoute('/studio/campaigns/$campaignId')({
       staleTime: (query) => (query.state.isInvalidated ? 0 : 'static'),
     });
     if (!row) throw notFound();
-    return { title: row.kit.name, type: 'legacy' as const };
+    return { title: row.title || row.kit.name, type: 'legacy' as const };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -124,9 +128,14 @@ function SavedCampaign({ title }: { title: string }) {
         >
           Back to Campaigns
         </Link>
-        <h1 className="min-w-0 flex-1 text-sm font-medium wrap-break-word">
-          {title}
-        </h1>
+        <div className="min-w-0 flex-1">
+          <ProjectMenu
+            project={{ id: campaignId, kind: 'website' }}
+            title={query.data?.title || title}
+            viewerId={viewer!.id}
+            header
+          />
+        </div>
         <div className="max-w-28 sm:max-w-44">
           <AccountButton settingsTo="/settings" />
         </div>

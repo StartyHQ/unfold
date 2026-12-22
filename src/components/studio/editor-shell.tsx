@@ -1,7 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from 'cn';
-import { MessagesSquare, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+
+const EditorSlots = createContext<{
+  tools: HTMLDivElement | null;
+  edit: HTMLDivElement | null;
+  style: HTMLElement | null;
+} | null>(null);
 
 export function EditorShell({
   header,
@@ -12,46 +18,32 @@ export function EditorShell({
   children: ReactNode;
   className?: string;
 }) {
-  const [fullChat, setFullChat] = useState(false);
-  const startY = useRef<number | null>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const [edit, setEdit] = useState<HTMLDivElement | null>(null);
+  const [style, setStyle] = useState<HTMLElement | null>(null);
   return (
-    <main
-      className={cn(
-        'calm-ui calm-editor flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden',
-        className
-      )}
-      data-full-chat={fullChat || undefined}
-      onTouchStartCapture={(event) => {
-        startY.current =
-          event.target instanceof Element &&
-          event.target.closest('.sight-chat-thread')
-            ? (event.touches[0]?.clientY ?? null)
-            : null;
-      }}
-      onTouchEndCapture={(event) => {
-        const end = event.changedTouches[0]?.clientY;
-        if (
-          startY.current !== null &&
-          end !== undefined &&
-          startY.current - end > 42
-        )
-          setFullChat(true);
-        startY.current = null;
-      }}
-    >
-      <header className="calm-editor-header">{header}</header>
-      <Button
-        className="calm-mobile-chat-toggle"
-        variant="secondary"
-        size="icon-xl"
-        aria-expanded={fullChat}
-        aria-label={fullChat ? 'Close full chat' : 'Show full chat'}
-        onClick={() => setFullChat(!fullChat)}
+    <EditorSlots.Provider value={{ tools, edit, style }}>
+      <main
+        className={cn(
+          'calm-ui calm-editor flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden',
+          className
+        )}
       >
-        {fullChat ? <X /> : <MessagesSquare />}
-      </Button>
-      {children}
-    </main>
+        <header className="calm-editor-header">
+          {header}
+          <div ref={setTools} className="round-tools-slot" />
+        </header>
+        <div ref={setEdit} className="round-edit-slot" />
+        <div className="round-editor-body">
+          {children}
+          <aside
+            ref={setStyle}
+            className="round-style-slot"
+            aria-label="Style"
+          />
+        </div>
+      </main>
+    </EditorSlots.Provider>
   );
 }
 
@@ -70,54 +62,57 @@ export function EditorTools({
   play: ReactNode;
   disabled?: boolean;
 }) {
-  return (
-    <div className="calm-editor-tools">
-      {mode === 'style' && style}
-      <div className="calm-editor-tool-row">
-        {mode === 'edit' ? (
-          <>
-            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
-              {edit}
-            </div>
-            <Button
-              size="xl"
-              variant="secondary"
-              className="shrink-0"
-              onClick={() => onMode(null)}
-            >
-              Done
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              size="xl"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onMode('edit')}
-            >
-              Edit
-            </Button>
-            <Button
-              size="xl"
-              variant="ghost"
-              aria-pressed={mode === 'style'}
-              onClick={() => onMode(mode === 'style' ? null : 'style')}
-            >
-              Style
-            </Button>
-            <Button
-              size="xl"
-              variant="ghost"
-              aria-pressed={mode === 'play'}
-              onClick={() => onMode(mode === 'play' ? null : 'play')}
-            >
-              Play
-            </Button>
-            {mode === 'play' && play}
-          </>
-        )}
-      </div>
+  const slots = useContext(EditorSlots);
+  const controls = (
+    <div className="calm-editor-tool-row">
+      <Button
+        size="lg"
+        variant={mode === 'edit' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'edit'}
+        disabled={disabled}
+        onClick={() => onMode(mode === 'edit' ? null : 'edit')}
+      >
+        Edit
+      </Button>
+      <Button
+        size="lg"
+        variant={mode === 'style' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'style'}
+        onClick={() => onMode(mode === 'style' ? null : 'style')}
+      >
+        Style
+      </Button>
+      <Button
+        size="lg"
+        variant={mode === 'play' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'play'}
+        onClick={() => onMode(mode === 'play' ? null : 'play')}
+      >
+        Play
+      </Button>
     </div>
+  );
+  const editRow = mode === 'edit' && (
+    <div className="calm-editor-tool-row">
+      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
+        {edit}
+      </div>
+      <Button
+        size="xl"
+        variant="secondary"
+        className="shrink-0"
+        onClick={() => onMode(null)}
+      >
+        Done
+      </Button>
+    </div>
+  );
+  return (
+    <>
+      {slots?.tools && createPortal(controls, slots.tools)}
+      {slots?.edit &&
+        createPortal(editRow || (mode === 'play' && play), slots.edit)}
+      {slots?.style && createPortal(mode === 'style' && style, slots.style)}
+    </>
   );
 }

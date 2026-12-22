@@ -149,11 +149,42 @@ export function CampaignOneIdea({
     mutationFn: (action: { prompt: string } | { dismiss: true }) =>
       updateCampaignIdea({ data: { id: campaign, ideaId: row.id, ...action } }),
     onSuccess: async (_, action) => {
-      await refresh();
       setEditing(false);
-      if ('dismiss' in action) close();
+      if ('dismiss' in action) {
+        close();
+        const restore = async () => {
+          try {
+            await updateCampaignIdea({
+              data: { id: campaign, ideaId: row.id, undo: true },
+            });
+            await refresh();
+            toast.add({ title: 'Post restored', type: 'success' });
+          } catch (error) {
+            toast.add({
+              title: 'Couldn’t restore the post',
+              description: errorMessage(error),
+              type: 'error',
+            });
+          }
+        };
+        const id = toast.add({
+          title: 'Post deleted',
+          type: 'success',
+          timeout: 10_000,
+          actionProps: {
+            children: 'Undo',
+            onClick: () => {
+              toast.close(id);
+              void restore();
+            },
+          },
+        });
+        await refresh();
+        return;
+      }
+      await refresh();
       toast.add({
-        title: 'dismiss' in action ? 'Idea dismissed' : 'Prompt saved',
+        title: 'Prompt saved',
         type: 'success',
       });
     },
@@ -244,7 +275,9 @@ export function CampaignOneIdea({
                   <Ellipsis />
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-72">
-                  <h3 className="text-sm font-semibold">Sources</h3>
+                  <h3 className="text-sm font-semibold">
+                    Where this came from
+                  </h3>
                   <ul className="space-y-2">
                     {idea.basedOn.map((source, index) => (
                       <li key={index} className="text-sm">
@@ -269,11 +302,11 @@ export function CampaignOneIdea({
                         />
                       }
                     >
-                      Dismiss idea
+                      Delete post
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Dismiss this idea?</DialogTitle>
+                        <DialogTitle>Delete this post?</DialogTitle>
                         <DialogDescription>
                           It will no longer appear in this campaign.
                         </DialogDescription>
@@ -288,7 +321,7 @@ export function CampaignOneIdea({
                         loading={change.isPending}
                         onClick={() => change.mutate({ dismiss: true })}
                       >
-                        Dismiss idea
+                        Delete post
                       </Button>
                     </DialogContent>
                   </Dialog>

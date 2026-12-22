@@ -51,16 +51,18 @@ export function DeckLookPicker({
   onChange,
   disabled,
   defaultLabel,
+  autoLabel,
 }: {
   viewerId: string;
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
   defaultLabel?: string;
+  autoLabel?: string;
 }) {
   const { data } = useQuery(deckSourcesQuery(viewerId));
   const options = [
-    { value: 'auto', label: 'Match the brief' },
+    { value: 'auto', label: autoLabel ?? 'Match the brief' },
     { value: 'default', label: defaultLabel ?? 'Default look' },
     ...deckThemes.map(({ id, label }) => ({ value: id, label })),
     ...(data ?? []).map(({ chat, title }) => ({

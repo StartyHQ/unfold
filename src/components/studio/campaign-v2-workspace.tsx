@@ -1,41 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Check, Trash2 } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { ArrowLeft, Check } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { cn } from 'cn';
 import { PendingIcon } from '@/components/page-pending';
 import { Reveal } from '@/components/reveal';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import {
-  aspectOf,
   campaignIdeaCosts,
   formats,
   making,
   platforms,
-  type Platform,
 } from '@/lib/campaign-ideas';
 import {
   generateIdeaMedia,
   ideaCampaignQuery,
-  removeIdeaCampaign,
   sendIdeaAction,
   type IdeaCampaign,
 } from '@/lib/campaign-ideas.functions';
 import { campaignsQuery } from '@/lib/campaigns.functions';
 import { designAccessQuery } from '@/lib/design-plans.functions';
 import { errorMessage } from '@/lib/public-error';
-import { AccountButton } from './account-button';
 import { BusinessSentence, CampaignBusiness } from './campaign-business';
 import { CampaignMediaWatcher } from './campaign-idea-card';
 import {
@@ -46,11 +34,12 @@ import {
 import {
   ConversationComposer,
   ConversationDisclaimer,
+  ConversationEdge,
   ConversationLog,
   ConversationSend,
   ConversationToggle,
 } from './conversation-panel';
-import { CreditGuide } from './credit-guide';
+import { ProjectMenu } from './project-menu';
 
 type Action = Parameters<typeof sendIdeaAction>[0]['data']['action'];
 const pendingSteps = ['reading', 'searching', 'profiling', 'writing'];
@@ -73,10 +62,32 @@ export function CampaignV2Workspace({
   const query = useQuery(ideaCampaignQuery(viewerId, id));
   const ideasView = view !== 'business';
   const [chat, setChat] = useState<boolean>();
-  const [filter, setFilter] = useState<Platform | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const chatId = useId();
+  const [pastChats, setPastChats] = useState(false);
+  useEffect(() => {
+    const toggle = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'h' ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest(
+            'input,textarea,select,[contenteditable],[role=dialog]'
+          ))
+      )
+        return;
+      event.preventDefault();
+      setChat(
+        (current) =>
+          !(current ?? window.matchMedia('(min-width: 1024px)').matches)
+      );
+    };
+    window.addEventListener('keydown', toggle);
+    return () => window.removeEventListener('keydown', toggle);
+  }, []);
   const refresh = useCallback(async () => {
     await Promise.all([
       client.invalidateQueries({
@@ -99,15 +110,6 @@ export function CampaignV2Workspace({
       await refresh();
     },
   });
-  const remove = useMutation({
-    mutationFn: () => removeIdeaCampaign({ data: id }),
-    onSuccess: async () => {
-      await client.invalidateQueries({
-        queryKey: campaignsQuery(viewerId).queryKey,
-      });
-      await navigate({ to: '/studio/campaigns', replace: true });
-    },
-  });
   const batch = useMutation({
     mutationFn: async (rows: CampaignIdeaRow[]) => {
       const started: string[] = [];
@@ -126,7 +128,6 @@ export function CampaignV2Workspace({
     },
     onSuccess: async ({ started, errors }) => {
       await refresh();
-      setPicked((previous) => previous.filter((key) => !started.includes(key)));
       if (errors.length)
         toast.add({
           title: started.length
@@ -146,9 +147,7 @@ export function CampaignV2Workspace({
   const board = data?.board;
   const active = data?.media.filter(making) ?? [];
   const busy = Boolean(
-    (board && pendingSteps.includes(board.step)) ||
-    action.isPending ||
-    remove.isPending
+    (board && pendingSteps.includes(board.step)) || action.isPending
   );
   const detail = ideasView
     ? data?.ideas.find((row) => row.id === focused)
@@ -156,25 +155,6 @@ export function CampaignV2Workspace({
   const studying =
     data &&
     (!board?.profile || (data.ideas.length === 0 && board.step !== 'ready'));
-  const pickedRows =
-    data?.ideas.filter(
-      (row) =>
-        picked.includes(row.id) &&
-        !data.media.some(
-          (run) =>
-            run.ideaId === row.id && (making(run) || run.status === 'done')
-        )
-    ) ?? [];
-  const cost = pickedRows.reduce(
-    (total, row) => total + campaignIdeaCosts[formats[row.idea.format].kind],
-    0
-  );
-  const wanted = (kind: 'image' | 'video') =>
-    pickedRows.filter((row) => formats[row.idea.format].kind === kind).length;
-  const fits = (kind: 'image' | 'video') =>
-    wanted(kind) + active.filter((run) => run.kind === kind).length <=
-    (kind === 'image' ? 3 : 1);
-  const withinSlots = fits('image') && fits('video');
   async function show(
     next: { view?: 'business'; idea?: string },
     focus?: string
@@ -189,7 +169,7 @@ export function CampaignV2Workspace({
       requestAnimationFrame(() => {
         (
           document.getElementById(focus) ??
-          document.getElementById('campaign-idea-filters')
+          document.getElementById('campaign-posts')
         )?.focus();
       });
   }
@@ -199,13 +179,13 @@ export function CampaignV2Workspace({
     action.mutate(
       detail
         ? { action: 'revise', position: detail.position, request }
-        : { action: 'more', platform: filter, request }
+        : { action: 'more', platform: null, request }
     );
   }
   return (
     <main
       className={cn(
-        'campaign-workbench flex min-w-0 flex-col',
+        'campaign-workbench calm-ui flex min-w-0 flex-col',
         studying ? 'min-h-dvh' : 'h-dvh'
       )}
     >
@@ -216,17 +196,37 @@ export function CampaignV2Workspace({
         )}
       >
         <Link
-          to="/studio/campaigns"
+          to="/studio"
+          search={{ product: 'campaigns' }}
           aria-label="Back to Campaigns"
           className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
         >
-          <PendingIcon to="/studio/campaigns">
+          <PendingIcon to="/studio">
             <ArrowLeft />
           </PendingIcon>
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold sm:max-w-[34%]">
-          {board?.kit.name || title}
-        </h1>
+        <div className="min-w-0 flex-1 sm:max-w-[34%]">
+          <ProjectMenu
+            project={{ id, kind: 'website' }}
+            title={data?.title || title}
+            viewerId={viewerId}
+            header
+            onHistory={
+              studying
+                ? undefined
+                : () => {
+                    setChat(true);
+                    setPastChats(true);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById(chatId)
+                        ?.querySelector<HTMLElement>('[role=log]')
+                        ?.focus()
+                    );
+                  }
+            }
+          />
+        </div>
         {!studying && board?.profile && (
           <div
             className="order-last mx-auto flex w-fit items-center gap-1 rounded-xl bg-muted p-1 sm:absolute sm:left-1/2 sm:-translate-x-1/2"
@@ -240,7 +240,7 @@ export function CampaignV2Workspace({
                 void show({}, detail ? `idea-${detail.id}` : undefined)
               }
             >
-              Ideas
+              Posts
             </Button>
             <Button
               size="sm"
@@ -256,61 +256,24 @@ export function CampaignV2Workspace({
           {!studying && (
             <>
               <ConversationToggle
-                className="lg:hidden"
+                className={cn(
+                  'lg:hidden',
+                  !chat && 'fixed bottom-5 left-5 z-10'
+                )}
                 controls={chatId}
                 open={chat ?? false}
                 onClick={() => setChat((current) => !(current ?? false))}
               />
               <ConversationToggle
-                className="hidden items-center lg:inline-flex"
+                className={cn(
+                  'hidden items-center lg:inline-flex',
+                  chat === false && 'fixed bottom-7 left-7 z-10'
+                )}
                 controls={chatId}
                 open={chat ?? true}
                 onClick={() => setChat((current) => !(current ?? true))}
               />
             </>
-          )}
-          {!studying && <CreditGuide />}
-          {data && (
-            <Dialog>
-              <DialogTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Delete campaign"
-                    disabled={busy || active.length > 0}
-                  />
-                }
-              >
-                <Trash2 />
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Delete this campaign?</DialogTitle>
-                  <DialogDescription>
-                    Its saved sketches and media will be removed from your
-                    library.
-                  </DialogDescription>
-                </DialogHeader>
-                {remove.error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {errorMessage(remove.error)}
-                  </p>
-                )}
-                <Button
-                  variant="destructive"
-                  loading={remove.isPending}
-                  onClick={() => remove.mutate()}
-                >
-                  Delete campaign
-                </Button>
-              </DialogContent>
-            </Dialog>
-          )}
-          {!studying && (
-            <div className="sight-avatar-only">
-              <AccountButton settingsTo="/settings" />
-            </div>
           )}
         </div>
       </header>
@@ -366,20 +329,33 @@ export function CampaignV2Workspace({
       ) : (
         <div
           className={cn(
-            'grid min-h-0 flex-1 items-stretch',
+            'grid min-h-0 flex-1 items-stretch gap-4 px-4 pb-4 lg:px-7 lg:pb-7',
             chat === true && 'max-lg:grid-rows-[auto_minmax(0,1fr)]',
-            chat !== false && 'lg:grid-cols-[280px_minmax(0,1fr)]'
+            chat !== false && 'lg:grid-cols-[320px_minmax(0,1fr)]'
           )}
         >
           <aside
             id={chatId}
             className={cn(
-              'min-h-0 min-w-0 flex-col items-stretch gap-3 border-b bg-card p-4 lg:border-r lg:border-b-0',
+              'relative min-h-0 min-w-0 flex-col items-stretch gap-3 rounded-xl bg-card p-4',
               chat === undefined ? 'hidden lg:flex' : chat ? 'flex' : 'hidden'
             )}
             aria-label="Campaign conversation"
           >
-            <ConversationLog className="max-h-52 flex-1 space-y-3 overflow-y-auto text-sm lg:max-h-none">
+            <ConversationEdge close={() => setChat(false)} />
+            {pastChats && (
+              <Link
+                to="/studio"
+                search={{ product: 'campaigns' }}
+                className="text-sm underline"
+              >
+                New campaign
+              </Link>
+            )}
+            <ConversationLog
+              tabIndex={0}
+              className="max-h-52 flex-1 space-y-3 overflow-y-auto text-sm lg:max-h-none"
+            >
               <p className="ml-auto w-fit max-w-full rounded-xl bg-muted px-3 py-2 wrap-break-word">
                 {new URL(data.website).hostname}
               </p>
@@ -479,174 +455,86 @@ export function CampaignV2Workspace({
                   close={() => void show({}, `idea-${detail.id}`)}
                 />
               ) : (
-                <div className="mx-auto w-full max-w-[84rem] space-y-6 p-4 sm:p-7">
-                  <div
-                    className="flex flex-wrap items-center gap-1.5"
-                    aria-label="Filter ideas by platform"
-                    tabIndex={-1}
-                    id="campaign-idea-filters"
-                  >
-                    {[null, ...data.board.platforms].map((platform) => (
-                      <Button
-                        key={platform ?? 'all'}
-                        size="lg"
-                        variant={platform === filter ? 'default' : 'outline'}
-                        aria-pressed={platform === filter}
-                        onClick={() => setFilter(platform)}
-                      >
-                        {platform ? platforms[platform] : 'All'}
-                      </Button>
-                    ))}
-                  </div>
-                  {data.board.profile?.themes.map((theme, index) => {
-                    const ideas = data.ideas.filter(
-                      ({ idea }) =>
-                        idea.theme === index &&
-                        (!filter || idea.platform === filter)
+                <section
+                  id="campaign-posts"
+                  tabIndex={-1}
+                  aria-label="Campaign posts"
+                  className="mx-auto grid w-full max-w-[84rem] grid-cols-1 items-start gap-x-4 gap-y-7 p-4 sm:grid-cols-2 sm:p-7 lg:grid-cols-3"
+                >
+                  {data.ideas.length === 0 && (
+                    <p className="col-span-full text-sm text-muted-foreground">
+                      No posts yet. Ask in chat for more ideas.
+                    </p>
+                  )}
+                  {data.ideas.map((row) => {
+                    const runs = data.media.filter(
+                      ({ ideaId }) => ideaId === row.id
                     );
+                    const pending = runs.some(making);
+                    const result = runs.findLast(
+                      ({ status, url }) => status === 'done' && url
+                    );
+                    const format = formats[row.idea.format];
+                    const cost = campaignIdeaCosts[format.kind];
+                    const atCapacity =
+                      active.filter((run) => run.kind === format.kind).length >=
+                      (format.kind === 'image' ? 3 : 1);
                     return (
-                      <section key={index} className="space-y-2.5 pb-2">
-                        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                          {theme.title}
-                        </h2>
-                        {ideas.length === 0 ? (
-                          <p className="text-sm text-muted-foreground">
-                            No {filter ? `${platforms[filter]} ` : ''}ideas in
-                            this theme.
-                          </p>
-                        ) : (
-                          <div className="flex flex-wrap items-start gap-4">
-                            {ideas.map((row) => {
-                              const runs = data.media.filter(
-                                ({ ideaId }) => ideaId === row.id
-                              );
-                              const pending = runs.some(making);
-                              const result = runs.findLast(
-                                ({ status, url }) => status === 'done' && url
-                              );
-                              const checked = pickedRows.some(
-                                ({ id }) => id === row.id
-                              );
-                              const format = formats[row.idea.format];
-                              const width =
-                                format.aspect === '9:16'
-                                  ? 157.5
-                                  : format.aspect === '16:9'
-                                    ? 497.78
-                                    : 280;
-                              return (
-                                <article
-                                  className="max-w-full min-w-0"
-                                  key={row.id}
-                                  style={{ width }}
-                                >
-                                  <div
-                                    className="relative"
-                                    style={{
-                                      aspectRatio: aspectOf(row.idea.format),
-                                    }}
-                                  >
-                                    <button
-                                      type="button"
-                                      id={`idea-${row.id}`}
-                                      className={cn(
-                                        'block size-full rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                                        checked &&
-                                          '-ring-offset-2 ring-2 ring-foreground'
-                                      )}
-                                      aria-label={`Open idea: ${row.idea.hook}`}
-                                      onClick={() =>
-                                        void show(
-                                          { idea: row.id },
-                                          'campaign-detail-back'
-                                        )
-                                      }
-                                    >
-                                      <CampaignIdeaVisual
-                                        row={row}
-                                        kit={data.board.kit}
-                                        result={pending ? undefined : result}
-                                        pending={pending}
-                                      />
-                                    </button>
-                                    {!pending && !result && runs.length < 3 && (
-                                      <Button
-                                        size="icon-sm"
-                                        variant="secondary"
-                                        className={cn(
-                                          'absolute top-2 right-2 rounded-full border bg-card text-muted-foreground',
-                                          checked &&
-                                            'border-transparent bg-campaign-lime text-campaign-ink'
-                                        )}
-                                        aria-label={`Pick idea: ${row.idea.hook}`}
-                                        aria-pressed={checked}
-                                        disabled={busy || batch.isPending}
-                                        onClick={() =>
-                                          setPicked((current) =>
-                                            checked
-                                              ? current.filter(
-                                                  (key) => key !== row.id
-                                                )
-                                              : [...current, row.id]
-                                          )
-                                        }
-                                      >
-                                        <Check />
-                                      </Button>
-                                    )}
-                                  </div>
-                                  <div className="mt-2 flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
-                                    <span>
-                                      {platforms[row.idea.platform]}{' '}
-                                      {format.label.toLowerCase()}
-                                    </span>
-                                    {result && !pending && (
-                                      <span className="font-medium text-foreground">
-                                        Ready
-                                      </span>
-                                    )}
-                                  </div>
-                                </article>
-                              );
-                            })}
-                          </div>
+                      <article className="min-w-0" key={row.id}>
+                        <div className="relative aspect-square overflow-hidden rounded-xl bg-card">
+                          <button
+                            type="button"
+                            id={`idea-${row.id}`}
+                            className="block size-full overflow-hidden rounded-xl text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                            aria-label={`Open post: ${row.idea.hook}`}
+                            onClick={() =>
+                              void show(
+                                { idea: row.id },
+                                'campaign-detail-back'
+                              )
+                            }
+                          >
+                            {result || pending ? (
+                              <CampaignIdeaVisual
+                                row={row}
+                                kit={data.board.kit}
+                                result={pending ? undefined : result}
+                                pending={pending}
+                              />
+                            ) : (
+                              <span className="grid size-full place-items-center bg-muted p-5 text-center font-heading text-2xl wrap-anywhere">
+                                {row.idea.hook}
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                        <div className="mt-2 flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
+                          <span>{platforms[row.idea.platform]}</span>
+                          <span className="font-medium text-foreground">
+                            {pending ? 'Making' : result ? 'Ready' : 'Idea'}
+                          </span>
+                        </div>
+                        {!pending && !result && runs.length < 3 && (
+                          <Button
+                            className="mt-2"
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || atCapacity || batch.isPending}
+                            loading={
+                              batch.isPending &&
+                              batch.variables?.[0]?.id === row.id
+                            }
+                            onClick={() => batch.mutate([row])}
+                          >
+                            Make it, {cost} {cost === 1 ? 'credit' : 'credits'}
+                          </Button>
                         )}
-                      </section>
+                      </article>
                     );
                   })}
-                </div>
+                </section>
               )}
             </div>
-            {ideasView && !detail && (
-              <div
-                className="z-10 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-2 bg-campaign-ink px-4 py-3 text-campaign-on-ink sm:px-7"
-                aria-label="Make selected posts"
-              >
-                <p className="text-sm" aria-live="polite">
-                  {pickedRows.length
-                    ? `${pickedRows.length} picked`
-                    : 'Sketches are free. Pick the ones you want made.'}
-                </p>
-                {pickedRows.length > 0 && (
-                  <Button
-                    size="lg"
-                    loading={batch.isPending}
-                    disabled={busy || !withinSlots}
-                    className="bg-campaign-lime text-campaign-ink hover:bg-campaign-highlight"
-                    onClick={() => batch.mutate(pickedRows)}
-                  >
-                    Make {pickedRows.length} · {cost}{' '}
-                    {cost === 1 ? 'credit' : 'credits'}
-                  </Button>
-                )}
-                {!withinSlots && (
-                  <p className="w-full text-xs">
-                    Up to one video and three images can run at once. Unpick a
-                    post or wait for the current jobs.
-                  </p>
-                )}
-              </div>
-            )}
           </div>
         </div>
       )}

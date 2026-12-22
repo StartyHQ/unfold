@@ -170,6 +170,7 @@ export async function websiteCampaignLibrary(user: string) {
     await db()
       .select({
         chat: websiteCampaigns.id,
+        customTitle: websiteCampaigns.title,
         website: websiteCampaigns.website,
         name: sql<string | null>`${websiteCampaigns.ideaBoard}->'kit'->>'name'`,
         kit: sql<IdeaKit | null>`${websiteCampaigns.ideaBoard}->'kit'`,
@@ -192,7 +193,7 @@ export async function websiteCampaignLibrary(user: string) {
       .orderBy(desc(websiteCampaigns.updatedAt))
   ).map((row) => ({
     ...row,
-    title: row.name || new URL(row.website).hostname,
+    title: row.customTitle || row.name || new URL(row.website).hostname,
     type: 'website' as const,
   }));
 }
@@ -211,7 +212,7 @@ async function getWebsite(user: string, id: string) {
             'The scan stopped before Unfold could verify any website details.',
         }
       : row.scan;
-  return { id, website: row.website, scan };
+  return { id, title: row.title, website: row.website, scan };
 }
 
 export async function getWebsiteCampaign(user: string, id: string) {

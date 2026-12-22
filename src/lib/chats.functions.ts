@@ -44,7 +44,12 @@ export const myChats = createServerFn({ method: 'GET' })
       projectMetadata(user.id),
     ]);
     // Older conversations can predate the metadata row; they are all designs.
-    const chats = all.filter(({ chat }) => metadata.get(chat)?.kind !== 'deck');
+    const chats = all
+      .filter(({ chat }) => metadata.get(chat)?.kind !== 'deck')
+      .map((project) => ({
+        ...project,
+        title: metadata.get(project.chat)?.title ?? project.title,
+      }));
     for (let offset = 0; offset < chats.length; offset += 8) {
       await Promise.all(
         chats.slice(offset, offset + 8).map(async (project) => {

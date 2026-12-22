@@ -56,8 +56,12 @@ export const updateCampaignIdea = createServerFn({ method: 'POST' })
         ideaId: z.uuid(),
         prompt: z.string().trim().min(1).max(1800).optional(),
         dismiss: z.literal(true).optional(),
+        undo: z.literal(true).optional(),
       })
-      .refine(({ prompt, dismiss }) => Boolean(prompt) !== Boolean(dismiss))
+      .refine(
+        ({ prompt, dismiss, undo }) =>
+          [prompt, dismiss, undo].filter(Boolean).length === 1
+      )
   )
   .handler(async ({ data }) =>
     changeIdea((await requireUser()).id, data.id, data.ideaId, data)

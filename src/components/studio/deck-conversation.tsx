@@ -23,8 +23,11 @@ export function DeckConversation({
   viewerId,
   chat,
   open,
+  pastChats,
+  onCloseEdge,
   messages,
   card,
+  savedVersions,
   status,
   placeholder,
   controls,
@@ -41,8 +44,11 @@ export function DeckConversation({
   viewerId: string;
   chat: string;
   open: boolean;
+  pastChats?: { open: boolean; onOpenChange: (open: boolean) => void };
+  onCloseEdge?: () => void;
   messages: DeckMessage[];
   card?: ReactNode;
+  savedVersions?: ReactNode;
   status?: ReactNode;
   placeholder: string;
   controls?: ReactNode;
@@ -85,6 +91,7 @@ export function DeckConversation({
     <ConversationPanel
       id="deck-conversation"
       hidden={!open}
+      onCloseEdge={onCloseEdge}
       className={
         open
           ? 'sight-workbench-chat flex flex-col'
@@ -92,12 +99,22 @@ export function DeckConversation({
       }
     >
       <ConversationHeader className="sight-chat-header">
-        <h2 className="text-sm font-medium">Conversation</h2>
+        {!pastChats && <h2 className="text-sm font-medium">Conversation</h2>}
         <ConversationHistory
           title="Presentation history"
-          open={historyOpen}
-          onOpenChange={setHistoryOpen}
+          open={pastChats?.open ?? historyOpen}
+          onOpenChange={pastChats?.onOpenChange ?? setHistoryOpen}
+          hideTrigger={Boolean(pastChats)}
         >
+          {pastChats && (
+            <Link
+              to="/studio"
+              search={{ product: 'presentations' }}
+              className="block px-2 py-2 text-sm hover:bg-accent"
+            >
+              New presentation
+            </Link>
+          )}
           {projects.isPending ? (
             <p
               className="px-2 py-1.5 text-xs text-muted-foreground"
@@ -125,7 +142,9 @@ export function DeckConversation({
                       to="/studio/presentations/$presentationId"
                       params={{ presentationId: id }}
                       aria-current={entry.chat === chat ? 'page' : undefined}
-                      onClick={() => setHistoryOpen(false)}
+                      onClick={() =>
+                        (pastChats?.onOpenChange ?? setHistoryOpen)(false)
+                      }
                       className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted"
                     >
                       {entry.title}
@@ -177,6 +196,7 @@ export function DeckConversation({
             </p>
           )}
           {cardIndex < 0 && card}
+          {savedVersions}
         </div>
       </ConversationLog>
       <div className="sight-chat-dock flex w-full shrink-0 flex-col">

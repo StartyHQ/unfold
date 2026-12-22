@@ -869,12 +869,12 @@ function HtmlPreview({
   }, [prepared, picture.data, source, edits, images, directActive, prototype]);
   const { html } = rendered;
   const width = viewport === 'desktop' ? 1440 : 390;
-  const fitWidth = workbench ? Math.max(1, size.width - 48) : size.width;
+  const fitWidth = workbench ? Math.max(1, size.width - 12) : size.width;
   const designHeight = viewport === 'desktop' ? 900 : 844;
   const compactCanvas = size.width < 600;
   // Leave space for the actions, palette and fixed zoom dock at Fit. On a
   // very short canvas, keep part of the height for the artboard itself.
-  const bottomRoom = compactCanvas ? 310 : 315;
+  const bottomRoom = exportSlot ? 24 : compactCanvas ? 310 : 315;
   const canvasPadding = Math.min(bottomRoom + 28, size.height * 0.76);
   const fitScale = size.width
     ? Math.min(
@@ -1385,25 +1385,27 @@ function HtmlPreview({
       {workbench && exportSlot && (
         <>
           <div className="px-3">{versionPicker}</div>
-          <div className="calm-style-panel px-3" hidden={toolMode !== 'style'}>
-            {applyScheme && !waiting && (
-              <ColorSchemeStrip
-                html={source}
-                frameHtml={html}
-                versionId={versionId}
-                frameRef={iframe}
-                seed={chatId}
-                scrollable={paid}
-                onApply={applyScheme}
-                {...themeControls}
-                hidden={toolMode !== 'style'}
-              />
-            )}
-          </div>
           <EditorTools
+            style={
+              <div className="calm-style-panel p-3">
+                {applyScheme && !waiting && (
+                  <ColorSchemeStrip
+                    html={source}
+                    frameHtml={html}
+                    versionId={versionId}
+                    frameRef={iframe}
+                    seed={chatId}
+                    scrollable={paid}
+                    onApply={applyScheme}
+                    {...themeControls}
+                    hidden={toolMode !== 'style'}
+                  />
+                )}
+              </div>
+            }
             mode={toolMode}
             onMode={(mode) => {
-              if (toolMode === 'edit' && !mode) {
+              if (toolMode === 'edit' && mode !== 'edit') {
                 if (directActive && dirty) {
                   setConfirmAction('close');
                   return;

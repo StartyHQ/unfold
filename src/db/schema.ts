@@ -106,6 +106,7 @@ export const brandKits = pgTable(
 export const campaigns = pgTable(
   'campaigns',
   {
+    title: text(),
     id: uuid().primaryKey().defaultRandom(),
     userId: uuid()
       .notNull()
@@ -132,6 +133,7 @@ export const campaigns = pgTable(
 export const websiteCampaigns = pgTable(
   'website_campaigns',
   {
+    title: text(),
     id: uuid().primaryKey().defaultRandom(),
     userId: uuid()
       .notNull()
@@ -178,6 +180,7 @@ export const campaignIdeas = pgTable(
       .references(() => websiteCampaigns.id, { onDelete: 'cascade' }),
     idea: jsonb().$type<import('@/lib/campaign-ideas').PostIdea>().notNull(),
     dismissed: boolean().notNull().default(false),
+    dismissedAt: timestamp({ withTimezone: true }),
     position: integer().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

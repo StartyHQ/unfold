@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { CreditGuide } from './credit-guide';
 import { ConversationToggle } from './conversation-panel';
+import { ProjectMenu } from './project-menu';
 import { DeckOutline } from './deck-outline';
 import { DeckEditor } from './deck-editor';
 import { DeckMaking } from './deck-making';
@@ -82,6 +83,7 @@ export function DeckWorkspace({
   }, [toggleChat]);
   const chatToggle = (
     <ConversationToggle
+      className={chatOpen ? 'round-chat-close' : 'round-chat-open'}
       open={chatOpen}
       controls="deck-conversation"
       shortcut="H"
@@ -99,6 +101,8 @@ export function DeckWorkspace({
         outline={deck.outline}
         chatOpen={chatOpen}
         chatToggle={chatToggle}
+        openChat={() => setChatOpen(true)}
+        closeChat={() => setChatOpen(false)}
       />
     );
   return (
@@ -112,9 +116,16 @@ export function DeckWorkspace({
           <ArrowLeft />
         </Link>
         {deck?.outline && chatToggle}
-        <h1 className="mr-auto min-w-0 truncate text-sm font-semibold">
-          {deck?.title || title || 'Untitled presentation'}
-        </h1>
+        <div className="mr-auto min-w-0">
+          {deck && (
+            <ProjectMenu
+              project={{ id: chat, kind: 'presentations' }}
+              title={deck.title || title || 'Untitled presentation'}
+              viewerId={viewerId}
+              header
+            />
+          )}
+        </div>
         <span
           className="flex items-center gap-2 text-xs text-muted-foreground"
           role="status"

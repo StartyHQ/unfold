@@ -122,7 +122,7 @@
     --sight-thread: 330px;
   }
   .calm-editor-header {
-    min-height: 72px;
+    min-height: 68px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -166,6 +166,139 @@
   }
   .calm-editor .calm-mobile-chat-toggle {
     display: none;
+  }
+  .round-editor-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    gap: 16px;
+    padding: 0 24px 28px 28px;
+  }
+  .calm-editor-header:has(.round-tools-slot:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .round-tools-slot {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .calm-editor-header > :nth-child(2) {
+    justify-self: end;
+  }
+  .round-tools-slot:empty,
+  .round-edit-slot:empty,
+  .round-style-slot:empty {
+    display: none;
+  }
+  .round-edit-slot {
+    display: grid;
+    justify-items: center;
+    padding: 0 16px 8px;
+  }
+  .round-style-slot {
+    flex: 0 0 300px;
+    min-width: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+  }
+  .round-history-anchor {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .calm-editor .sight-chat-header:has(.round-history-anchor) {
+    position: absolute;
+    inset: 0 auto auto 24px;
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .calm-editor .sight-workbench-chat {
+    border-radius: var(--radius-xl);
+  }
+  .calm-editor .round-chat-open {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    z-index: 5;
+  }
+  .calm-editor .sight-canvas-controls [aria-label='Canvas zoom'] {
+    display: none;
+  }
+  .calm-editor .sight-moving-grid {
+    background: none;
+  }
+  .calm-editor .calm-deck-stage {
+    background-image: none;
+  }
+  .calm-editor .sight-canvas :is(.sight-generating, .sight-canvas-empty) {
+    background-image: none;
+  }
+  .round-style-slot .unfold-schemes__head {
+    flex-wrap: wrap;
+  }
+  .round-style-slot .unfold-schemes__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .round-style-slot .unfold-scheme {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: 1;
+  }
+  @media (min-width: 768px) {
+    .calm-editor .round-editor-body .sight-editor-body[data-panel='open'] {
+      grid-template-columns: 320px minmax(0, 1fr);
+      grid-template-areas: 'chat canvas';
+      grid-template-rows: minmax(0, 1fr);
+      column-gap: 16px;
+    }
+    .calm-editor
+      .round-editor-body:has(.round-style-slot:not(:empty))
+      .sight-editor-body[data-panel='open'] {
+      grid-template-columns: 288px minmax(0, 1fr);
+    }
+    .round-style-slot {
+      align-self: center;
+      max-height: 100%;
+    }
+  }
+  @media (max-width: 767px) {
+    .calm-editor-header:has(.round-tools-slot:not(:empty)) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 8px 16px;
+      row-gap: 4px;
+    }
+    .calm-editor .round-tools-slot {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .round-editor-body {
+      flex-direction: column;
+      gap: 8px;
+      padding: 0 16px 16px;
+    }
+    .round-style-slot {
+      flex: 0 1 auto;
+      max-height: 30dvh;
+    }
+    .round-deck-looks {
+      display: flex;
+      overflow-x: auto;
+      align-items: center;
+    }
+    .round-style-slot .unfold-schemes__list {
+      display: flex;
+      overflow-x: auto;
+    }
+    .round-style-slot .unfold-scheme {
+      flex: 0 0 7rem;
+    }
   }
   .calm-meter {
     appearance: none;
@@ -217,15 +350,6 @@
     .calm-editor .sight-workbench-chat {
       max-height: 33dvh;
       min-width: 0;
-    }
-    .calm-editor:not([data-full-chat])
-      .sight-chat-thread
-      > div:has(> [data-calm-reply])
-      > :not([data-calm-reply]):not(:last-child),
-    .calm-editor:not([data-full-chat])
-      .sight-chat-thread
-      [data-calm-reply]:has(~ [data-calm-reply]) {
-      display: none;
     }
     .calm-editor:not([data-full-chat]) .sight-chat-header {
       height: auto;

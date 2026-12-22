@@ -79,7 +79,7 @@ export async function readIdeaBoard(user: string, id: string) {
         }
       : row.ideaBoard;
   const ideas = (await ideasFor(id)).filter((item) => !item.dismissed);
-  return { id, website: row.website, board, ideas };
+  return { id, title: row.title, website: row.website, board, ideas };
 }
 
 function saveBoard(user: string, id: string, board: IdeaBoard) {
@@ -853,11 +853,27 @@ export async function changeIdea(
   user: string,
   id: string,
   ideaId: string,
-  change: { prompt?: string; dismiss?: boolean }
+  change: { prompt?: string; dismiss?: boolean; undo?: boolean }
 ) {
   const { board } = await requireBoard(user, id);
   if (busy(board))
     throw new PublicError('Wait for this campaign to finish its current pass.');
+  if (change.undo) {
+    const [restored] = await db()
+      .update(campaignIdeas)
+      .set({ dismissed: false, dismissedAt: null })
+      .where(
+        and(
+          eq(campaignIdeas.campaignId, id),
+          eq(campaignIdeas.id, ideaId),
+          eq(campaignIdeas.dismissed, true),
+          sql`${campaignIdeas.dismissedAt} > now() - interval '10 seconds'`
+        )
+      )
+      .returning({ id: campaignIdeas.id });
+    if (!restored) throw new PublicError('The time to undo has passed.');
+    return;
+  }
   const [row] = await db()
     .select()
     .from(campaignIdeas)
@@ -879,7 +895,11 @@ export async function changeIdea(
         };
   await db()
     .update(campaignIdeas)
-    .set({ idea: next, dismissed: Boolean(change.dismiss) })
+    .set({
+      idea: next,
+      dismissed: Boolean(change.dismiss),
+      dismissedAt: change.dismiss ? sql`now()` : null,
+    })
     .where(
       and(eq(campaignIdeas.id, ideaId), eq(campaignIdeas.dismissed, false))
     );

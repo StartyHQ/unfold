@@ -133,13 +133,14 @@ export type AgentChatProps = {
     setDraft: (text: string) => void;
     maxLength: number;
     options: ReactNode;
-    optionSummary?: string;
+    pastChats?: { open: boolean; onOpenChange: (open: boolean) => void };
     prepare: (text: string, chatId: string) => string;
     sendBlocked?: boolean;
     requestedChat?: string;
     workbench?: boolean;
     promptOpen?: boolean;
     conversationOpen?: boolean;
+    onCloseEdge?: () => void;
     dashboard?: boolean;
     onSubmitChat?: (chatId: string) => void;
     onNewChat?: () => void;
@@ -610,7 +611,6 @@ function PageChat({
   const compact = Boolean(studio?.dashboard && studio.workbench);
   const inDesignWorkspace = studio?.dashboard && studio.workbench;
   const homeComposer = Boolean(studio?.dashboard && !studio.workbench);
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const composer = (
     <ConversationComposer
       data-boo-prompt={studio && !studio.workbench ? '' : undefined}
@@ -733,42 +733,10 @@ function PageChat({
         }}
       />
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2.5">
-        {homeComposer ? (
-          <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xl"
-                  aria-label="Design options"
-                />
-              }
-            >
-              <PlusIcon />
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72">
-              <div className="grid gap-2">
-                {studio?.options}
-                <AttachButton
-                  onPick={(picked) => {
-                    if (!picked?.length) return;
-                    attach(picked);
-                    setOptionsOpen(false);
-                  }}
-                  disabled={chat.approval !== null}
-                  label="Add a picture"
-                  className="justify-start"
-                />
-                {accounts.length > 0 && (
-                  <ConnectedAccounts usedBy={agent} manage={manage} />
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-        ) : !studio || studio.dashboard ? (
+        {!studio || studio.dashboard ? (
           <AttachButton onPick={attach} disabled={chat.approval !== null} />
         ) : null}
-        {!homeComposer && studio?.options}
+        {studio?.options}
         {homeComposer || accounts.length === 0 ? null : (
           <Popover>
             <PopoverTrigger
@@ -820,6 +788,7 @@ function PageChat({
       key="conversation"
       id={studio?.workbench ? 'design-conversation' : undefined}
       hidden={designChatClosed}
+      onCloseEdge={studio?.onCloseEdge}
       className={cn(
         'min-h-0 min-w-0 items-stretch',
         !designChatClosed && 'flex',
@@ -873,7 +842,7 @@ function PageChat({
             studio?.dashboard && 'sight-chat-header'
           )}
         >
-          {studio ? (
+          {studio && !studio.pastChats ? (
             <h2 className="text-sm font-medium">
               {studio.dashboard ? 'Conversation' : 'Design prompt'}
             </h2>
@@ -921,12 +890,25 @@ function PageChat({
             </div>
           ) : studio ? (
             <ConversationHistory
-              open={historyOpen}
-              onOpenChange={setHistoryOpen}
+              open={studio.pastChats?.open ?? historyOpen}
+              onOpenChange={studio.pastChats?.onOpenChange ?? setHistoryOpen}
               triggerRef={historyTrigger}
+              hideTrigger={Boolean(studio.pastChats)}
               finalFocus={historyDelete ? false : undefined}
               title="Design chat history"
             >
+              {studio.pastChats && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    studio.pastChats?.onOpenChange(false);
+                    startNew();
+                  }}
+                >
+                  New chat
+                </Button>
+              )}
               {chat.historyLoading && chat.chats.length === 0 ? (
                 <div
                   aria-label="Loading design chats"
@@ -966,6 +948,7 @@ function PageChat({
                           title={label}
                           onClick={() => {
                             setHistoryOpen(false);
+                            studio.pastChats?.onOpenChange(false);
                             openChat(entry.chat);
                           }}
                           className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -1038,14 +1021,16 @@ function PageChat({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={studio ? 'New design conversation' : 'New chat'}
-            onClick={startNew}
-          >
-            <SquarePenIcon strokeWidth={1.5} />
-          </Button>
+          {!studio?.pastChats && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={studio ? 'New design conversation' : 'New chat'}
+              onClick={startNew}
+            >
+              <SquarePenIcon strokeWidth={1.5} />
+            </Button>
+          )}
         </ConversationHeader>
         <div
           className={
@@ -1202,18 +1187,16 @@ function PageChat({
               })}
             >
               {composer}
-              {homeComposer && !optionsOpen && studio?.optionSummary && (
-                <p className="text-sm text-muted-foreground">
-                  {studio.optionSummary}
-                </p>
-              )}
-              {(!studio?.dashboard || !started) && (
-                <ConversationDisclaimer
-                  className={studio ? 'px-1' : 'text-center'}
-                >
-                  {aiNote}
-                </ConversationDisclaimer>
-              )}
+              {!homeComposer &&
+                (!studio?.dashboard ||
+                  !started ||
+                  Boolean(studio.workbench)) && (
+                  <ConversationDisclaimer
+                    className={studio ? 'px-1' : 'text-center'}
+                  >
+                    {aiNote}
+                  </ConversationDisclaimer>
+                )}
             </div>
             {!started && suggestions.length > 0 ? (
               <div className="-mx-4 -my-1 flex [scrollbar-width:none] flex-nowrap items-center justify-start gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">

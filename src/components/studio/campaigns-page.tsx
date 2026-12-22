@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUp, Megaphone } from 'lucide-react';
+import { ArrowUp, Camera, Megaphone, Music2 } from 'lucide-react';
+import { cn } from 'cn';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 
@@ -37,7 +38,10 @@ export function CampaignsPage({
   const input = useRef<HTMLInputElement>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
-  const projects = useQuery(campaignsQuery(viewerId));
+  const projects = useQuery({
+    ...campaignsQuery(viewerId),
+    enabled: !embedded,
+  });
   const matches = (projects.data ?? []).filter(({ title }) =>
     title.toLowerCase().includes(filter.trim().toLowerCase())
   );
@@ -124,18 +128,21 @@ export function CampaignsPage({
               >
                 <ArrowUp />
               </Button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <fieldset className="space-y-2">
+              <fieldset className="col-span-2 px-1">
                 <legend className="sr-only">Platforms</legend>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {platformIds.map((platform) => (
                     <Button
                       key={platform}
-                      size="xl"
-                      variant={
-                        selected.includes(platform) ? 'secondary' : 'ghost'
-                      }
+                      size="icon-xl"
+                      variant="ghost"
+                      aria-label={platforms[platform]}
+                      title={platforms[platform]}
+                      className={cn(
+                        selected.includes(platform)
+                          ? 'bg-accent text-ring'
+                          : 'text-muted-foreground'
+                      )}
                       aria-pressed={selected.includes(platform)}
                       disabled={start.isPending}
                       onClick={() =>
@@ -146,11 +153,25 @@ export function CampaignsPage({
                         )
                       }
                     >
-                      {platforms[platform]}
+                      {platform === 'instagram' ? (
+                        <Camera aria-hidden />
+                      ) : platform === 'tiktok' ? (
+                        <Music2 aria-hidden />
+                      ) : (
+                        <span aria-hidden>
+                          {platform === 'linkedin'
+                            ? 'in'
+                            : platform === 'facebook'
+                              ? 'f'
+                              : 'X'}
+                        </span>
+                      )}
                     </Button>
                   ))}
                 </div>
               </fieldset>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
                 <input
                   type="checkbox"

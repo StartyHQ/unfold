@@ -7,7 +7,7 @@ import {
   useMatch,
 } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowLeft, Globe, Smartphone } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -28,32 +28,14 @@ import { PresentationsPage } from '@/components/studio/presentations-page';
 import { CampaignsPage } from '@/components/studio/campaigns-page';
 import { CalmHome } from '@/components/studio/calm-home';
 import { ProjectShare } from '@/components/studio/project-share';
-import { ProjectTitle } from '@/components/studio/project-title';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ProjectMenu } from '@/components/studio/project-menu';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useSightlineProjects } from '@/hooks/use-sightline-projects';
 import { EditorShell } from '@/components/studio/editor-shell';
 import { designVersions } from '@/lib/design-versions';
 import { promptLimit } from '@/lib/design';
-import { designIdeas, type DesignIdea } from '@/lib/design-ideas';
 import {
   designChatId,
   designPageId,
@@ -129,11 +111,7 @@ export const Route = createFileRoute('/studio')({
   component: StudioPage,
 });
 
-const modes = [
-  { value: 'design', label: 'Design' },
-  { value: 'plan', label: 'Plan first' },
-] as const;
-type Mode = (typeof modes)[number]['value'];
+type Mode = 'design' | 'plan';
 
 const wideWorkspace = '(min-width: 1280px)';
 function subscribeToWorkspaceWidth(notify: () => void) {
@@ -260,7 +238,7 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
   const [mode, setMode] = useState<Mode>('design');
   const [reopenFitRequest, requestReopenFit] = useState(0);
-  const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
+  const [pastChats, setPastChats] = useState(false);
   const [conversation, setConversation] = useState<{
     chat: string;
     open: boolean;
@@ -306,7 +284,7 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
       chat: requestedChat,
       open: !(current?.chat === requestedChat ? current.open : wide),
     }));
-  }, [requestedChat, wide]);
+  }, [requestedChat, wide, setConversation]);
   const canPresent =
     !directDirty &&
     available?.chat === requestedChat &&
@@ -346,18 +324,6 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
         () => requestAnimationFrame(focusPrompt)
       );
     else focusPrompt();
-  }
-
-  function applyIdea(idea: DesignIdea) {
-    setPrompt(idea.prompt);
-    setFormat(idea.format);
-    setIdeaToUse(null);
-    requestAnimationFrame(focusPrompt);
-  }
-
-  function chooseIdea(idea: DesignIdea) {
-    if (prompt.trim() && prompt !== idea.prompt) setIdeaToUse(idea);
-    else applyIdea(idea);
   }
 
   useEffect(() => {
@@ -425,6 +391,7 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
           </PendingIcon>
         </Link>
         <ConversationToggle
+          className={conversationOpen ? 'round-chat-close' : 'round-chat-open'}
           ref={chatToggle}
           open={conversationOpen}
           controls="design-conversation"
@@ -432,11 +399,16 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
           onClick={toggleConversation}
         />
         {project ? (
-          <ProjectTitle
+          <ProjectMenu
             key={project.chat}
-            chat={requestedChat}
+            project={{ id: requestedChat, kind: 'designs' }}
             title={project.title}
             viewerId={viewerId}
+            header
+            onHistory={() => {
+              if (!conversationOpen) toggleConversation();
+              setPastChats(true);
+            }}
           />
         ) : (
           <h1 className="truncate text-sm font-medium">Untitled project</h1>
@@ -507,8 +479,12 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
             maxLength: promptLimit,
             requestedChat,
             workbench,
+            pastChats: workbench
+              ? { open: pastChats, onOpenChange: setPastChats }
+              : undefined,
             promptOpen,
             conversationOpen,
+            onCloseEdge: workbench ? toggleConversation : undefined,
             sendBlocked: directDirty,
             targetLabel:
               target?.chat === requestedChat
@@ -545,49 +521,37 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
                 >
                   <Button
                     type="button"
-                    size="xl"
-                    variant={format === 'mobile' ? 'secondary' : 'ghost'}
-                    aria-pressed={format === 'mobile'}
-                    onClick={() => setFormat('mobile')}
-                  >
-                    <Smartphone data-icon="inline-start" /> App
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xl"
+                    size="sm"
                     variant={format === 'desktop' ? 'secondary' : 'ghost'}
                     aria-pressed={format === 'desktop'}
                     onClick={() => setFormat('desktop')}
                   >
-                    <Globe data-icon="inline-start" /> Website
+                    Website
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={format === 'mobile' ? 'secondary' : 'ghost'}
+                    aria-pressed={format === 'mobile'}
+                    onClick={() => setFormat('mobile')}
+                  >
+                    App
                   </Button>
                 </div>
-                <Select
-                  items={modes}
-                  value={mode}
-                  onValueChange={(next) => {
-                    if (next) setMode(next);
-                  }}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === 'plan' ? 'default' : 'ghost'}
+                  className={cn('ml-auto', {
+                    'bg-ring text-primary-foreground': mode === 'plan',
+                  })}
+                  aria-pressed={mode === 'plan'}
+                  onClick={() => setMode(mode === 'plan' ? 'design' : 'plan')}
                 >
-                  <SelectTrigger size="sm" aria-label="Prompt mode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modes.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  Plan first
+                </Button>
               </>
             ),
-            optionSummary: [
-              format === 'mobile' ? 'App' : '',
-              mode === 'plan' ? 'Plan first' : '',
-            ]
-              .filter(Boolean)
-              .join(' · '),
             replySlot: workbench ? registerReply : undefined,
             assistantStatus: (message, writing, index, messages) => {
               if (
@@ -661,51 +625,6 @@ function DesignWorkspace({ viewerId }: { viewerId: string }) {
           }}
         />
       </div>
-      {!workbench ? (
-        <>
-          <Reveal
-            delay={120}
-            className="sight-suggestions mx-auto flex max-w-[46rem] flex-wrap items-center justify-center gap-2"
-          >
-            {designIdeas.slice(0, 3).map((idea) => (
-              <Button
-                key={idea.title}
-                variant="ghost"
-                size="xl"
-                className="text-muted-foreground"
-                onClick={() => chooseIdea(idea)}
-              >
-                {idea.title}
-              </Button>
-            ))}
-          </Reveal>
-        </>
-      ) : null}
-      <AlertDialog
-        open={ideaToUse !== null}
-        onOpenChange={(open) => {
-          if (!open) setIdeaToUse(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Replace your current prompt?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The selected idea will replace the text in your prompt.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep my draft</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (ideaToUse) applyIdea(ideaToUse);
-              }}
-            >
-              Use idea
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
   return workbench ? (

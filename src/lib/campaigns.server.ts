@@ -46,7 +46,7 @@ export async function campaignLibrary(user: string) {
   return db()
     .select({
       chat: campaigns.id,
-      title: sql<string>`${brandKits.kit}->>'name'`,
+      title: sql<string>`coalesce(${campaigns.title}, ${brandKits.kit}->>'name')`,
       logo: sql<BrandAsset | null>`${brandKits.kit}->'logo'->'light'`,
       colours: sql<BrandKit['colours']>`${brandKits.kit}->'colours'`,
       edited: campaigns.updatedAt,
@@ -69,6 +69,7 @@ export async function ownCampaign(user: string, id: string) {
   const [row] = await db()
     .select({
       id: campaigns.id,
+      title: campaigns.title,
       brandId: brandKits.id,
       kit: brandKits.kit,
       revision: brandKits.revision,

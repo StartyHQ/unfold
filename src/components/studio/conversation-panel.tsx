@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, Ref } from 'react';
+import { useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { cn } from 'cn';
 import {
   ArrowDown,
@@ -15,12 +15,52 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 
-export function ConversationPanel(props: ComponentProps<'div'>) {
+export function ConversationPanel({
+  onCloseEdge,
+  children,
+  ...props
+}: ComponentProps<'div'> & { onCloseEdge?: () => void }) {
   return (
     <div
       {...props}
-      className={cn('min-h-0 min-w-0 items-stretch', props.className)}
-    />
+      className={cn('min-h-0 min-w-0 items-stretch', props.className, {
+        relative: Boolean(onCloseEdge),
+      })}
+    >
+      {children}
+      {onCloseEdge && !props.hidden && <ConversationEdge close={onCloseEdge} />}
+    </div>
+  );
+}
+
+export function ConversationEdge({ close }: { close: () => void }) {
+  const start = useRef<number | null>(null);
+  return (
+    <button
+      type="button"
+      aria-label="Hide chat"
+      title="Click or drag left to hide chat"
+      className="absolute inset-y-0 -right-2 z-10 hidden w-4 cursor-ew-resize touch-none items-center justify-center focus-visible:outline-2 focus-visible:outline-ring lg:flex"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        start.current = event.clientX;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerUp={(event) => {
+        const distance =
+          start.current === null ? 50 : event.clientX - start.current;
+        start.current = null;
+        if (distance < -24 || Math.abs(distance) < 5) close();
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+      onClick={(event) => {
+        if (event.detail === 0) close();
+      }}
+    >
+      <span aria-hidden className="h-8 w-0.5 rounded-full bg-border" />
+    </button>
   );
 }
 
@@ -41,12 +81,14 @@ export function ConversationHistory({
   title,
   triggerRef,
   finalFocus,
+  hideTrigger,
   ...props
 }: Omit<ComponentProps<typeof Popover>, 'children'> & {
   children: ReactNode;
   title: string;
   triggerRef?: Ref<HTMLButtonElement>;
   finalFocus?: boolean;
+  hideTrigger?: boolean;
 }) {
   return (
     <Popover {...props}>
@@ -56,7 +98,13 @@ export function ConversationHistory({
           <Button
             variant="ghost"
             size="sm"
-            className="ml-auto text-muted-foreground"
+            className={
+              hideTrigger
+                ? 'round-history-anchor'
+                : 'ml-auto text-muted-foreground'
+            }
+            tabIndex={hideTrigger ? -1 : undefined}
+            aria-hidden={hideTrigger || undefined}
           />
         }
       >
