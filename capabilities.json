@@ -18,6 +18,30 @@
           "for": "publish approved campaign artwork and caption to the person's Instagram professional account, then confirm delivery"
         }
       ]
+    },
+    {
+      "toolkit": "facebook",
+      "account": "end_user",
+      "tools": [
+        { "tool": "FACEBOOK_LIST_MANAGED_PAGES", "version": "20261211_01" }
+      ],
+      "uses": [
+        {
+          "where": "src/lib/posting-connections.functions.ts#myPostingConnection",
+          "for": "check whether the signed-in person's Facebook connection can read their managed Pages"
+        }
+      ]
+    },
+    {
+      "toolkit": "linkedin",
+      "account": "end_user",
+      "tools": [{ "tool": "LINKEDIN_GET_MY_INFO", "version": "20261210_00" }],
+      "uses": [
+        {
+          "where": "src/lib/posting-connections.functions.ts#myPostingConnection",
+          "for": "check whether the signed-in person's LinkedIn connection can read their own profile"
+        }
+      ]
     }
   ],
   "conversational_agent@14": {
