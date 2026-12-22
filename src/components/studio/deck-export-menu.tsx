@@ -33,7 +33,7 @@ export function DeckExportMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" size="sm" loading={save.isPending} />}
+        render={<Button size="xl" loading={save.isPending} />}
       >
         Export
       </DropdownMenuTrigger>

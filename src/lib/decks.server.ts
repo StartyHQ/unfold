@@ -68,7 +68,7 @@ export async function updateOutline(
     .update(p)
     .set({
       outline,
-      title: outline.title,
+      title: sql`CASE WHEN ${p.title} = ${p.outline}->>'title' THEN ${outline.title} ELSE ${p.title} END`,
       outlineRevision: sql`${p.outlineRevision} + 1`,
       deckEditedAt: new Date(),
     })
@@ -260,6 +260,7 @@ export async function deckSource(user: string, chat: string) {
     designConversationTitle(messages) ||
     'Source design';
   return {
+    title,
     html: cover.html,
     look: lookForDesign(cover.html, title),
     text: cover.html

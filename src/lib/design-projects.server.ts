@@ -48,12 +48,12 @@ export async function listProjectsOfKind(userId: string, kind: ProjectKind) {
 export async function registerDesignProject(
   userId: string,
   chatId: string,
-  kind: ProjectKind
+  kind: ProjectKind,
+  title = ''
 ) {
-  // Keep automatic titles in use until the owner renames the project.
   await db()
     .insert(designProjects)
-    .values({ userId, chatId, kind, title: '' })
+    .values({ userId, chatId, kind, title })
     .onConflictDoNothing();
 }
 

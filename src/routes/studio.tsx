@@ -7,7 +7,7 @@ import {
   useMatch,
 } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { ArrowLeft, CircleHelp, Globe, Play, Smartphone } from 'lucide-react';
+import { ArrowLeft, Globe, Smartphone } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -19,21 +19,16 @@ import {
 import { AgentChat } from '@/components/agent-chat';
 import { AuthFlow } from '@/components/auth-flow';
 import { HtmlDesignCanvas } from '@/components/html-design-canvas';
-import { ModeToggle } from '@/components/mode-toggle';
 import { PendingIcon } from '@/components/page-pending';
-import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
 import { AccountButton } from '@/components/studio/account-button';
 import { PrivateProjectLink } from '@/components/studio/private-project-link';
-import { CreditGuide } from '@/components/studio/credit-guide';
 import { ConversationToggle } from '@/components/studio/conversation-panel';
-import { InspirationGallery } from '@/components/studio/inspiration-gallery';
 import { PresentationsPage } from '@/components/studio/presentations-page';
 import { CampaignsPage } from '@/components/studio/campaigns-page';
-import { ProductSidebar } from '@/components/studio/product-sidebar';
+import { CalmHome } from '@/components/studio/calm-home';
 import { ProjectShare } from '@/components/studio/project-share';
 import { ProjectTitle } from '@/components/studio/project-title';
-import { RecentProjects } from '@/components/studio/sightline-projects';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,12 +43,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -61,6 +50,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useSightlineProjects } from '@/hooks/use-sightline-projects';
+import { EditorShell } from '@/components/studio/editor-shell';
+import { designVersions } from '@/lib/design-versions';
 import { promptLimit } from '@/lib/design';
 import { designIdeas, type DesignIdea } from '@/lib/design-ideas';
 import {
@@ -81,8 +72,16 @@ import {
 import { restoreSignInDraft, useDesignDraft } from '@/stores/design-draft';
 
 export const Route = createFileRoute('/studio')({
-  validateSearch: (search): { product?: 'designs' } =>
-    search.product === designs.id ? { product: designs.id } : {},
+  validateSearch: (
+    search
+  ): {
+    product?: 'designs' | 'presentations' | 'campaigns';
+  } =>
+    search.product === designs.id ||
+    search.product === presentations.id ||
+    search.product === campaignsProduct.id
+      ? { product: search.product }
+      : {},
   beforeLoad: async ({ context, location, search }) => {
     if (!context.viewer)
       throw redirect({
@@ -97,11 +96,25 @@ export const Route = createFileRoute('/studio')({
       const last = await context.queryClient.ensureQueryData(
         lastStudioProductQuery(context.viewer.id)
       );
-      if (last === presentations.id)
-        throw redirect({ to: presentations.to, replace: true });
-      if (last === campaignsProduct.id)
-        throw redirect({ to: campaignsProduct.to, replace: true });
+      if (last && last !== designs.id)
+        throw redirect({
+          to: '/studio',
+          search: { product: last },
+          replace: true,
+        });
     }
+    if (location.pathname.replace(/\/$/, '') === presentations.to)
+      throw redirect({
+        to: '/studio',
+        search: { product: presentations.id },
+        replace: true,
+      });
+    if (location.pathname.replace(/\/$/, '') === campaignsProduct.to)
+      throw redirect({
+        to: '/studio',
+        search: { product: campaignsProduct.id },
+        replace: true,
+      });
   },
   head: () => ({
     meta: [
@@ -137,32 +150,30 @@ function StudioPage() {
 }
 
 function StudioProductPage({ viewerId }: { viewerId: string }) {
+  const { product: selected } = Route.useSearch();
   const workspace = useMatch({
     from: '/studio/design/$designId',
-    shouldThrow: false,
-  });
-  const presentationPage = useMatch({
-    from: '/studio/presentations',
     shouldThrow: false,
   });
   const deck = useMatch({
     from: '/studio/presentations/$presentationId',
     shouldThrow: false,
   });
-  const campaignPage = useMatch({
-    from: '/studio/campaigns',
-    shouldThrow: false,
-  });
   const campaign = useMatch({
     from: '/studio/campaigns/$campaignId',
     shouldThrow: false,
   });
-  const product = campaignPage
+  const product = campaign
     ? campaignsProduct
-    : presentationPage
+    : deck
       ? presentations
-      : designs;
-  const [expanded, setExpanded] = useState(true);
+      : workspace
+        ? designs
+        : selected === presentations.id
+          ? presentations
+          : selected === campaignsProduct.id
+            ? campaignsProduct
+            : designs;
   const client = useQueryClient();
   const { mutate: remember } = useMutation({
     scope: { id: `studio-product:${viewerId}` },
@@ -215,45 +226,25 @@ function StudioProductPage({ viewerId }: { viewerId: string }) {
       </div>
     );
   }
-  if (product.id === campaignsProduct.id) {
+  if (!workspace)
     return (
-      <CampaignsPage
+      <CalmHome
+        product={product.id}
         viewerId={viewerId}
-        expanded={expanded}
-        setExpanded={setExpanded}
+        design={<DesignWorkspace viewerId={viewerId} />}
+        slides={<PresentationsPage viewerId={viewerId} embedded />}
+        campaign={<CampaignsPage viewerId={viewerId} embedded />}
       />
     );
-  }
-  if (product.id === presentations.id) {
-    return (
-      <PresentationsPage
-        viewerId={viewerId}
-        expanded={expanded}
-        setExpanded={setExpanded}
-      />
-    );
-  }
   return (
     <>
-      <DesignWorkspace
-        viewerId={viewerId}
-        expanded={expanded}
-        setExpanded={setExpanded}
-      />
+      <DesignWorkspace viewerId={viewerId} />
       <Outlet />
     </>
   );
 }
 
-function DesignWorkspace({
-  viewerId,
-  expanded,
-  setExpanded,
-}: {
-  viewerId: string;
-  expanded: boolean;
-  setExpanded: (expanded: boolean) => void;
-}) {
+function DesignWorkspace({ viewerId }: { viewerId: string }) {
   const navigate = Route.useNavigate();
   const match = useMatch({
     from: '/studio/design/$designId',
@@ -267,7 +258,6 @@ function DesignWorkspace({
   const projects = useSightlineProjects();
   const project = projects.data?.find(({ chat }) => chat === requestedChat);
   const { prompt, format, setPrompt, setFormat } = useDesignDraft();
-  const [filter, setFilter] = useState('');
   const [mode, setMode] = useState<Mode>('design');
   const [reopenFitRequest, requestReopenFit] = useState(0);
   const [ideaToUse, setIdeaToUse] = useState<DesignIdea | null>(null);
@@ -287,6 +277,20 @@ function DesignWorkspace({
     hasDesign: boolean;
   }>();
   const composer = useRef<HTMLDivElement>(null);
+  const [exportSlot, setExportSlot] = useState<HTMLDivElement | null>(null);
+  const [replySlots, setReplySlots] = useState<
+    Record<number, HTMLDivElement | null>
+  >({});
+  const registerReply = useCallback(
+    (index: number, node: HTMLDivElement | null) => {
+      setReplySlots((current) =>
+        (current[index] ?? null) === node
+          ? current
+          : { ...current, [index]: node }
+      );
+    },
+    []
+  );
   const chatToggle = useRef<HTMLButtonElement>(null);
   const promptOpen =
     conversation?.chat === requestedChat ? conversation?.open : undefined;
@@ -399,146 +403,69 @@ function DesignWorkspace({
       accounts={<Link to="/settings" hash="connected-accounts" />}
     />
   );
+  const header = requestedChat ? (
+    <>
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+        <Link
+          to={designs.to}
+          search={{ product: designs.id }}
+          aria-label="Back to projects"
+          title="Back to projects"
+          onClick={() => {
+            setTarget(null);
+            setPrompt('');
+          }}
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+            'shrink-0 text-muted-foreground'
+          )}
+        >
+          <PendingIcon to={designs.to}>
+            <ArrowLeft />
+          </PendingIcon>
+        </Link>
+        <ConversationToggle
+          ref={chatToggle}
+          open={conversationOpen}
+          controls="design-conversation"
+          shortcut="H"
+          onClick={toggleConversation}
+        />
+        {project ? (
+          <ProjectTitle
+            key={project.chat}
+            chat={requestedChat}
+            title={project.title}
+            viewerId={viewerId}
+          />
+        ) : (
+          <h1 className="truncate text-sm font-medium">Untitled project</h1>
+        )}
+      </div>
+      <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+        {viewerId && match && (project?.cover || canPresent) ? (
+          <ProjectShare
+            key={requestedChat}
+            chat={requestedChat}
+            id={match.params.designId}
+            viewerId={viewerId}
+          />
+        ) : project && designPageId(project.chat) ? (
+          <PrivateProjectLink id={designPageId(project.chat)!} />
+        ) : null}
+        <div ref={setExportSlot} className="flex items-center" />
+        <div className="sight-avatar-only">{account}</div>
+      </div>
+    </>
+  ) : null;
   const content = (
-    <main
-      className={cn(
-        'min-w-0',
-        workbench
-          ? 'sight-workspace-main flex min-h-0 flex-col'
-          : 'sight-dash-main relative'
-      )}
-    >
-      {workbench && requestedChat ? (
-        <header className="sight-workspace-bar relative z-45 grid shrink-0 items-center gap-2 border-b bg-card px-2 sm:px-4">
-          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-            <Link
-              to={designs.to}
-              search={{ product: designs.id }}
-              aria-label="Back to projects"
-              title="Back to projects"
-              onClick={() => {
-                setTarget(null);
-                setPrompt('');
-              }}
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-                'shrink-0 text-muted-foreground'
-              )}
-            >
-              <PendingIcon to={designs.to}>
-                <ArrowLeft />
-              </PendingIcon>
-            </Link>
-            <ConversationToggle
-              ref={chatToggle}
-              open={conversationOpen}
-              controls="design-conversation"
-              shortcut="H"
-              onClick={toggleConversation}
-            />
-            {project ? (
-              <ProjectTitle
-                key={project.chat}
-                chat={requestedChat}
-                title={project.title}
-                viewerId={viewerId}
-              />
-            ) : (
-              <h1 className="truncate text-sm font-medium">Untitled project</h1>
-            )}
-          </div>
-          <div
-            className="sight-view-switch flex items-center gap-0.5 rounded-lg border bg-background p-0.5"
-            role="group"
-            aria-label="Workspace mode"
-          >
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-pressed={!prototype}
-              onClick={() => setPresentation(null)}
-            >
-              Design
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={prototype}
-              disabled={!canPresent}
-              onClick={() => setPresentation(requestedChat)}
-            >
-              Prototype
-            </Button>
-          </div>
-          <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
-            <CreditGuide />
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="md:hidden"
-              aria-label="Open prototype"
-              disabled={!canPresent}
-              onClick={() => setPresentation(requestedChat)}
-            >
-              <Play />
-            </Button>
-            <ModeToggle />
-            {viewerId && match && (project?.cover || canPresent) ? (
-              <ProjectShare
-                key={requestedChat}
-                chat={requestedChat}
-                id={match.params.designId}
-                viewerId={viewerId}
-              />
-            ) : project && designPageId(project.chat) ? (
-              <PrivateProjectLink id={designPageId(project.chat)!} />
-            ) : null}
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label="Keyboard shortcuts"
-                    className="max-sm:hidden"
-                  />
-                }
-              >
-                <CircleHelp />
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 gap-2 text-sm">
-                <PopoverTitle>Keyboard shortcuts</PopoverTitle>
-                <p>Enter · Send prompt</p>
-                <p>Shift + Enter · New line</p>
-                <p>Ctrl / ⌘ + V · Paste an image</p>
-                <p>Shift + 1 · Fit canvas</p>
-                <p>V · Open prototype</p>
-                <p>H · Toggle chat</p>
-                <p>Esc · Close preview or clear target</p>
-                <PrivacyChoices className="text-xs text-muted-foreground hover:underline" />
-              </PopoverContent>
-            </Popover>
-            <div className="sight-avatar-only">{account}</div>
-          </div>
-        </header>
-      ) : (
-        <>
-          <div className="absolute top-3 right-4 z-10 hidden items-center gap-2 md:flex">
-            <CreditGuide />
-            <ModeToggle />
-          </div>
-          <div className="sight-home-intro relative isolate mx-auto w-full max-w-[72rem] text-center">
-            <div className="sight-particle-wave" aria-hidden="true" />
-            <Reveal>
-              <p className="mb-3 text-sm font-medium text-muted-foreground">
-                Designs
-              </p>
-              <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
-                What are you designing?
-              </h1>
-            </Reveal>
-          </div>
-        </>
+    <>
+      {!workbench && (
+        <div className="sight-home-intro mx-auto w-full max-w-[72rem] text-center">
+          <Reveal>
+            <h1 className="calm-heading">What are you making?</h1>
+          </Reveal>
+        </div>
       )}
       <div
         ref={composer}
@@ -558,7 +485,7 @@ function DesignWorkspace({
           placeholder={
             workbench
               ? 'Describe a change or ask a follow-up…'
-              : 'Describe the screen you want to build…'
+              : 'A website for a surf school'
           }
           signIn={(flow) => (
             <AuthFlow
@@ -609,7 +536,7 @@ function DesignWorkspace({
               }
               return message;
             },
-            options: (
+            options: workbench ? null : (
               <>
                 <div
                   className="flex items-center gap-0.5 rounded-full border bg-background p-0.5"
@@ -618,7 +545,7 @@ function DesignWorkspace({
                 >
                   <Button
                     type="button"
-                    size="sm"
+                    size="xl"
                     variant={format === 'mobile' ? 'secondary' : 'ghost'}
                     aria-pressed={format === 'mobile'}
                     onClick={() => setFormat('mobile')}
@@ -627,12 +554,12 @@ function DesignWorkspace({
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
+                    size="xl"
                     variant={format === 'desktop' ? 'secondary' : 'ghost'}
                     aria-pressed={format === 'desktop'}
                     onClick={() => setFormat('desktop')}
                   >
-                    <Globe data-icon="inline-start" /> Web
+                    <Globe data-icon="inline-start" /> Website
                   </Button>
                 </div>
                 <Select
@@ -655,19 +582,40 @@ function DesignWorkspace({
                 </Select>
               </>
             ),
-            assistantStatus: (message, writing) => {
+            optionSummary: [
+              format === 'mobile' ? 'App' : '',
+              mode === 'plan' ? 'Plan first' : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            replySlot: workbench ? registerReply : undefined,
+            assistantStatus: (message, writing, index, messages) => {
               if (
                 message.role !== 'assistant' ||
                 message.stopped ||
                 message.failed
               )
                 return null;
-              if (isDesignImageReply(message.content))
-                return writing ? 'Placing images…' : 'Image update ready.';
+              const imageReply = isDesignImageReply(message.content);
+              if (imageReply && writing) return 'Placing images…';
               if (writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                 return 'Writing HTML…';
-              if (!writing && htmlDesignOf(message.content))
-                return 'Design ready on the canvas.';
+              if (!writing && (imageReply || htmlDesignOf(message.content))) {
+                const summary = message.content
+                  .split(/^[ \t]*```[^\n]*$/m)
+                  .filter((_, block) => block % 2 === 0)
+                  .join('\n')
+                  .match(/^[ \t]*Summary:[ \t]*(.+)$/im)?.[1]
+                  ?.trim();
+                const number = designVersions(
+                  messages.slice(0, index + 1),
+                  []
+                ).length;
+                return (
+                  summary?.split(/\s+/).slice(0, 20).join(' ') ||
+                  `Version ${number || 1} is ready.`
+                );
+              }
               if (!writing && /(?:^|\n)\s*```html\b/i.test(message.content))
                 return 'This reply didn’t include a complete design. Ask for the full HTML again.';
               return null;
@@ -677,6 +625,8 @@ function DesignWorkspace({
                 key={chatId}
                 {...state}
                 chatId={chatId}
+                exportSlot={exportSlot}
+                replySlots={replySlots}
                 workbench={workbench}
                 reopenFitRequest={reopenFitRequest}
                 target={target?.chat === chatId ? target.element : null}
@@ -717,32 +667,17 @@ function DesignWorkspace({
             delay={120}
             className="sight-suggestions mx-auto flex max-w-[46rem] flex-wrap items-center justify-center gap-2"
           >
-            {designIdeas.slice(0, 4).map((idea) => (
+            {designIdeas.slice(0, 3).map((idea) => (
               <Button
                 key={idea.title}
-                variant="outline"
-                size="sm"
-                className="bg-card text-muted-foreground"
+                variant="ghost"
+                size="xl"
+                className="text-muted-foreground"
                 onClick={() => chooseIdea(idea)}
               >
                 {idea.title}
               </Button>
             ))}
-          </Reveal>
-          <Reveal delay={190} className="sight-library">
-            <RecentProjects
-              projects={projects}
-              filter={filter}
-              onNew={focusPrompt}
-            />
-            <details className="mx-auto mt-7 w-full max-w-[72rem] border-t pt-3 text-sm">
-              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                Browse more inspiration
-              </summary>
-              <div className="mt-4">
-                <InspirationGallery onUse={chooseIdea} />
-              </div>
-            </details>
           </Reveal>
         </>
       ) : null}
@@ -771,22 +706,15 @@ function DesignWorkspace({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </>
   );
   return workbench ? (
-    <div className="sight-studio sight-workspace min-w-0">{content}</div>
+    <div className="sight-studio sight-workspace min-w-0">
+      <EditorShell header={header} className="sight-workspace-main">
+        {content}
+      </EditorShell>
+    </div>
   ) : (
-    <ProductSidebar
-      product={designs}
-      projects={projects}
-      filter={filter}
-      setFilter={setFilter}
-      onNew={startProject}
-      onOpen={() => setPrompt('')}
-      expanded={expanded}
-      setExpanded={setExpanded}
-    >
-      {content}
-    </ProductSidebar>
+    <div className="calm-launcher relative min-w-0">{content}</div>
   );
 }

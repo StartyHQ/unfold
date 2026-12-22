@@ -133,6 +133,7 @@ export type AgentChatProps = {
     setDraft: (text: string) => void;
     maxLength: number;
     options: ReactNode;
+    optionSummary?: string;
     prepare: (text: string, chatId: string) => string;
     sendBlocked?: boolean;
     requestedChat?: string;
@@ -145,7 +146,13 @@ export type AgentChatProps = {
     targetLabel?: string;
     clearTarget?: () => void;
     onOpenChat?: (chatId: string) => void;
-    assistantStatus: (message: ChatMessage, writing: boolean) => string | null;
+    assistantStatus: (
+      message: ChatMessage,
+      writing: boolean,
+      index: number,
+      messages: ChatMessage[]
+    ) => string | null;
+    replySlot?: (index: number, element: HTMLDivElement | null) => void;
     canvas: (state: {
       chatId: string;
       messages: ChatMessage[];
@@ -602,9 +609,11 @@ function PageChat({
 
   const compact = Boolean(studio?.dashboard && studio.workbench);
   const inDesignWorkspace = studio?.dashboard && studio.workbench;
+  const homeComposer = Boolean(studio?.dashboard && !studio.workbench);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const composer = (
     <ConversationComposer
-      data-boo-prompt={studio ? '' : undefined}
+      data-boo-prompt={studio && !studio.workbench ? '' : undefined}
       className={cn(
         'flex flex-col',
         studio?.dashboard
@@ -674,7 +683,7 @@ function PageChat({
           studio?.dashboard
             ? studio.workbench
               ? ''
-              : 'min-h-24'
+              : 'max-h-36 min-h-24'
             : studio
               ? started
                 ? 'min-h-20'
@@ -712,7 +721,11 @@ function PageChat({
             !e.shiftKey &&
             !e.nativeEvent.isComposing &&
             e.keyCode !== 229 &&
-            (!studio?.dashboard || inDesignWorkspace || e.metaKey || e.ctrlKey)
+            (!studio?.dashboard ||
+              homeComposer ||
+              inDesignWorkspace ||
+              e.metaKey ||
+              e.ctrlKey)
           ) {
             e.preventDefault();
             submit();
@@ -720,11 +733,43 @@ function PageChat({
         }}
       />
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2.5">
-        {!studio || studio.dashboard ? (
+        {homeComposer ? (
+          <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xl"
+                  aria-label="Design options"
+                />
+              }
+            >
+              <PlusIcon />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72">
+              <div className="grid gap-2">
+                {studio?.options}
+                <AttachButton
+                  onPick={(picked) => {
+                    if (!picked?.length) return;
+                    attach(picked);
+                    setOptionsOpen(false);
+                  }}
+                  disabled={chat.approval !== null}
+                  label="Add a picture"
+                  className="justify-start"
+                />
+                {accounts.length > 0 && (
+                  <ConnectedAccounts usedBy={agent} manage={manage} />
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        ) : !studio || studio.dashboard ? (
           <AttachButton onPick={attach} disabled={chat.approval !== null} />
         ) : null}
-        {studio?.options}
-        {accounts.length === 0 ? null : (
+        {!homeComposer && studio?.options}
+        {homeComposer || accounts.length === 0 ? null : (
           <Popover>
             <PopoverTrigger
               render={
@@ -819,7 +864,8 @@ function PageChat({
         {side ? <h1 className="sr-only">{title ?? 'Chat'}</h1> : null}
         <ConversationHeader
           className={cn(
-            'flex h-12 shrink-0 items-center justify-between gap-2 px-2',
+            'h-12 shrink-0 items-center justify-between gap-2 px-2',
+            homeComposer ? 'hidden' : 'flex',
             {
               'md:hidden': side && !started,
               'pointer-events-auto h-auto min-h-8': studio?.workbench,
@@ -1074,8 +1120,12 @@ function PageChat({
                       writing={last && chat.streaming}
                       status={studio?.assistantStatus(
                         m,
-                        last && chat.streaming
+                        last && chat.streaming,
+                        i,
+                        chat.messages
                       )}
+                      replySlot={studio?.replySlot}
+                      index={i}
                       userText={
                         studio && m.role === 'user'
                           ? displayDesignPrompt(m.content)
@@ -1152,11 +1202,18 @@ function PageChat({
               })}
             >
               {composer}
-              <ConversationDisclaimer
-                className={studio ? 'px-1' : 'text-center'}
-              >
-                {aiNote}
-              </ConversationDisclaimer>
+              {homeComposer && !optionsOpen && studio?.optionSummary && (
+                <p className="text-sm text-muted-foreground">
+                  {studio.optionSummary}
+                </p>
+              )}
+              {(!studio?.dashboard || !started) && (
+                <ConversationDisclaimer
+                  className={studio ? 'px-1' : 'text-center'}
+                >
+                  {aiNote}
+                </ConversationDisclaimer>
+              )}
             </div>
             {!started && suggestions.length > 0 ? (
               <div className="-mx-4 -my-1 flex [scrollbar-width:none] flex-nowrap items-center justify-start gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
@@ -1378,6 +1435,8 @@ const Turn = memo(function Turn({
   status,
   userText,
   compact,
+  replySlot,
+  index = 0,
 }: {
   message: ChatMessage;
   writing: boolean;
@@ -1386,7 +1445,15 @@ const Turn = memo(function Turn({
   status?: string | null;
   userText?: string;
   compact?: boolean;
+  replySlot?: (index: number, element: HTMLDivElement | null) => void;
+  index?: number;
 }) {
+  const register = useCallback(
+    (node: HTMLDivElement | null) => {
+      replySlot?.(index, node);
+    },
+    [replySlot, index]
+  );
   if (message.role === 'note')
     return (
       <p className="self-center text-xs text-muted-foreground">
@@ -1412,7 +1479,7 @@ const Turn = memo(function Turn({
       </div>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div data-calm-reply className="flex min-w-0 flex-col gap-2">
       {status ? (
         <p
           className={cn(
@@ -1434,6 +1501,7 @@ const Turn = memo(function Turn({
           }
         />
       )}
+      {replySlot && !writing && <div ref={register} className="empty:hidden" />}
       {writing || !message.content || status ? null : (
         <div className="-ml-2 flex items-center gap-0.5 text-muted-foreground">
           <Button

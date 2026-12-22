@@ -150,6 +150,7 @@ export function DeckConversation({
         >
           {messages.map((message, index) => (
             <div
+              data-calm-reply={message.role === 'assistant' ? '' : undefined}
               key={`${messages.length - index}:${message.role}:${message.text.slice(0, 32)}`}
               className="flex min-w-0 flex-col gap-3"
             >

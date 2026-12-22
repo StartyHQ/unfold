@@ -80,7 +80,7 @@ export function DeckShareDialog({ chat }: { chat: string }) {
         setOpen(next);
       }}
     >
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
+      <DialogTrigger render={<Button variant="ghost" size="xl" />}>
         Share
       </DialogTrigger>
       <DialogContent>

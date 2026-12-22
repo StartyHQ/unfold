@@ -11,7 +11,11 @@ import {
 import { reserveDesignCredits } from '@/lib/design-plans.server';
 import { listEditImages } from '@/lib/design-edit-images.server';
 import { deleteDesignSchemeRow } from '@/lib/design-schemes.server';
-import { designChatId, designPageId } from '@/lib/design-studio';
+import {
+  designChatId,
+  designPageId,
+  shortProjectName,
+} from '@/lib/design-studio';
 import { PublicError } from '@/lib/public-error';
 import {
   deckConversation,
@@ -212,7 +216,10 @@ export const startDeckOutline = createServerFn({ method: 'POST' })
         : null;
     const chat = designChatId(crypto.randomUUID())!;
     await newDeck(user, chat, {
-      title: 'Untitled presentation',
+      title: shortProjectName(
+        data.brief || filename.replace(/\.[^.]+$/, '') || source?.title || '',
+        'Presentation'
+      ),
       brief: data.brief || filename || 'Turn my design into a presentation.',
       context: source?.text ?? '',
       projectImages: source?.images ?? lookSource?.images ?? [],
@@ -320,7 +327,7 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
         agent,
         [
           'Write only a slide outline in this JSON shape: {"title":"deck title","slides":[{"title":"slide title","points":["point"],"layout":"title","composition":"photo-cover","visual":"describe a specific visual subject or meaningful icons"}]}. Do not generate slides, images or files, use other tools, or ask a question. Read the attached document as source material when available.',
-          `Use ${count}. Title <= 80 characters, slide title <= 120, 1–3 points each <= 160 characters. Layout must be title, list, cards, numbers, image, timeline, quote or closing. Preserve the language of the brief. Do not invent facts, numbers or quotes.`,
+          `Use ${count}. Give the presentation a short, descriptive title of 2–4 words, not the source prompt. Slide title <= 120, 1–3 points each <= 160 characters. Layout must be title, list, cards, numbers, image, timeline, quote or closing. Preserve the language of the brief. Do not invent facts, numbers or quotes.`,
           'Build an arc specific to the subject, the audience and what they should understand or decide. Use concrete, informative headlines instead of generic labels such as Overview or Key Takeaways. Choose layouts by meaning: numbers only for supplied figures, timeline for a real sequence, quote only for a supplied quote, image for an idea that benefits from a subject-specific visual.',
           `Compositions: ${compositions.map(([id, title]) => `${id} (${title})`).join('; ')}. No adjacent repeats and distinct cover and closing. At least five distinct compositions in eight slides and at least four in six. When images are enabled, assign a different photo subject to at least half the slides, up to 8 images per deck. Use wide establishing shots, portrait panels and square details. Text budget outside tables: Brief 15, Medium 25, Detailed 45 words. Notes will carry the rest.`,
           JSON.stringify({
@@ -368,6 +375,12 @@ export const writeDeckOutline = createServerFn({ method: 'POST' })
     const revision = await updateOutline(userId, data.chat, data.revision, {
       ...draft,
       ...result.data,
+      title: !draft.slides.length
+        ? result.data.title.trim().split(/\s+/).length > 1 &&
+          result.data.title.trim().split(/\s+/).length <= 4
+          ? result.data.title.trim()
+          : shortProjectName(result.data.title, 'Presentation')
+        : draft.title,
       slides,
       conversation,
     });

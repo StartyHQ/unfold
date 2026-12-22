@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -134,15 +133,14 @@ export function ProjectShare({
       <DialogTrigger
         render={
           <Button
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="xl"
             aria-label="Share project"
             title="Share project"
           />
         }
       >
-        <Share2 aria-hidden="true" />
-        <span className="hidden lg:inline">Share</span>
+        Share
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto sm:max-w-md">
         <DialogHeader className="pr-8">

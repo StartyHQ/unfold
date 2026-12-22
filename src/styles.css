@@ -1,9 +1,10 @@
-/* Hallmark — Unfold Campaigns: supplied five-screen reference, existing Ink + Lime, producer workbench. */
-/* Critique: true-shape cards wrap at phone width; detail and chat stack without covering actions. */
+/* Hallmark — Unfold Calm: supplied film-frame sign-in and quiet producer workbench. */
+/* Critique: film and artboard carry the screen; controls stay within reach on phones. */
 @import 'tailwindcss' source('.');
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/google-sans-flex';
+@import '@fontsource/antonio/latin-400.css';
 @import '@fontsource/bricolage-grotesque/600.css';
 @import '@fontsource/bricolage-grotesque/700.css';
 @import '@fontsource/bricolage-grotesque/800.css';
@@ -16,6 +17,345 @@
 @source '../node_modules/streamdown/dist/*.js';
 
 @custom-variant dark (&:is(.dark *));
+
+:root {
+  --calm-paper: #f6f7f4; /* Studio page */
+  --calm-control: #e9ebe4; /* Inputs and tools */
+  --calm-picked: #d5d9cc; /* Selected tools */
+  --calm-text: #15171c; /* Studio text */
+  --calm-quiet: #5a6178; /* Supporting text */
+  --calm-line: #dcdfd6; /* Studio separators */
+  --calm-action: #14161a; /* Main action */
+  --calm-on-action: #fff; /* Main action text */
+  --calm-selected: #477300; /* Active tab and focus */
+  --calm-night: #0b0c0e; /* Dark studio page */
+  --calm-night-control: #1a1c20; /* Dark inputs and tools */
+  --calm-night-picked: #33383e; /* Dark selected tools */
+  --calm-night-text: #eef0ea; /* Dark studio text */
+  --calm-night-quiet: #a2a69c; /* Dark supporting text */
+  --calm-night-line: #23262b; /* Dark studio separators */
+  --calm-night-action: #c9f04a; /* Unfold's supplied lime */
+  --calm-night-on-action: #10160a; /* Ink on lime */
+  --calm-film-black: #000; /* Film frame bars */
+  --calm-film-shade: rgb(0 0 0 / 72%); /* Contrast over film photography */
+  --calm-film-fade: 600ms; /* Film frame crossfade */
+}
+
+@theme inline {
+  --font-calm:
+    'Antonio', 'Arial Narrow', sans-serif; /* One large line on Calm screens */
+  --text-calm-title: clamp(2.7rem, 6.1vw, 5.3rem); /* Studio display heading */
+}
+
+/* Keep the landing palette; apply Calm to the whole app document on those
+   screens so menus, dialogs and controls inherit the same palette. */
+:root:has(.calm-ui) {
+  --background: var(--calm-paper);
+  --foreground: var(--calm-text);
+  --card: var(--calm-paper);
+  --card-foreground: var(--calm-text);
+  --popover: var(--calm-paper);
+  --popover-foreground: var(--calm-text);
+  --muted: var(--calm-control);
+  --muted-foreground: var(--calm-quiet);
+  --secondary: var(--calm-control);
+  --secondary-foreground: var(--calm-text);
+  --accent: var(--calm-picked);
+  --accent-foreground: var(--calm-text);
+  --border: var(--calm-line);
+  --input: var(--calm-line);
+  --primary: var(--calm-action);
+  --primary-foreground: var(--calm-on-action);
+  --ring: var(--calm-selected);
+}
+
+:root.dark:has(.calm-ui),
+:root:has(.calm-ui.calm-auth) {
+  --background: var(--calm-night);
+  --foreground: var(--calm-night-text);
+  --card: var(--calm-night);
+  --card-foreground: var(--calm-night-text);
+  --popover: var(--calm-night-control);
+  --popover-foreground: var(--calm-night-text);
+  --muted: var(--calm-night-control);
+  --muted-foreground: var(--calm-night-quiet);
+  --secondary: var(--calm-night-control);
+  --secondary-foreground: var(--calm-night-text);
+  --accent: var(--calm-night-picked);
+  --accent-foreground: var(--calm-night-text);
+  --border: var(--calm-night-line);
+  --input: var(--calm-night-line);
+  --primary: var(--calm-night-action);
+  --primary-foreground: var(--calm-night-on-action);
+  --ring: var(--calm-night-action);
+}
+
+@layer base {
+  .calm-ui {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-unfold-sans);
+  }
+  .calm-ui :is(button, a, input, textarea, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .calm-heading {
+    font-family: var(--font-calm);
+    font-size: var(--text-calm-title);
+    font-weight: 400;
+    text-transform: uppercase;
+    line-height: 1.12;
+    letter-spacing: 0.01em;
+    overflow-wrap: break-word;
+  }
+  .calm-ui .sight-composer {
+    background: var(--secondary);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .calm-ui .sight-composer:focus-within {
+    outline: 2px solid var(--ring);
+  }
+  .calm-editor {
+    position: relative;
+    --sight-thread: 330px;
+  }
+  .calm-editor-header {
+    min-height: 72px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.35rem;
+    padding-inline: clamp(0.5rem, 2.5vw, 2.25rem);
+    z-index: 2;
+  }
+  .calm-editor-tools {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+  .calm-editor-tool-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: max-content;
+    max-width: 100%;
+    padding: 0.25rem;
+    border-radius: var(--button-radius);
+    background: var(--secondary);
+  }
+  .calm-editor-tool-row:has(> div.flex-1) {
+    flex-wrap: nowrap;
+  }
+  .calm-editor-tool-row button {
+    flex-shrink: 0;
+  }
+  .calm-editor .sight-workbench-chat,
+  .calm-editor .sight-chat-dock {
+    border-color: transparent;
+  }
+  .calm-editor .sight-chat-thread > div {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .calm-editor .calm-mobile-chat-toggle {
+    display: none;
+  }
+  .calm-meter {
+    appearance: none;
+    height: 0.375rem;
+    border: 0;
+    border-radius: var(--button-radius);
+    overflow: hidden;
+    background: var(--accent);
+  }
+  .calm-meter::-webkit-meter-bar {
+    background: var(--accent);
+    border: 0;
+  }
+  .calm-meter::-webkit-meter-optimum-value {
+    background: var(--ring);
+  }
+  .calm-meter::-moz-meter-bar {
+    background: var(--ring);
+  }
+  .calm-account-row {
+    display: flex;
+    min-height: 4rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .calm-account-row > :first-child {
+    flex-shrink: 0;
+  }
+  summary.calm-account-row {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary.calm-account-row::-webkit-details-marker {
+    display: none;
+  }
+  @media (max-width: 767px) {
+    .calm-home .sight-home-intro {
+      text-align: center;
+      text-wrap: balance;
+    }
+    .calm-editor-header {
+      min-height: 64px;
+    }
+    .calm-editor .sight-editor-body[data-panel='open'] {
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .calm-editor .sight-workbench-chat {
+      max-height: 33dvh;
+      min-width: 0;
+    }
+    .calm-editor:not([data-full-chat])
+      .sight-chat-thread
+      > div:has(> [data-calm-reply])
+      > :not([data-calm-reply]):not(:last-child),
+    .calm-editor:not([data-full-chat])
+      .sight-chat-thread
+      [data-calm-reply]:has(~ [data-calm-reply]) {
+      display: none;
+    }
+    .calm-editor:not([data-full-chat]) .sight-chat-header {
+      height: auto;
+      border: 0;
+    }
+    .calm-editor:has(.sight-editor-body[data-panel='open'])
+      .calm-mobile-chat-toggle {
+      display: inline-flex;
+      position: absolute;
+      right: 0.75rem;
+      bottom: clamp(5rem, 23dvh, 11rem);
+      z-index: 4;
+    }
+    .calm-editor[data-full-chat]
+      .sight-editor-body[data-panel='open']
+      > .sight-workbench-chat {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 3;
+      max-height: none;
+      height: min(75dvh, 38rem);
+      border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+      border-top: 1px solid var(--border);
+      background: var(--background);
+    }
+    .calm-editor[data-full-chat]:has(.sight-editor-body[data-panel='open'])
+      .calm-mobile-chat-toggle {
+      bottom: min(calc(75dvh - 3.4rem), 34.6rem);
+    }
+  }
+  .calm-auth {
+    color-scheme: dark;
+    min-height: 100svh;
+    display: grid;
+    grid-template-rows: 84px minmax(280px, 1fr) auto;
+    background: var(--calm-film-black);
+  }
+  .calm-auth-top,
+  .calm-auth-band {
+    padding-inline: clamp(1.25rem, 3.34vw, 3rem);
+  }
+  .calm-auth-band {
+    min-height: 196px;
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+  .calm-auth-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(32rem, 37.5rem);
+    align-items: center;
+    gap: 1rem;
+    padding-block: 1.5rem;
+  }
+  .calm-auth-form [data-slot='input'] {
+    padding-inline: 1.5rem;
+  }
+  .calm-auth-arrow [data-slot='input'] {
+    padding-inline-end: 3.5rem;
+  }
+  .calm-auth-form button[data-variant='outline'] {
+    background: var(--foreground);
+    color: var(--calm-night-on-action);
+    border: none;
+  }
+  .calm-film {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: end;
+  }
+  .calm-film img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--calm-film-fade) ease;
+    z-index: -2;
+  }
+  .calm-film img.is-active {
+    opacity: 1;
+  }
+  .calm-film::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 30%, var(--calm-film-shade) 65%);
+    z-index: -1;
+  }
+  .calm-film-caption {
+    padding: 0 clamp(1.25rem, 3.34vw, 3rem) clamp(1.4rem, 3vw, 2.5rem);
+  }
+  .calm-film .calm-heading {
+    font-size: clamp(3.2rem, 8.4vw, 7.5rem);
+  }
+  .calm-frame-pick {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .calm-frame-pick span {
+    width: 22px;
+    height: 2px;
+    background: var(--muted-foreground);
+  }
+  .calm-frame-pick[aria-pressed='true'] span {
+    background: var(--ring);
+  }
+  @media (max-width: 767px) {
+    .calm-auth {
+      grid-template-rows: 64px minmax(270px, 49svh) auto;
+    }
+    .calm-auth-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .calm-auth-form > :first-child {
+      order: 1;
+    }
+    .calm-film::after {
+      background: linear-gradient(transparent 30%, var(--calm-film-shade) 59%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .calm-film img {
+      transition: none;
+    }
+  }
+}
 
 @layer base {
   .deck-writing-caret {

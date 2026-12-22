@@ -6,7 +6,11 @@ import {
   studioProject,
 } from '@/lib/design-projects.server';
 import { designSchemes } from '@/lib/design-schemes.server';
-import { withSavedDesign } from '@/lib/design-studio';
+import {
+  designStudioUserMessage,
+  shortProjectName,
+  withSavedDesign,
+} from '@/lib/design-studio';
 import {
   inheritDesignTheme,
   readDesignThemes,
@@ -41,7 +45,24 @@ export const streamAgentTurn: typeof stream = async (agent, turn, options) => {
     latest ? creditCosts.revision : creditCosts.design
   );
   try {
-    if (!project) await registerDesignProject(userId, session, 'design');
+    if (!project) {
+      const prompt = designStudioUserMessage(turn.message);
+      const type = /^Target viewport: mobile\./i.test(prompt)
+        ? 'App'
+        : 'Website';
+      const brief = prompt
+        .replace(/^Target viewport: (?:desktop|mobile)\.\s*/i, '')
+        .replace(
+          /^Start by proposing a short plan for this brief\. Do not output HTML until I ask\.\s*/i,
+          ''
+        );
+      await registerDesignProject(
+        userId,
+        session,
+        'design',
+        shortProjectName(brief, type)
+      );
+    }
     const themes = await readDesignThemes(userId, session);
     const inherited =
       !chat.messages.length && !chat.running && !themes.project

@@ -46,9 +46,13 @@ const prefix = [
 // Keep decoding earlier prompts exactly as stored while using the current name
 // for new turns. Image markers stay stable so earlier designs remain editable.
 const unfoldPrefix = prefix.replaceAll('Sightline', 'Unfold');
+const calmPrefix = unfoldPrefix.replace(
+  '\nUser’s message:',
+  '\nFor each completed HTML or image-only update, also write one plain-text line outside the fenced block: Summary: followed by at most 20 words saying what changed and, if asked, what you kept.\n\nUser’s message:'
+);
 
 export function guideDesignStudio(message: string) {
-  return unfoldPrefix + message;
+  return calmPrefix + message;
 }
 
 const savedDesignContext = '[Latest saved artboard] ';
@@ -88,6 +92,7 @@ export function designPageId(chat: string) {
 
 export function designStudioUserMessage(message: string) {
   for (const start of [
+    calmPrefix,
     unfoldPrefix,
     prefix,
     previousPrefix,
@@ -118,6 +123,36 @@ function conciseTitle(text: string, maxWords: number) {
   if (short.length <= 68 && words.length <= maxWords) return short;
   const clipped = Array.from(short).slice(0, 67).join('');
   return `${clipped.trimEnd()}…`;
+}
+
+export function shortProjectName(
+  raw: string,
+  kind: 'Website' | 'App' | 'Presentation'
+) {
+  const line = raw.split(/[\r\n.!?]/, 1)[0] ?? '';
+  const subject = line
+    .trim()
+    .replace(
+      /^(?:please\s+)?(?:(?:design|create|build|make|write|prototype|pitch)\s+)/i,
+      ''
+    )
+    .replace(/^(?:a|an|the|our|my)\s+/i, '')
+    .replace(
+      /^(?:website|site|app|presentation|deck)\s+(?:for|about|on)\s+(?:(?:a|an|the|my|our)\s+)?/i,
+      ''
+    )
+    .replace(/\s+(?:with|that|where|using|featuring|including)\s+.*$/i, '');
+  const words = (subject.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]*/gu) ?? [])
+    .slice(0, 3)
+    .filter((word) => word.length <= 24);
+  if (
+    words.length < 2 ||
+    !words.some((word) => new RegExp(`^${kind}$`, 'i').test(word))
+  )
+    words.push(kind);
+  if (words.length < 2) words.unshift('New');
+  const title = words.join(' ');
+  return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
 export function designConversationTitle(

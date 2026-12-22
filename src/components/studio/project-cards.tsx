@@ -24,19 +24,21 @@ export function ProjectCard({
   icon: Icon,
   title,
   date,
+  kind,
 }: {
   link: ProjectDestination;
   cover: ReactNode;
   icon: LucideIcon;
   title: string;
   date?: string | null;
+  kind?: string;
 }) {
   return (
     <Link
       {...link}
-      className="sight-project-card overflow-hidden rounded-xl border bg-card focus-visible:outline-2 focus-visible:outline-ring"
+      className="sight-project-card overflow-hidden rounded-xl bg-card focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <div className="sight-project-cover relative aspect-video overflow-hidden border-b bg-muted">
+      <div className="sight-project-cover relative aspect-video overflow-hidden rounded-xl bg-muted">
         {cover}
       </div>
       <div className="flex min-w-0 items-center gap-2 px-3 py-3">
@@ -49,13 +51,25 @@ export function ProjectCard({
           title={title}
         >
           {title}
+          {kind && (
+            <span className="block text-xs font-normal text-muted-foreground">
+              {kind}
+            </span>
+          )}
         </span>
         {date ? (
           <time
             dateTime={date}
             className="shrink-0 text-xs text-muted-foreground"
           >
-            {date.slice(0, 10)}
+            {new Intl.DateTimeFormat('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              timeZone: 'UTC',
+              ...(date.slice(0, 4) !== String(new Date().getUTCFullYear())
+                ? { year: 'numeric' }
+                : {}),
+            }).format(new Date(date))}
           </time>
         ) : null}
       </div>

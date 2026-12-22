@@ -271,7 +271,7 @@ export function RecentProjects({
 
 type Cover = NonNullable<NonNullable<Projects['data']>[number]['cover']>;
 
-function ProjectCover({
+export function ProjectCover({
   cover,
   mobile,
   title,

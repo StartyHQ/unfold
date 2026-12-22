@@ -1,11 +1,65 @@
-import { Link } from '@tanstack/react-router';
+import { ClientOnly, Link } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 
 import { AuthFlow } from '@/components/auth-flow';
-import { Logo } from '@/components/logo';
+import { UnfoldMark } from '@/components/logo';
 import { PendingIcon } from '@/components/page-pending';
 import { PrivacyChoices } from '@/components/privacy-choices';
 import { Reveal } from '@/components/reveal';
-import { ScreenStudy } from '@/components/screen-study';
+import { readLandingDraft } from '@/stores/design-draft';
+
+const scenes = [
+  {
+    name: 'Surfer',
+    file: 'surfer',
+    width: 2048,
+    height: 1536,
+    alt: 'A surfer inside a breaking wave at dusk',
+  },
+  {
+    name: 'Car',
+    file: 'car',
+    width: 1800,
+    height: 1800,
+    alt: 'A car racing across a dusty plain',
+  },
+  {
+    name: 'Stage',
+    file: 'stage',
+    width: 1800,
+    height: 1800,
+    alt: 'A performer standing in front of a concert crowd',
+  },
+];
+
+function Band({
+  start,
+  next,
+  handoff,
+}: {
+  start: 'sign-in' | 'sign-up';
+  next: string;
+  handoff?: boolean;
+}) {
+  const [prompt] = useState(() =>
+    handoff ? readLandingDraft()?.prompt : undefined
+  );
+  return (
+    <AuthFlow
+      start={start}
+      next={next}
+      entry="email-first"
+      layout="band"
+      google="first"
+      labels="hidden"
+      align="center"
+      title="Sign in to Unfold"
+      signUpTitle="Create an account"
+      description="Sign in or create an Unfold account."
+      handoffPrompt={prompt}
+    />
+  );
+}
 
 export function UnfoldAuth({
   start,
@@ -14,50 +68,76 @@ export function UnfoldAuth({
   start: 'sign-in' | 'sign-up';
   next?: string;
 }) {
+  const [active, setActive] = useState(0);
+  const [manual, setManual] = useState(false);
+  useEffect(() => {
+    if (manual) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = window.setInterval(() => {
+      if (!motion.matches && !document.hidden)
+        setActive((current) => (current + 1) % scenes.length);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [manual]);
   return (
-    <main className="unfold-auth grid min-h-svh grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] items-stretch bg-sl-paper text-sl-ink md:grid-cols-[minmax(24rem,34%)_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
-      <div className="flex items-center justify-center px-5 py-2 md:col-start-1 md:row-start-1 md:justify-start md:px-8 md:py-4">
+    <main className="calm-ui calm-auth">
+      <header className="calm-auth-top flex items-center justify-between">
         <Link
           to="/"
           aria-label="Unfold home"
-          className="inline-flex min-h-11 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-2 text-lg font-semibold"
         >
           <PendingIcon to="/">
-            <Logo />
+            <UnfoldMark className="size-6 text-primary" />
           </PendingIcon>
+          unfold
         </Link>
-      </div>
-      <figure className="unfold-auth-study relative isolate mx-4 flex min-h-50 items-end overflow-hidden rounded-3xl md:col-start-2 md:row-span-2 md:row-start-1 md:my-4 md:mr-4 md:ml-0 md:rounded-4xl">
-        <ScreenStudy />
-        <figcaption className="m-3 rounded-lg bg-sl-plum px-3 py-1.5 text-xs text-sl-plum-text md:m-5">
-          Unfold interface study
-        </figcaption>
-      </figure>
-      <div className="flex min-w-0 items-center justify-center px-6 pt-7 pb-4 sm:px-8 md:col-start-1 md:row-start-2 md:pt-4 md:pb-10">
-        <Reveal className="flex w-full max-w-sm flex-col items-center">
-          <AuthFlow
-            start={start}
-            next={next}
-            entry="full"
-            google="first"
-            labels="hidden"
-            align="center"
-            headingClassName="font-unfold-heading text-[clamp(2rem,3vw,3rem)] leading-[1.04] font-bold tracking-[-0.055em] wrap-break-word"
-            className="[&_.text-muted-foreground]:text-sl-muted [&_.text-primary]:text-ring [&_:is(a,button,input):focus-visible]:outline-2 [&_:is(a,button,input):focus-visible]:outline-offset-2 [&_:is(a,button,input):focus-visible]:outline-ring [&_[data-slot=button].border-input]:border-sl-control-line [&_[data-slot=button].border-input]:bg-sl-card [&_[data-slot=button].border-input:hover]:bg-sl-soft [&_[data-slot=input]]:border-sl-control-line [&_[data-slot=input]]:bg-sl-card [&_[data-slot=input]::placeholder]:text-sl-muted [&_[data-slot=input][aria-invalid=true]]:border-destructive"
-            title="Sign in to Unfold"
-            signUpTitle="Join Unfold"
-            description="Create HTML designs and return to your conversations."
-            aside={
-              <Link to="/" className="font-medium text-ring hover:underline">
-                About Unfold
-              </Link>
-            }
+        <div
+          className="flex items-center"
+          role="group"
+          aria-label="Film frames"
+        >
+          {scenes.map((scene, index) => (
+            <button
+              key={scene.file}
+              type="button"
+              className="calm-frame-pick"
+              aria-label={scene.name}
+              aria-pressed={index === active}
+              onClick={() => {
+                setActive(index);
+                setManual(true);
+              }}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
+      </header>
+      <figure className="calm-film">
+        {scenes.map((scene, index) => (
+          <img
+            key={scene.file}
+            src={`/images/calm/${scene.file}.jpg`}
+            width={scene.width}
+            height={scene.height}
+            alt={index === active ? scene.alt : ''}
+            className={index === active ? 'is-active' : undefined}
+            fetchPriority={index === 0 ? 'high' : 'low'}
           />
-          <footer className="mt-6 w-full border-t border-sl-line pt-3 text-center text-sm text-sl-muted empty:hidden">
-            <PrivacyChoices className="min-h-11 underline-offset-4 hover:text-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-          </footer>
+        ))}
+        <Reveal className="calm-film-caption">
+          <h1 className="calm-heading">Make a scene</h1>
         </Reveal>
-      </div>
+      </figure>
+      <section className="calm-auth-band" aria-label="Unfold account">
+        <ClientOnly fallback={<Band start={start} next={next} />}>
+          <Band start={start} next={next} handoff />
+        </ClientOnly>
+        <footer className="text-sm text-muted-foreground">
+          <PrivacyChoices className="min-h-11 underline-offset-4 hover:underline" />
+        </footer>
+      </section>
     </main>
   );
 }

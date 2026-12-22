@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { cn } from 'cn';
+import { createPortal } from 'react-dom';
 import { Download, GripHorizontal, Images, Minus, Plus, X } from 'lucide-react';
 import {
   useCallback,
@@ -380,6 +381,7 @@ export function DesignWorkspaceCanvas({
   viewportHeight,
   frameLabel,
   frameTools,
+  picturesSlot,
   frameSchemes,
   frameContext,
   pending,
@@ -398,6 +400,7 @@ export function DesignWorkspaceCanvas({
   viewportHeight: number;
   frameLabel: string;
   frameTools: ReactNode;
+  picturesSlot?: HTMLElement | null;
   frameSchemes?: (selected: boolean) => ReactNode;
   frameContext: (handle: ReactElement) => ReactNode;
   pending: boolean;
@@ -994,6 +997,7 @@ export function DesignWorkspaceCanvas({
           </div>
         ) : null}
         <div
+          hidden={picturesSlot !== undefined}
           className="flex items-center gap-0.5 rounded-lg border bg-card px-1"
           role="group"
           aria-label="Canvas zoom"
@@ -1029,94 +1033,107 @@ export function DesignWorkspaceCanvas({
             <Plus />
           </Button>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          className="bg-card"
-          aria-label="Fit design to canvas"
-          title="Fit and center the design sheet"
-          disabled={waiting}
-          onClick={fitSheet}
-        >
-          Fit
-        </Button>
-        <Popover
-          open={imagesOpen}
-          onOpenChange={(open) => {
-            setImagesOpen(open);
-            if (!open) setLibraryDrag(false);
-          }}
-        >
-          <PopoverTrigger
-            render={
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-card shadow-sm"
-                aria-label="Images"
-              />
-            }
+        {picturesSlot === undefined && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="bg-card"
+            aria-label="Fit design to canvas"
+            title="Fit and center the design sheet"
+            disabled={waiting}
+            onClick={fitSheet}
           >
-            <Images /> <span className="max-sm:sr-only">Images</span>
-          </PopoverTrigger>
-          <PopoverContent
-            side="top"
-            align="end"
-            className="w-72 max-w-[calc(100vw-1.5rem)]"
-          >
-            <PopoverTitle>Generated images</PopoverTitle>
-            {assets.size ? (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  Click to add or find an image, or drag it onto the canvas.{' '}
-                  {items.length}/{boardLimit} placed.
-                </p>
-                <ul className="grid max-h-[min(44svh,22rem)] grid-cols-2 items-start gap-2 overflow-y-auto">
-                  {[...assets]
-                    .slice(visiblePage * pageSize, (visiblePage + 1) * pageSize)
-                    .map(([url, title]) => (
-                      <LibraryImage
-                        key={url}
-                        url={url}
-                        title={title || 'Generated image'}
-                        placed={items.some((item) => item.url === url)}
-                        busy={busy}
-                        place={() => place(url)}
-                        onDrag={setLibraryDrag}
-                      />
-                    ))}
-                </ul>
-                {lastPage > 0 ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={visiblePage === 0}
-                      onClick={() => setPage(visiblePage - 1)}
-                    >
-                      Previous
-                    </Button>
-                    <span className="text-xs tabular-nums">
-                      {visiblePage + 1} / {lastPage + 1}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={visiblePage === lastPage}
-                      onClick={() => setPage(visiblePage + 1)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Ask for an image in the prompt to add it here.
-              </p>
-            )}
-          </PopoverContent>
-        </Popover>
+            Fit
+          </Button>
+        )}
+        {(() => {
+          const library = (
+            <Popover
+              open={imagesOpen}
+              onOpenChange={(open) => {
+                setImagesOpen(open);
+                if (!open) setLibraryDrag(false);
+              }}
+            >
+              <PopoverTrigger
+                render={
+                  <Button
+                    size={picturesSlot === undefined ? 'sm' : 'xl'}
+                    variant="ghost"
+                    aria-label="Pictures"
+                  />
+                }
+              >
+                <Images /> Pictures
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="end"
+                className="w-72 max-w-[calc(100vw-1.5rem)]"
+              >
+                <PopoverTitle>Generated images</PopoverTitle>
+                {assets.size ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Click to add or find an image, or drag it onto the canvas.{' '}
+                      {items.length}/{boardLimit} placed.
+                    </p>
+                    <ul className="grid max-h-[min(44svh,22rem)] grid-cols-2 items-start gap-2 overflow-y-auto">
+                      {[...assets]
+                        .slice(
+                          visiblePage * pageSize,
+                          (visiblePage + 1) * pageSize
+                        )
+                        .map(([url, title]) => (
+                          <LibraryImage
+                            key={url}
+                            url={url}
+                            title={title || 'Generated image'}
+                            placed={items.some((item) => item.url === url)}
+                            busy={busy}
+                            place={() => place(url)}
+                            onDrag={setLibraryDrag}
+                          />
+                        ))}
+                    </ul>
+                    {lastPage > 0 ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={visiblePage === 0}
+                          onClick={() => setPage(visiblePage - 1)}
+                        >
+                          Previous
+                        </Button>
+                        <span className="text-xs tabular-nums">
+                          {visiblePage + 1} / {lastPage + 1}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={visiblePage === lastPage}
+                          onClick={() => setPage(visiblePage + 1)}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Ask for an image in the prompt to add it here.
+                  </p>
+                )}
+              </PopoverContent>
+            </Popover>
+          );
+          return picturesSlot === undefined
+            ? library
+            : picturesSlot
+              ? createPortal(library, picturesSlot)
+              : null;
+        })()}
       </div>
     </div>
   );

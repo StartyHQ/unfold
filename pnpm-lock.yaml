@@ -22,6 +22,9 @@ importers:
       '@fontsource-variable/google-sans-flex':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/antonio':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/bricolage-grotesque':
         specifier: 5.3.0
         version: 5.3.0
@@ -1139,6 +1142,9 @@ packages:
 
   '@fontsource-variable/google-sans-flex@5.3.1':
     resolution: {integrity: sha512-ItkWlFvW61+BmwOMJQfPY81KpvvslqbiTyfYKceOx+0kEFBzTcPbbMVcL9BKrmqhhqnq36kNs7YRbxonovOmNg==}
+
+  '@fontsource/antonio@5.3.1':
+    resolution: {integrity: sha512-2a/0NtgUma7y20MUd6/3MiqMfTSL0bRncI8/fEB3OlRQ2WDdWQ6xDeco11LCWFjH8iQ/7JzB15C0WSpmxUYkAw==}
 
   '@fontsource/bricolage-grotesque@5.3.0':
     resolution: {integrity: sha512-MdOVb/5in11IfN/IQJOExMuu6AroCIQbirl0yX7NUvKk+h0HYIKfGaVAXRS/gCPil4aFxWhjZnOw28tUwv7tFw==}
@@ -7322,6 +7328,8 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/google-sans-flex@5.3.1': {}
+
+  '@fontsource/antonio@5.3.1': {}
 
   '@fontsource/bricolage-grotesque@5.3.0': {}
 

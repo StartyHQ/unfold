@@ -33,10 +33,12 @@ export function AttachButton({
   onPick,
   disabled,
   className,
+  label,
 }: {
   onPick: (files: FileList | null) => void;
   disabled?: boolean;
   className?: string;
+  label?: string;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
@@ -55,14 +57,15 @@ export function AttachButton({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        aria-label="Attach files"
-        title="Attach files"
+        size={label ? 'xl' : 'icon'}
+        aria-label={label ?? 'Attach files'}
+        title={label ?? 'Attach files'}
         disabled={disabled}
         className={cn('text-muted-foreground', className)}
         onClick={() => picker.current?.click()}
       >
         <PaperclipIcon strokeWidth={1.5} />
+        {label}
       </Button>
     </>
   );
@@ -125,7 +128,7 @@ export function SentFiles({
   return (
     <div
       className={cn(
-        'flex max-w-[85%] flex-wrap justify-end gap-1.5 self-end',
+        'flex max-w-[85%] flex-wrap items-center justify-end gap-1.5 self-end',
         className
       )}
     >

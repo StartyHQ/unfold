@@ -5,7 +5,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Layers2, Plus } from 'lucide-react';
+import { ArrowUp, Layers2, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { ModeToggle } from '@/components/mode-toggle';
@@ -80,15 +80,23 @@ const starters = [
 
 export function PresentationsPage({
   viewerId,
-  expanded,
-  setExpanded,
+  embedded = false,
 }: {
   viewerId: string;
-  expanded: boolean;
-  setExpanded: (expanded: boolean) => void;
+  embedded?: boolean;
 }) {
   const projects = useQuery(presentationProjectsQuery(viewerId));
   const [filter, setFilter] = useState('');
+  const [expanded, setExpanded] = useState(true);
+  if (embedded)
+    return (
+      <PresentationLauncher
+        viewerId={viewerId}
+        projects={projects}
+        filter=""
+        embedded
+      />
+    );
   return (
     <ProductSidebar
       product={presentations}
@@ -111,12 +119,14 @@ function PresentationLauncher({
   viewerId,
   projects,
   filter,
+  embedded = false,
 }: {
   viewerId: string;
   projects: UseQueryResult<
     Awaited<ReturnType<typeof listPresentationProjects>>
   >;
   filter: string;
+  embedded?: boolean;
 }) {
   const sources = useQuery(deckSourcesQuery(viewerId));
   const client = useQueryClient();
@@ -130,6 +140,7 @@ function PresentationLauncher({
   const [look, setLook] = useState('auto');
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState('');
+  const [options, setOptions] = useState(false);
   const [starterToUse, setStarterToUse] = useState<
     (typeof starters)[number] | null
   >(null);
@@ -161,7 +172,8 @@ function PresentationLauncher({
       const draft = deckStart.safeParse({
         brief: prompt,
         count: slides,
-        source,
+        source:
+          source === 'Prompt' && prompt.length > 2200 ? 'Pasted text' : source,
         look,
         sourceDesign,
         file: attachment?.fileId,
@@ -193,18 +205,19 @@ function PresentationLauncher({
     requestAnimationFrame(() => input.current?.focus());
   }
   return (
-    <main className="sight-dash-main relative min-w-0">
-      <div className="absolute top-3 right-4 hidden md:block">
-        <ModeToggle />
-      </div>
+    <div
+      className={
+        embedded ? 'calm-launcher min-w-0' : 'sight-dash-main relative min-w-0'
+      }
+    >
+      {!embedded && (
+        <div className="absolute top-3 right-4 hidden md:block">
+          <ModeToggle />
+        </div>
+      )}
       <Reveal>
         <div className="sight-home-intro mx-auto w-full max-w-[46rem] text-center">
-          <p className="mb-3 text-sm font-medium text-muted-foreground">
-            Presentations
-          </p>
-          <h1 className="font-display text-[clamp(2.25rem,5.2vw,3rem)] leading-[1.06] font-light tracking-[-0.06em] text-balance">
-            What do you want to present?
-          </h1>
+          <h1 className="calm-heading">What’s the story?</h1>
         </div>
         <div className="mx-auto w-full max-w-[46rem]">
           <form
@@ -217,54 +230,58 @@ function PresentationLauncher({
               }
             }}
           >
-            <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
-              <span className="text-xs text-muted-foreground">From</span>
-              <DeckSelect
-                label="Presentation source"
-                value={source}
-                choices={namedChoices(deckStart.shape.source.options)}
-                onChange={(value) => {
-                  setSource(value);
-                  setProblem('');
-                }}
-                disabled={waiting}
-              />
-              {source === 'A design' && (
+            <div hidden={embedded && !options}>
+              <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+                <span className="text-xs text-muted-foreground">From</span>
                 <DeckSelect
-                  label="Source design"
-                  value={sourceDesign}
-                  choices={[
-                    {
-                      value: '',
-                      label: sources.isPending
-                        ? 'Finding designs…'
-                        : 'Choose a design',
-                    },
-                    ...(sources.data ?? []).map(({ chat, title }) => ({
-                      value: chat,
-                      label: title,
-                    })),
-                  ]}
-                  onChange={setSourceDesign}
-                  disabled={waiting || sources.isPending}
-                />
-              )}
-            </div>
-            {source === 'File' && (
-              <div className="space-y-1 px-3 pt-3">
-                <Input
-                  type="file"
-                  accept=".pdf,.docx,.pptx"
-                  aria-label="Source document"
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                  label="Presentation source"
+                  value={source}
+                  choices={namedChoices(deckStart.shape.source.options)}
+                  onChange={(value) => {
+                    setSource(value);
+                    setProblem('');
+                  }}
                   disabled={waiting}
                 />
-                <p className="text-xs text-muted-foreground">
-                  PDF, Word or PowerPoint, up to 10 MB. AI reads the file to
-                  write your outline.
-                </p>
+                {source === 'A design' && (
+                  <DeckSelect
+                    label="Source design"
+                    value={sourceDesign}
+                    choices={[
+                      {
+                        value: '',
+                        label: sources.isPending
+                          ? 'Finding designs…'
+                          : 'Choose a design',
+                      },
+                      ...(sources.data ?? []).map(({ chat, title }) => ({
+                        value: chat,
+                        label: title,
+                      })),
+                    ]}
+                    onChange={setSourceDesign}
+                    disabled={waiting || sources.isPending}
+                  />
+                )}
               </div>
-            )}
+              {source === 'File' && (
+                <div className="space-y-1 px-3 pt-3">
+                  <Input
+                    type="file"
+                    accept=".pdf,.docx,.pptx"
+                    aria-label="Source document"
+                    onChange={(event) =>
+                      setFile(event.target.files?.[0] ?? null)
+                    }
+                    disabled={waiting}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    PDF, Word or PowerPoint, up to 10 MB. AI reads the file to
+                    write your outline.
+                  </p>
+                </div>
+              )}
+            </div>
             <Textarea
               ref={input}
               aria-label="Presentation brief"
@@ -273,15 +290,16 @@ function PresentationLauncher({
                   ? 'Paste your notes, article or script…'
                   : source === 'A design' || source === 'File'
                     ? 'Optional: tell us which parts to focus on…'
-                    : 'Describe your talk, audience, and what you want them to take away…'
+                    : 'Pitch our night tour to venues'
               }
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
-              maxLength={source === 'Pasted text' ? 20_000 : 2200}
+              maxLength={
+                source === 'Prompt' || source === 'Pasted text' ? 20_000 : 2200
+              }
               disabled={waiting}
               onKeyDown={(event) => {
                 if (
-                  source === 'Prompt' &&
                   event.key === 'Enter' &&
                   !event.shiftKey &&
                   !event.nativeEvent.isComposing
@@ -290,43 +308,85 @@ function PresentationLauncher({
                   event.currentTarget.form?.requestSubmit();
                 }
               }}
-              className="min-h-28 resize-y rounded-none border-0 bg-transparent px-4 py-3 shadow-none focus-visible:ring-0"
+              rows={1}
+              className="field-sizing-content max-h-[10rem] min-h-14 resize-none rounded-none border-0 bg-transparent px-4 py-3 shadow-none focus-visible:ring-0"
             />
-            <div
-              className="flex flex-wrap items-center gap-2 border-t px-3 py-2"
-              role="group"
-              aria-label="Slide count"
-            >
-              <span className="px-1 text-xs text-muted-foreground">Slides</span>
-              {slideChoices.map((count) => (
-                <Button
-                  key={count}
-                  size="sm"
-                  variant={count === slides ? 'secondary' : 'ghost'}
-                  aria-pressed={count === slides}
+            <div hidden={embedded && !options}>
+              <div
+                className="flex flex-wrap items-center gap-2 border-t px-3 py-2"
+                role="group"
+                aria-label="Slide count"
+              >
+                <span className="px-1 text-xs text-muted-foreground">
+                  Slides
+                </span>
+                {slideChoices.map((count) => (
+                  <Button
+                    key={count}
+                    size="xl"
+                    variant={count === slides ? 'secondary' : 'ghost'}
+                    aria-pressed={count === slides}
+                    disabled={waiting}
+                    onClick={() => setSlides(count)}
+                  >
+                    {count}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                <DeckLookPicker
+                  viewerId={viewerId}
+                  value={look}
+                  onChange={setLook}
                   disabled={waiting}
-                  onClick={() => setSlides(count)}
+                />
+                <Button
+                  variant="ghost"
+                  size="xl"
+                  loading={createBlank.isPending}
+                  disabled={waiting}
+                  onClick={() => {
+                    setProblem('');
+                    createBlank.mutate();
+                  }}
                 >
-                  {count}
+                  Start blank
                 </Button>
-              ))}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3">
-              <DeckLookPicker
-                viewerId={viewerId}
-                value={look}
-                onChange={setLook}
-                disabled={waiting}
-              />
+            <div className="flex items-center justify-between gap-2 px-3 pb-3">
+              <Button
+                size="icon-xl"
+                variant="ghost"
+                aria-label="Presentation options"
+                aria-expanded={options}
+                onClick={() => setOptions(!options)}
+              >
+                <Plus />
+              </Button>
               <Button
                 type="submit"
+                size="icon-xl"
+                aria-label="Write outline"
                 loading={create.isPending}
                 disabled={waiting || !canStart}
               >
-                Write outline
+                <ArrowUp />
               </Button>
             </div>
           </form>
+          {!options &&
+            (slides !== 'Auto' || source !== 'Prompt' || look !== 'auto') && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {[
+                  slides === 'Auto' ? '' : `${slides} slides`,
+                  source === 'Prompt' ? '' : source,
+                  look === 'auto' ? '' : 'Custom look',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </p>
+            )}
           {(problem || (source === 'A design' && sources.isError)) && (
             <p role="alert" className="mt-2 text-sm text-destructive">
               {problem || 'Your designs couldn’t be loaded.'}
@@ -337,14 +397,11 @@ function PresentationLauncher({
             role="group"
             aria-label="Start from a type"
           >
-            <span className="mr-1 text-xs text-muted-foreground">
-              Start from a type
-            </span>
             {starters.map((starter) => (
               <Button
                 key={starter.label}
-                size="sm"
-                variant="outline"
+                size="xl"
+                variant="ghost"
                 onClick={() => {
                   if (
                     prompt.trim() &&
@@ -360,101 +417,105 @@ function PresentationLauncher({
           </div>
         </div>
       </Reveal>
-      <section
-        className="sight-library mx-auto w-full max-w-[72rem]"
-        aria-labelledby="your-presentations"
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="your-presentations"
-            className="font-heading text-xl font-medium tracking-tight"
-          >
-            Your presentations
-          </h2>
-          <div className="flex flex-wrap items-center gap-3">
-            {!projects.isPending && !projects.isError && (
-              <span className="text-xs text-muted-foreground">
-                {matches.length}{' '}
-                {matches.length === 1 ? 'presentation' : 'presentations'}
-              </span>
-            )}
-            <Button
-              variant="outline"
-              loading={createBlank.isPending}
-              disabled={waiting}
-              onClick={() => {
-                setProblem('');
-                createBlank.mutate();
-              }}
+      {!embedded && (
+        <section
+          className="sight-library mx-auto w-full max-w-[72rem]"
+          aria-labelledby="your-presentations"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="your-presentations"
+              className="font-heading text-xl font-medium tracking-tight"
             >
-              <Plus /> Blank presentation
-            </Button>
+              Your presentations
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              {!projects.isPending && !projects.isError && (
+                <span className="text-xs text-muted-foreground">
+                  {matches.length}{' '}
+                  {matches.length === 1 ? 'presentation' : 'presentations'}
+                </span>
+              )}
+              <Button
+                variant="outline"
+                loading={createBlank.isPending}
+                disabled={waiting}
+                onClick={() => {
+                  setProblem('');
+                  createBlank.mutate();
+                }}
+              >
+                <Plus /> Blank presentation
+              </Button>
+            </div>
           </div>
-        </div>
-        {projects.isPending ? (
-          <div role="status" aria-label="Loading presentations">
+          {projects.isPending ? (
+            <div role="status" aria-label="Loading presentations">
+              <ProjectGrid>
+                <Skeleton className="aspect-video" />
+                <Skeleton className="aspect-video" />
+                <Skeleton className="hidden aspect-video xl:block" />
+              </ProjectGrid>
+            </div>
+          ) : projects.isError ? (
+            <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
+              <p className="text-sm text-muted-foreground">
+                Couldn’t load presentations.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={projects.isFetching}
+                onClick={() => void projects.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : matches.length ? (
             <ProjectGrid>
-              <Skeleton className="aspect-video" />
-              <Skeleton className="aspect-video" />
-              <Skeleton className="hidden aspect-video xl:block" />
+              {matches.map(
+                ({ chat, title, cover, edited, draftComposition }) => {
+                  const presentationId = designPageId(chat);
+                  if (!presentationId) return null;
+                  return (
+                    <ProjectCard
+                      key={chat}
+                      link={{
+                        to: '/studio/presentations/$presentationId',
+                        params: { presentationId },
+                      }}
+                      icon={Layers2}
+                      title={title || 'Untitled presentation'}
+                      date={edited?.toISOString()}
+                      cover={
+                        cover ? (
+                          <DeckCover html={cover} />
+                        ) : (
+                          <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] items-center justify-items-center gap-1 p-2">
+                            <PlanSketch
+                              composition={draftComposition}
+                              className="w-1/2 max-w-40 p-2 [&>div]:gap-1"
+                            />
+                            <span className="justify-self-start px-1 text-xs text-muted-foreground">
+                              Draft outline
+                            </span>
+                          </div>
+                        )
+                      }
+                    />
+                  );
+                }
+              )}
             </ProjectGrid>
-          </div>
-        ) : projects.isError ? (
-          <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
-            <p className="text-sm text-muted-foreground">
-              Couldn’t load presentations.
+          ) : (
+            <p className="rounded-2xl border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
+              {filter.trim()
+                ? 'No presentations match your search.'
+                : 'No presentations yet.'}
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              loading={projects.isFetching}
-              onClick={() => void projects.refetch()}
-            >
-              Try again
-            </Button>
-          </div>
-        ) : matches.length ? (
-          <ProjectGrid>
-            {matches.map(({ chat, title, cover, edited, draftComposition }) => {
-              const presentationId = designPageId(chat);
-              if (!presentationId) return null;
-              return (
-                <ProjectCard
-                  key={chat}
-                  link={{
-                    to: '/studio/presentations/$presentationId',
-                    params: { presentationId },
-                  }}
-                  icon={Layers2}
-                  title={title || 'Untitled presentation'}
-                  date={edited?.toISOString()}
-                  cover={
-                    cover ? (
-                      <DeckCover html={cover} />
-                    ) : (
-                      <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] items-center justify-items-center gap-1 p-2">
-                        <PlanSketch
-                          composition={draftComposition}
-                          className="w-1/2 max-w-40 p-2 [&>div]:gap-1"
-                        />
-                        <span className="justify-self-start px-1 text-xs text-muted-foreground">
-                          Draft outline
-                        </span>
-                      </div>
-                    )
-                  }
-                />
-              );
-            })}
-          </ProjectGrid>
-        ) : (
-          <p className="rounded-2xl border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
-            {filter.trim()
-              ? 'No presentations match your search.'
-              : 'No presentations yet.'}
-          </p>
-        )}
-      </section>
+          )}
+        </section>
+      )}
       <AlertDialog
         open={starterToUse !== null}
         onOpenChange={(open) => {
@@ -482,6 +543,6 @@ function PresentationLauncher({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </div>
   );
 }

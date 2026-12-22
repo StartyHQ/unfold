@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Megaphone } from 'lucide-react';
+import { ArrowUp, Megaphone } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 
@@ -24,13 +24,12 @@ import { CampaignSketch } from './campaign-sketch';
 
 export function CampaignsPage({
   viewerId,
-  expanded,
-  setExpanded,
+  embedded = false,
 }: {
   viewerId: string;
-  expanded: boolean;
-  setExpanded: (value: boolean) => void;
+  embedded?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(true);
   const [filter, setFilter] = useState('');
   const [site, setSite] = useState('');
   const [confirmed, setConfirmed] = useState(false);
@@ -83,97 +82,95 @@ export function CampaignsPage({
     start.reset();
     requestAnimationFrame(() => input.current?.focus());
   }
-  return (
-    <ProductSidebar
-      product={campaignsProduct}
-      projects={projects}
-      filter={filter}
-      setFilter={setFilter}
-      expanded={expanded}
-      setExpanded={setExpanded}
-      onNew={focusNew}
+  const content = (
+    <div
+      className={
+        embedded
+          ? 'calm-launcher min-w-0'
+          : 'campaign-workbench min-h-dvh min-w-0 px-5 py-10 sm:px-10 sm:pt-20 xl:px-14 xl:pt-24'
+      }
     >
-      <main className="campaign-workbench min-h-dvh min-w-0 px-5 py-10 sm:px-10 sm:pt-20 xl:px-14 xl:pt-24">
-        <div className="mx-auto w-full max-w-[74rem] space-y-14 lg:space-y-24">
-          <Reveal className="mx-auto w-full max-w-[54rem]">
-            <form
-              className="grid gap-5 sm:gap-7"
-              onSubmit={(event) => {
-                event.preventDefault();
-                start.mutate();
-              }}
-            >
-              <h1 className="font-display text-[clamp(2.35rem,5vw,4rem)] leading-tight font-semibold tracking-tight">
-                <label htmlFor="campaign-site">What’s your website?</label>
-              </h1>
-              <div className="grid items-center gap-2 rounded-2xl border-2 border-foreground bg-card p-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <Input
-                  ref={input}
-                  inputMode="url"
-                  autoComplete="url"
-                  id="campaign-site"
-                  placeholder="https://yourbusiness.com"
-                  required
+      <div className="mx-auto w-full max-w-[74rem] space-y-14 lg:space-y-24">
+        <Reveal className="mx-auto w-full max-w-[46rem]">
+          <form
+            className="grid gap-5 sm:gap-7"
+            onSubmit={(event) => {
+              event.preventDefault();
+              start.mutate();
+            }}
+          >
+            <h1 className="calm-heading sm:text-center">
+              <label htmlFor="campaign-site">What’s your website?</label>
+            </h1>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl bg-secondary p-2">
+              <Input
+                ref={input}
+                inputMode="url"
+                autoComplete="url"
+                id="campaign-site"
+                placeholder="yourbusiness.com"
+                required
+                disabled={start.isPending}
+                maxLength={2000}
+                value={site}
+                onChange={(event) => setSite(event.target.value)}
+                className="h-12 min-w-0 border-transparent bg-transparent px-4 text-base sm:h-14 sm:text-xl"
+              />
+              <Button
+                type="submit"
+                size="icon-xl"
+                aria-label="Get ideas"
+                loading={start.isPending}
+              >
+                <ArrowUp />
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <fieldset className="space-y-2">
+                <legend className="sr-only">Platforms</legend>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {platformIds.map((platform) => (
+                    <Button
+                      key={platform}
+                      size="xl"
+                      variant={
+                        selected.includes(platform) ? 'secondary' : 'ghost'
+                      }
+                      aria-pressed={selected.includes(platform)}
+                      disabled={start.isPending}
+                      onClick={() =>
+                        setSelected((current) =>
+                          current.includes(platform)
+                            ? current.filter((item) => item !== platform)
+                            : [...current, platform]
+                        )
+                      }
+                    >
+                      {platforms[platform]}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring active:opacity-80 disabled:opacity-50"
+                  checked={confirmed}
                   disabled={start.isPending}
-                  maxLength={2000}
-                  value={site}
-                  onChange={(event) => setSite(event.target.value)}
-                  className="h-12 min-w-0 border-transparent bg-transparent px-4 text-base sm:h-14 sm:text-xl"
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                  required
                 />
-                <Button
-                  type="submit"
-                  size="xl"
-                  className="bg-campaign-lime text-campaign-ink hover:bg-campaign-highlight"
-                  loading={start.isPending}
-                >
-                  Get ideas
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <fieldset className="space-y-2">
-                  <legend className="sr-only">Platforms</legend>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {platformIds.map((platform) => (
-                      <Button
-                        key={platform}
-                        size="lg"
-                        variant={
-                          selected.includes(platform) ? 'default' : 'outline'
-                        }
-                        aria-pressed={selected.includes(platform)}
-                        disabled={start.isPending}
-                        onClick={() =>
-                          setSelected((current) =>
-                            current.includes(platform)
-                              ? current.filter((item) => item !== platform)
-                              : [...current, platform]
-                          )
-                        }
-                      >
-                        {platforms[platform]}
-                      </Button>
-                    ))}
-                  </div>
-                </fieldset>
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring active:opacity-80 disabled:opacity-50"
-                    checked={confirmed}
-                    disabled={start.isPending}
-                    onChange={(event) => setConfirmed(event.target.checked)}
-                    required
-                  />
-                  I can use this site’s content
-                </label>
-              </div>
-              {start.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorMessage(start.error)}
-                </p>
-              )}
-            </form>
-          </Reveal>
+                I can use this site’s content
+              </label>
+            </div>
+            {start.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {errorMessage(start.error)}
+              </p>
+            )}
+          </form>
+        </Reveal>
+        {!embedded && (
           <section aria-labelledby="your-campaigns">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -261,8 +258,23 @@ export function CampaignsPage({
               </p>
             )}
           </section>
-        </div>
-      </main>
+        )}
+      </div>
+    </div>
+  );
+  return embedded ? (
+    content
+  ) : (
+    <ProductSidebar
+      product={campaignsProduct}
+      projects={projects}
+      filter={filter}
+      setFilter={setFilter}
+      expanded={expanded}
+      setExpanded={setExpanded}
+      onNew={focusNew}
+    >
+      {content}
     </ProductSidebar>
   );
 }

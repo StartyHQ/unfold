@@ -18,6 +18,9 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { cn } from 'cn';
+import { createPortal } from 'react-dom';
+import { EditorTools } from '@/components/studio/editor-shell';
+import { ProjectCover } from '@/components/studio/sightline-projects';
 import {
   useCallback,
   useEffect,
@@ -84,7 +87,11 @@ import {
 } from '@/lib/design-manual.functions';
 import { manualEditInput } from '@/lib/design-manual';
 import { RESTORE_ID } from '@/lib/color-schemes.js';
-import { designVersions, manualImageUrls } from '@/lib/design-versions';
+import {
+  designCover,
+  designVersions,
+  manualImageUrls,
+} from '@/lib/design-versions';
 import {
   deleteDesignScheme,
   designSchemeInput,
@@ -114,6 +121,8 @@ export function HtmlDesignCanvas({
   loading,
   failed,
   chatId,
+  exportSlot,
+  replySlots,
   workbench,
   reopenFitRequest,
   target,
@@ -135,6 +144,8 @@ export function HtmlDesignCanvas({
   loading: boolean;
   failed: boolean;
   chatId: string;
+  exportSlot?: HTMLElement | null;
+  replySlots?: Record<number, HTMLDivElement | null>;
   workbench: boolean;
   reopenFitRequest: number;
   target: DesignElementTarget | null;
@@ -362,19 +373,22 @@ export function HtmlDesignCanvas({
       queryKey: ['chats', 'conversational_agent'],
     });
   }
+  function openVersion(value: string) {
+    if (!latest || value === chosen?.id) return;
+    if (directBase) {
+      setRequestedVersion({ value, latest: latest.id });
+      return;
+    }
+    onTarget(null);
+    setSelection({ value, latest: latest.id });
+  }
   const versionPicker =
     chosen && latest && items.length > 1 ? (
       <Select
         items={items}
         value={chosen.id}
         onValueChange={(value) => {
-          if (!value || value === chosen.id) return;
-          if (directBase) {
-            setRequestedVersion({ value, latest: latest.id });
-            return;
-          }
-          onTarget(null);
-          setSelection({ value, latest: latest.id });
+          if (value) openVersion(value);
         }}
       >
         <SelectTrigger
@@ -419,6 +433,41 @@ export function HtmlDesignCanvas({
         workbench && 'relative flex h-full min-h-0 flex-col'
       )}
     >
+      {replySlots &&
+        versions.map((version, index) => {
+          const slot = replySlots[version.anchor];
+          if (!slot) return null;
+          const label = `Version ${index + 1}`;
+          return createPortal(
+            <div className="mt-1.5 flex flex-col items-start gap-1">
+              <button
+                type="button"
+                aria-label={`Open ${label}`}
+                aria-pressed={chosen?.id === version.id}
+                className="relative aspect-video w-[132px] overflow-hidden rounded-md bg-muted aria-pressed:ring-2 aria-pressed:ring-ring"
+                onClick={() => openVersion(version.id)}
+              >
+                <ProjectCover
+                  cover={designCover(version)}
+                  mobile={version.viewport === 'mobile'}
+                  title={label}
+                />
+              </button>
+              {chosen?.id === version.id && restoreVersion && (
+                <Button
+                  size="xl"
+                  variant="ghost"
+                  loading={restoring?.from === chosen.id && !restoring.error}
+                  onClick={() => void restoreVersion()}
+                >
+                  Use this version
+                </Button>
+              )}
+            </div>,
+            slot,
+            version.id
+          );
+        })}
       <AlertDialog
         open={Boolean(requestedVersion)}
         onOpenChange={(open) => {
@@ -527,6 +576,7 @@ export function HtmlDesignCanvas({
           <HtmlPreview
             key={`${chatId}:${frameIdentity}:${chosen.viewport}:${versionSwitch}`}
             source={chosen.html}
+            exportSlot={exportSlot}
             versionId={chosen.id}
             applyScheme={applyScheme}
             themeControls={{
@@ -594,8 +644,8 @@ export function HtmlDesignCanvas({
             versionPicker={
               workbench ? (
                 <>
-                  {versionPicker}
-                  {restoreVersion && (
+                  {!replySlots && versionPicker}
+                  {!replySlots && restoreVersion && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -684,6 +734,7 @@ function combineImages(results: UseQueryResult<EmbeddedDesignImage>[]) {
 
 function HtmlPreview({
   source,
+  exportSlot,
   versionId,
   applyScheme,
   themeControls,
@@ -712,6 +763,7 @@ function HtmlPreview({
   reveal,
 }: {
   source: string;
+  exportSlot?: HTMLElement | null;
   versionId: string;
   applyScheme?: React.ComponentProps<typeof ColorSchemeStrip>['onApply'];
   themeControls: Pick<
@@ -748,6 +800,10 @@ function HtmlPreview({
   reveal: boolean;
 }) {
   const [viewport, setViewport] = useState(initialViewport);
+  const [toolMode, setToolMode] = useState<'edit' | 'style' | 'play' | null>(
+    null
+  );
+  const [pictureSlot, setPictureSlot] = useState<HTMLDivElement | null>(null);
   const { paid } = useDesignAccess();
   const [fitRequest, requestFit] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -926,6 +982,13 @@ function HtmlPreview({
       measure={workbench ? undefined : measure}
     />
   );
+  const exporting =
+    paid && !directActive ? (
+      <DesignExportMenu
+        design={{ html, width, viewportHeight: Math.ceil(viewportHeight) }}
+        loading={picture.loading}
+      />
+    ) : null;
   return (
     <div
       className={cn(
@@ -934,10 +997,12 @@ function HtmlPreview({
           : 'rounded-xl border border-sky-line bg-card p-2 shadow-sight-surface sm:p-3'
       )}
     >
+      {exportSlot && exporting && createPortal(exporting, exportSlot)}
       <div
+        hidden={Boolean(workbench && exportSlot)}
         className={cn(
           'mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2',
-          workbench && 'sight-canvas-toolbar mr-3 pt-2 sm:mr-5'
+          workbench && 'sight-canvas-toolbar'
         )}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -999,19 +1064,10 @@ function HtmlPreview({
               {editActive || directActive ? 'Done' : 'Edit'}
             </Button>
           ) : null}
-          {paid && !directActive && (
-            <DesignExportMenu
-              design={{
-                html,
-                width,
-                viewportHeight: Math.ceil(viewportHeight),
-              }}
-              loading={picture.loading}
-            />
-          )}
+          {!workbench && exporting}
         </div>
       </div>
-      {(directActive || editActive) && (
+      {!exportSlot && (directActive || editActive) && (
         <div
           className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1"
           role="group"
@@ -1057,21 +1113,25 @@ function HtmlPreview({
           onClose={closeDirect}
         />
       )}
-      {!directActive && !editActive && canEdit && onUndoSaved && (
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            loading={undoBusy}
-            onClick={() => {
-              setUndoError('');
-              setConfirmAction('undo');
-            }}
-          >
-            Undo saved edit
-          </Button>
-        </div>
-      )}
+      {!exportSlot &&
+        !directActive &&
+        !editActive &&
+        canEdit &&
+        onUndoSaved && (
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={undoBusy}
+              onClick={() => {
+                setUndoError('');
+                setConfirmAction('undo');
+              }}
+            >
+              Undo saved edit
+            </Button>
+          </div>
+        )}
       <AlertDialog
         open={Boolean(confirmAction) || navigation.status === 'blocked'}
         onOpenChange={(open) => {
@@ -1219,8 +1279,9 @@ function HtmlPreview({
               </ContextMenuContent>
             </ContextMenu>
           )}
+          picturesSlot={exportSlot ? pictureSlot : undefined}
           frameTools={
-            !waiting && !directActive ? (
+            !exportSlot && !waiting && !directActive ? (
               <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm">
                 <Button
                   size="sm"
@@ -1287,7 +1348,7 @@ function HtmlPreview({
             ) : null
           }
           frameSchemes={(selected) =>
-            applyScheme && !waiting ? (
+            !exportSlot && applyScheme && !waiting ? (
               <ColorSchemeStrip
                 className="pointer-events-auto absolute inset-x-0 top-full z-10 mt-12"
                 html={source}
@@ -1320,6 +1381,112 @@ function HtmlPreview({
         />
       ) : (
         frame(fitScale)
+      )}
+      {workbench && exportSlot && (
+        <>
+          <div className="px-3">{versionPicker}</div>
+          <div className="calm-style-panel px-3" hidden={toolMode !== 'style'}>
+            {applyScheme && !waiting && (
+              <ColorSchemeStrip
+                html={source}
+                frameHtml={html}
+                versionId={versionId}
+                frameRef={iframe}
+                seed={chatId}
+                scrollable={paid}
+                onApply={applyScheme}
+                {...themeControls}
+                hidden={toolMode !== 'style'}
+              />
+            )}
+          </div>
+          <EditorTools
+            mode={toolMode}
+            onMode={(mode) => {
+              if (toolMode === 'edit' && !mode) {
+                if (directActive && dirty) {
+                  setConfirmAction('close');
+                  return;
+                }
+                if (directActive) closeDirect();
+                setEditing(false);
+                onTarget(null);
+              }
+              setToolMode(mode);
+            }}
+            disabled={waiting || !canEdit}
+            edit={
+              <>
+                <Button
+                  size="xl"
+                  variant="ghost"
+                  disabled={!onSaveDirect || !frameReady || savingDirect}
+                  onClick={startDirect}
+                >
+                  Text
+                </Button>
+                <Button
+                  size="xl"
+                  variant="ghost"
+                  disabled={!frameReady || savingDirect}
+                  onClick={actionEdit}
+                >
+                  Pick a part
+                </Button>
+                <div
+                  ref={setPictureSlot}
+                  className="flex shrink-0 items-center"
+                />
+                <Button size="xl" variant="ghost" onClick={actionVariation}>
+                  Variations
+                </Button>
+                {onUndoSaved && (
+                  <Button
+                    size="xl"
+                    variant="ghost"
+                    loading={undoBusy}
+                    onClick={() => {
+                      setUndoError('');
+                      setConfirmAction('undo');
+                    }}
+                  >
+                    Undo
+                  </Button>
+                )}
+              </>
+            }
+            play={
+              <div className="flex items-center gap-1">
+                <Button
+                  size="xl"
+                  variant={viewport === 'desktop' ? 'secondary' : 'ghost'}
+                  aria-pressed={viewport === 'desktop'}
+                  aria-label="Wide preview"
+                  onClick={() => showViewport('desktop')}
+                >
+                  <Monitor />
+                </Button>
+                <Button
+                  size="xl"
+                  variant={viewport === 'mobile' ? 'secondary' : 'ghost'}
+                  aria-pressed={viewport === 'mobile'}
+                  aria-label="Phone preview"
+                  onClick={() => showViewport('mobile')}
+                >
+                  <Smartphone />
+                </Button>
+                <Button
+                  size="xl"
+                  variant="ghost"
+                  disabled={waiting || directActive}
+                  onClick={onOpenPrototype}
+                >
+                  Prototype
+                </Button>
+              </div>
+            }
+          />
+        </>
       )}
       <Dialog
         open={prototype && !waiting}

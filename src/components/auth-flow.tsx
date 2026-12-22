@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,7 @@ type Busy = 'google' | 'form' | 'resend' | null;
 const RESEND_S = 30;
 
 // Sign-up, sign-in, "Continue with Google", the emailed 6-digit code and "Forgot password?", complete: the sign-in page is
-// <AuthFlow start="sign-in" next="/dashboard" /> (and the sign-up page start="sign-up"). It always asks
+// The sign-in and sign-up pages share this flow. It always asks
 // for the code before anyone gets in, with a box to type it and "Send a new code", switches between
 // its screens itself, and tells the app who's signed in (useSignInChange). Style the page around it.
 // The marketing box (<MarketingConsent />) stands before the first button that signs someone up,
@@ -59,6 +60,8 @@ export function AuthFlow({
   className,
   headingClassName,
   inDialog = false,
+  layout = 'stack',
+  handoffPrompt,
 }: {
   start?: 'sign-in' | 'sign-up';
   // Only the app's own paths are followed, so a `?next=` from the address can go straight in.
@@ -77,6 +80,8 @@ export function AuthFlow({
   headingClassName?: string;
   // Its heading titles the dialog, so the page keeps its one h1 (AgentChat sets it).
   inDialog?: boolean;
+  layout?: 'stack' | 'band';
+  handoffPrompt?: string;
 }) {
   const signInChange = useSignInChange();
   const to = ownPath(next);
@@ -213,11 +218,15 @@ export function AuthFlow({
     });
 
   const pending = busy !== null;
+  const band = layout === 'band';
   const signingIn = step === 'sign-in' || step === 'sign-up';
   // Email first: the email alone until Continue, then the rest of the form.
   const asking = signingIn && emailOnly;
   const label = labels === 'hidden' ? 'sr-only' : undefined;
-  const field = 'h-11 rounded-(--button-radius,var(--radius-lg)) px-4';
+  const field = cn(
+    'h-11 rounded-(--button-radius,var(--radius-lg)) px-4',
+    band && 'h-14 border-none bg-muted'
+  );
   const googleButton = (
     <Button
       type="button"
@@ -228,7 +237,7 @@ export function AuthFlow({
       onClick={() => void withGoogle()}
     >
       {busy === 'google' ? null : <GoogleMark className="size-4" />}
-      Continue with Google
+      {band && step === 'sign-up' ? 'Join with Google' : 'Continue with Google'}
     </Button>
   );
   const divider = (
@@ -256,7 +265,7 @@ export function AuthFlow({
   );
   const consentFirst = step === 'sign-up' && google === 'first';
   const consentInForm =
-    (step === 'sign-up' && google === 'last') ||
+    (!band && step === 'sign-up' && google === 'last') ||
     (step === 'code' && !fromSignUp);
 
   const headingClass = cn(
@@ -271,11 +280,167 @@ export function AuthFlow({
     reset: 'Choose a new password',
   }[step];
 
+  const details = (
+    <div
+      className={cn(
+        'flex flex-col gap-1',
+        band && signingIn && !notice && 'sr-only'
+      )}
+    >
+      {inDialog ? (
+        <DialogTitle className={headingClass}>{heading}</DialogTitle>
+      ) : band ? (
+        <h2 className="text-base font-medium">{heading}</h2>
+      ) : (
+        <h1 className={headingClass}>{heading}</h1>
+      )}
+      {signingIn && description ? (
+        <p className="text-sm text-muted-foreground">{description}</p>
+      ) : null}
+      {step === 'code' ? (
+        <p className="text-sm text-muted-foreground">
+          Enter the 6-digit code we sent to <strong>{email.trim()}</strong>.
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="text-sm text-muted-foreground">{notice}</p>
+      ) : null}
+    </div>
+  );
+  const fields = (
+    <FieldGroup>
+      {step === 'sign-up' && !asking ? (
+        <Field>
+          <FieldLabel htmlFor="auth-name" className={label}>
+            Name
+          </FieldLabel>
+          <Input
+            id="auth-name"
+            className={field}
+            autoComplete="name"
+            placeholder={label && 'Name'}
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+      ) : null}
+      {step !== 'code' &&
+      step !== 'reset' &&
+      !(band && step === 'sign-in' && !asking) ? (
+        <Field>
+          <FieldLabel htmlFor="auth-email" className={label}>
+            Email
+          </FieldLabel>
+          <Input
+            id="auth-email"
+            className={field}
+            type="email"
+            autoComplete="email"
+            placeholder={
+              label &&
+              (band && step === 'sign-in' ? 'or your email' : 'Email address')
+            }
+            readOnly={signingIn && entry === 'email-first' && !asking}
+            onClick={() => {
+              if (signingIn && entry === 'email-first') setEmailOnly(true);
+            }}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+      ) : null}
+      {step === 'code' || step === 'reset' ? (
+        <Field>
+          <FieldLabel htmlFor="auth-code">Code</FieldLabel>
+          <InputOTP
+            id="auth-code"
+            maxLength={6}
+            pattern={REGEXP_ONLY_DIGITS}
+            pasteTransformer={(pasted) => pasted.replace(/\D/g, '')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            ref={codeBox}
+            value={code}
+            onChange={setCode}
+            onComplete={(otp: string) => {
+              if (step === 'code') void confirm(otp);
+            }}
+          >
+            <InputOTPGroup>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <InputOTPSlot key={i} index={i} />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
+          <FieldDescription>
+            From the newest email; it works for a few minutes.
+          </FieldDescription>
+        </Field>
+      ) : null}
+      {(signingIn && !asking) || step === 'reset' ? (
+        <Field>
+          <FieldLabel htmlFor="auth-password" className={label}>
+            {step === 'reset' ? 'New password' : 'Password'}
+          </FieldLabel>
+          <Input
+            id="auth-password"
+            className={field}
+            ref={passwordBox}
+            placeholder={
+              label && (step === 'reset' ? 'New password' : 'Password')
+            }
+            type="password"
+            autoComplete={
+              step === 'sign-in' ? 'current-password' : 'new-password'
+            }
+            required
+            minLength={step === 'sign-in' ? undefined : 8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {step === 'sign-in' && !band ? (
+            <Button
+              type="button"
+              variant="link"
+              className={cn(
+                'h-auto self-end p-0',
+                align === 'center' && 'self-center'
+              )}
+              disabled={pending}
+              onClick={() => go('forgot')}
+            >
+              Forgot password?
+            </Button>
+          ) : null}
+        </Field>
+      ) : null}
+      {consentInForm ? consent : null}
+      {error ? <FieldError role="alert">{error}</FieldError> : null}
+    </FieldGroup>
+  );
+  const submitLabel = asking
+    ? 'Continue'
+    : {
+        'sign-in': 'Sign in',
+        'sign-up': band ? 'Create an account' : 'Sign up',
+        code: 'Confirm',
+        forgot: 'Send a code',
+        reset: 'Change password',
+      }[step];
+  const arrowSubmit = band && step === 'sign-in';
+  const submitting = busy === 'form';
+  const submitDisabled =
+    pending || ((step === 'code' || step === 'reset') && code.length < 6);
+  const back = !signingIn || !asking;
   return (
     <form
       className={cn(
-        'flex w-full max-w-sm flex-col gap-6 in-[[role=dialog]]:mx-auto',
-        align === 'center' && 'text-center',
+        band
+          ? 'calm-auth-form'
+          : 'flex w-full max-w-sm flex-col gap-6 in-[[role=dialog]]:mx-auto',
+        !band && align === 'center' && 'text-center',
         className
       )}
       onSubmit={(e) => {
@@ -289,226 +454,226 @@ export function AuthFlow({
         else void reset();
       }}
     >
-      <div className="flex flex-col gap-1">
-        {inDialog ? (
-          <DialogTitle className={headingClass}>{heading}</DialogTitle>
-        ) : (
-          <h1 className={headingClass}>{heading}</h1>
-        )}
-        {signingIn && description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
-        ) : null}
-        {step === 'code' ? (
-          <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code we sent to <strong>{email.trim()}</strong>.
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="text-sm text-muted-foreground">{notice}</p>
-        ) : null}
-      </div>
-
-      {consentFirst ? consent : null}
-      {google === 'first' ? googleBlock : null}
-
-      <FieldGroup>
-        {step === 'sign-up' && !asking ? (
-          <Field>
-            <FieldLabel htmlFor="auth-name" className={label}>
-              Name
-            </FieldLabel>
-            <Input
-              id="auth-name"
-              className={field}
-              autoComplete="name"
-              placeholder={label && 'Name'}
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-        ) : null}
-        {step !== 'code' && step !== 'reset' ? (
-          <Field>
-            <FieldLabel htmlFor="auth-email" className={label}>
-              Email
-            </FieldLabel>
-            <Input
-              id="auth-email"
-              className={field}
-              type="email"
-              autoComplete="email"
-              placeholder={label && 'Email address'}
-              readOnly={signingIn && entry === 'email-first' && !asking}
-              onClick={() => {
-                if (signingIn && entry === 'email-first') setEmailOnly(true);
-              }}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-        ) : null}
-        {step === 'code' || step === 'reset' ? (
-          <Field>
-            <FieldLabel htmlFor="auth-code">Code</FieldLabel>
-            <InputOTP
-              id="auth-code"
-              maxLength={6}
-              pattern={REGEXP_ONLY_DIGITS}
-              pasteTransformer={(pasted) => pasted.replace(/\D/g, '')}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              ref={codeBox}
-              value={code}
-              onChange={setCode}
-              onComplete={(otp: string) => {
-                if (step === 'code') void confirm(otp);
-              }}
+      {band ? (
+        <>
+          <div className="min-w-0">
+            {handoffPrompt ? (
+              <p
+                className="mb-1 max-w-md truncate text-sm text-muted-foreground"
+                title={handoffPrompt}
+              >
+                Sign in to make: <em>{handoffPrompt}</em>
+              </p>
+            ) : null}
+            {back ? (
+              <Button
+                size="xl"
+                variant="ghost"
+                disabled={pending}
+                onClick={() =>
+                  go(
+                    step === 'sign-up' || (step === 'code' && fromSignUp)
+                      ? 'sign-up'
+                      : 'sign-in'
+                  )
+                }
+              >
+                <ArrowLeft />{' '}
+                <span className="truncate">
+                  {step === 'sign-in' ? email : 'Back'}
+                </span>
+              </Button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                {step === 'sign-in' ? 'New here?' : null}
+                <Button
+                  size="xl"
+                  variant="link"
+                  className="text-foreground underline"
+                  disabled={pending}
+                  onClick={() => go(step === 'sign-in' ? 'sign-up' : 'sign-in')}
+                >
+                  {step === 'sign-in'
+                    ? 'Create an account'
+                    : 'I have an account'}
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="min-w-0">
+            {details}
+            {step === 'sign-up' && asking ? (
+              <div className="flex flex-col gap-3">
+                {consent}
+                <div className="flex flex-wrap items-center gap-3">
+                  {googleButton}
+                  <Button
+                    size="xl"
+                    variant="secondary"
+                    disabled={pending}
+                    onClick={() => setEmailOnly(false)}
+                  >
+                    Use my email
+                  </Button>
+                </div>
+                {error ? <FieldError role="alert">{error}</FieldError> : null}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+                  {step === 'sign-in' && asking ? googleButton : null}
+                  {step === 'sign-in' && !asking ? (
+                    <Button
+                      size="xl"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => go('forgot')}
+                    >
+                      Forgot it?
+                    </Button>
+                  ) : null}
+                  <div
+                    className={cn(
+                      'relative min-w-0 flex-1',
+                      arrowSubmit && 'calm-auth-arrow'
+                    )}
+                  >
+                    {fields}
+                    {arrowSubmit ? (
+                      <Button
+                        type="submit"
+                        size="icon-lg"
+                        aria-label={submitLabel}
+                        className="absolute end-1.5 top-1.5"
+                        loading={submitting}
+                        disabled={submitDisabled}
+                      >
+                        <ArrowRight />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                {step === 'sign-up' ? consent : null}
+                {!arrowSubmit ? (
+                  <Button
+                    type="submit"
+                    size="xl"
+                    loading={submitting}
+                    disabled={submitDisabled}
+                  >
+                    {submitLabel}
+                  </Button>
+                ) : null}
+                {step === 'code' ? (
+                  <Button
+                    size="xl"
+                    variant="link"
+                    disabled={pending || wait > 0}
+                    onClick={() => void resend()}
+                  >
+                    {busy === 'resend'
+                      ? 'Sending…'
+                      : wait > 0
+                        ? `Send a new code (${wait}s)`
+                        : 'Send a new code'}
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {details}
+          {consentFirst ? consent : null}
+          {google === 'first' ? googleBlock : null}
+          {fields}
+          <div className="flex flex-col gap-3">
+            <Button
+              type="submit"
+              size="xl"
+              loading={submitting}
+              disabled={submitDisabled}
             >
-              <InputOTPGroup>
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <InputOTPSlot key={i} index={i} />
-                ))}
-              </InputOTPGroup>
-            </InputOTP>
-            <FieldDescription>
-              From the newest email; it works for a few minutes.
-            </FieldDescription>
-          </Field>
-        ) : null}
-        {(signingIn && !asking) || step === 'reset' ? (
-          <Field>
-            <FieldLabel htmlFor="auth-password" className={label}>
-              {step === 'reset' ? 'New password' : 'Password'}
-            </FieldLabel>
-            <Input
-              id="auth-password"
-              className={field}
-              ref={passwordBox}
-              placeholder={
-                label && (step === 'reset' ? 'New password' : 'Password')
-              }
-              type="password"
-              autoComplete={
-                step === 'sign-in' ? 'current-password' : 'new-password'
-              }
-              required
-              minLength={step === 'sign-in' ? undefined : 8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {step === 'sign-in' ? (
+              {submitLabel}
+            </Button>
+            {google === 'last' ? googleBlock : null}
+            {step === 'code' ? (
+              <div
+                className={cn(
+                  'flex flex-wrap items-center gap-2 text-sm',
+                  align === 'center'
+                    ? 'justify-center gap-x-4'
+                    : 'justify-between'
+                )}
+              >
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0"
+                  disabled={pending || wait > 0}
+                  onClick={() => void resend()}
+                >
+                  {busy === 'resend'
+                    ? 'Sending…'
+                    : wait > 0
+                      ? `Send a new code (${wait}s)`
+                      : 'Send a new code'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0"
+                  disabled={pending}
+                  onClick={() => go(fromSignUp ? 'sign-up' : 'sign-in')}
+                >
+                  Use another email
+                </Button>
+              </div>
+            ) : null}
+            {signingIn ? (
+              <p
+                className={cn(
+                  'text-sm text-muted-foreground',
+                  align === 'center' && 'text-center'
+                )}
+              >
+                {step === 'sign-in' ? 'New here? ' : null}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0"
+                  disabled={pending}
+                  onClick={() => go(step === 'sign-in' ? 'sign-up' : 'sign-in')}
+                >
+                  {step === 'sign-in'
+                    ? 'Create an account'
+                    : 'I have an account'}
+                </Button>
+                {aside ? (
+                  <>
+                    <span aria-hidden="true" className="mx-2">
+                      ·
+                    </span>
+                    {aside}
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {step === 'forgot' || step === 'reset' ? (
               <Button
                 type="button"
                 variant="link"
-                className={cn(
-                  'h-auto self-end p-0',
-                  align === 'center' && 'self-center'
-                )}
+                className="h-auto p-0"
                 disabled={pending}
-                onClick={() => go('forgot')}
+                onClick={() => go('sign-in')}
               >
-                Forgot password?
+                Back to sign in
               </Button>
             ) : null}
-          </Field>
-        ) : null}
-        {consentInForm ? consent : null}
-        {error ? <FieldError>{error}</FieldError> : null}
-      </FieldGroup>
-
-      <div className="flex flex-col gap-3">
-        <Button
-          type="submit"
-          size="xl"
-          loading={busy === 'form'}
-          disabled={
-            pending ||
-            ((step === 'code' || step === 'reset') && code.length < 6)
-          }
-        >
-          {asking
-            ? 'Continue'
-            : {
-                'sign-in': 'Sign in',
-                'sign-up': 'Sign up',
-                code: 'Confirm',
-                forgot: 'Send a code',
-                reset: 'Change password',
-              }[step]}
-        </Button>
-        {google === 'last' ? googleBlock : null}
-        {step === 'code' ? (
-          <div
-            className={cn(
-              'flex flex-wrap items-center gap-2 text-sm',
-              align === 'center' ? 'justify-center gap-x-4' : 'justify-between'
-            )}
-          >
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0"
-              disabled={pending || wait > 0}
-              onClick={() => void resend()}
-            >
-              {busy === 'resend'
-                ? 'Sending…'
-                : wait > 0
-                  ? `Send a new code (${wait}s)`
-                  : 'Send a new code'}
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0"
-              disabled={pending}
-              onClick={() => go(fromSignUp ? 'sign-up' : 'sign-in')}
-            >
-              Use another email
-            </Button>
           </div>
-        ) : null}
-        {signingIn ? (
-          <p
-            className={cn(
-              'text-sm text-muted-foreground',
-              align === 'center' && 'text-center'
-            )}
-          >
-            {step === 'sign-in' ? 'No account? ' : 'Have an account? '}
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0"
-              disabled={pending}
-              onClick={() => go(step === 'sign-in' ? 'sign-up' : 'sign-in')}
-            >
-              {step === 'sign-in' ? 'Sign up' : 'Sign in'}
-            </Button>
-            {aside ? (
-              <>
-                <span aria-hidden="true" className="mx-2">
-                  ·
-                </span>
-                {aside}
-              </>
-            ) : null}
-          </p>
-        ) : null}
-        {step === 'forgot' || step === 'reset' ? (
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto p-0"
-            disabled={pending}
-            onClick={() => go('sign-in')}
-          >
-            Back to sign in
-          </Button>
-        ) : null}
-      </div>
+        </>
+      )}
     </form>
   );
 }

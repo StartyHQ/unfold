@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Download } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -96,15 +96,12 @@ export function DesignExportMenu({
           render={
             <Button
               ref={trigger}
-              size="sm"
-              variant="outline"
+              size="xl"
               loading={Boolean(busy) || loading}
             />
           }
         >
-          <Download aria-hidden="true" />
           Export
-          <ChevronDown aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>

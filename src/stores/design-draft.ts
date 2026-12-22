@@ -30,12 +30,22 @@ export function stageLandingDraft(draft: {
 }
 
 export function restoreSignInDraft() {
+  const draft = readLandingDraft();
+  try {
+    sessionStorage.removeItem(handoff);
+  } catch {
+    // Storage can be blocked in embedded previews.
+  }
+  if (draft && !useDesignDraft.getState().prompt)
+    useDesignDraft.setState(draft);
+}
+
+export function readLandingDraft() {
   try {
     const saved = sessionStorage.getItem(handoff);
-    sessionStorage.removeItem(handoff);
-    if (!saved || useDesignDraft.getState().prompt) return;
+    if (!saved) return;
     const draft = designRequest.safeParse(JSON.parse(saved));
-    if (draft.success) useDesignDraft.setState(draft.data);
+    if (draft.success) return draft.data;
   } catch {
     // Some browsers block storage inside embedded previews.
   }
