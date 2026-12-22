@@ -57,9 +57,11 @@ function subscribeScroll(notify: () => void) {
 }
 
 function BuildLink({
+  className,
   light = false,
   label = 'Build your design',
 }: {
+  className?: string;
   light?: boolean;
   label?: string;
 }) {
@@ -70,7 +72,8 @@ function BuildLink({
         buttonVariants({ size: 'xl' }),
         light
           ? 'bg-ul-white text-ul-navy hover:bg-ul-white/90'
-          : 'bg-ul-blue text-ul-on-blue hover:bg-ul-blue-hover'
+          : 'bg-ul-blue text-ul-on-blue hover:bg-ul-blue-hover',
+        className
       )}
     >
       {label}
@@ -279,7 +282,7 @@ function LandingPage() {
                 From prompt to HTML prototype. The Free plan includes 30 credits
                 a month.
               </p>
-              <BuildLink light />
+              <BuildLink className="border-(--ul-muted) dark:border-transparent" />
             </div>
             <nav aria-label="Product">
               <h2>Product</h2>

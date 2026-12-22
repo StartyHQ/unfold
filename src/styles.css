@@ -151,6 +151,9 @@
 }
 
 :root {
+  /* Let the CSS minifier see both schemes, not just the pre-paint script. */
+  color-scheme: light;
+
   --unfold-action-light: #14161a; /* Ink buttons and the light logo mark */
   --unfold-sample-paper: #fff; /* Neutral paper and light specimen text in Themes cards */
   --unfold-lime: #c9f04a; /* The user's Ink + Lime brand highlight and dark-mode action */
@@ -175,35 +178,14 @@
     var(--unfold-lime),
     #8fbf1c
   ); /* Fold in the compact logo */
-  --unfold-boo-paper: light-dark(
-    #eef9cc,
-    #222c12
-  ); /* Boo's pale lime or dark olive body */
-  --unfold-boo-line: light-dark(
-    #14161a,
-    var(--unfold-lime)
-  ); /* Boo's silhouette and arms */
-  --unfold-boo-face: light-dark(
-    #14161a,
-    #eef9cc
-  ); /* Boo's eyes, brows and mouth */
-  --unfold-boo-cheek: light-dark(#648322, #a5c63a); /* Boo's blush */
-  --unfold-boo-glow: light-dark(
-    #c3e455,
-    var(--unfold-lime)
-  ); /* Boo's working halo and confetti */
-  --unfold-boo-shine: light-dark(
-    #fff,
-    var(--unfold-lime)
-  ); /* Rim light on Boo's body */
-  --unfold-boo-eye-shine: light-dark(
-    #fff,
-    var(--unfold-on-lime)
-  ); /* Reflections in Boo's eyes */
-  --unfold-boo-tongue: light-dark(
-    #c9f04a,
-    var(--unfold-olive)
-  ); /* Detail inside Boo's open mouth */
+  --unfold-boo-paper: #eef9cc; /* Boo's pale lime body */
+  --unfold-boo-line: #14161a; /* Boo's silhouette and arms */
+  --unfold-boo-face: #14161a; /* Boo's eyes, brows and mouth */
+  --unfold-boo-cheek: #648322; /* Boo's blush */
+  --unfold-boo-glow: #c3e455; /* Boo's working halo and confetti */
+  --unfold-boo-shine: #fff; /* Rim light on Boo's body */
+  --unfold-boo-eye-shine: #fff; /* Reflections in Boo's eyes */
+  --unfold-boo-tongue: #c9f04a; /* Detail inside Boo's open mouth */
   --design-brand-start: #2443cf; /* Starting colour for a brand palette when the artboard has no accent */
   --sight-unit: 4px; /* Studio spacing scale */
   --sight-quick: 120ms; /* Press and attachment feedback */
@@ -292,6 +274,23 @@
   --open-scale: 0.98; /* The size an opening starts from: 1 for none */
   --open-shift: 0.75rem; /* How far a dialog rises as it opens */
   --open-blur: 0px; /* How soft an opening starts: 0px for sharp */
+}
+
+:root.dark {
+  color-scheme: dark;
+  --unfold-boo-paper: #e3f3a6; /* Boo's dark-mode pale lime body */
+  --unfold-boo-line: #10160a; /* Boo's dark-mode silhouette and arms */
+  --unfold-boo-cheek: #8fbf1c; /* Boo's dark-mode blush */
+  --unfold-boo-glow: #c9f04a; /* Boo's dark-mode working halo and confetti */
+  --unfold-boo-shadow: drop-shadow(
+    0 0 6px rgb(201 240 74 / 0.28)
+  ); /* Soft glow around Boo in dark mode */
+}
+
+@layer base {
+  :root.dark > [data-unfold-mascot] {
+    filter: var(--unfold-boo-shadow);
+  }
 }
 
 /* Public landing tokens. Studio and account surfaces keep their own appearance. */
